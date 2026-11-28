@@ -1180,6 +1180,38 @@ export namespace RestOptions {
     textStyle?: number,
   }
 
+  export interface MediaICreateBsod {
+    aspect?: string,
+    backgroundColor?: number,
+    bit64?: boolean,
+    crt?: boolean,
+    driver?: string,
+    face?: string,
+    format?: string,
+    hideFace?: boolean,
+    hidePercent?: boolean,
+    hideQr?: boolean,
+    // STOP parameters as hex, up to 4 (the api makes up the rest)
+    params?: Array<string>,
+    percent?: number,
+    qr?: string,
+    resolution?: string,
+    safe?: boolean,
+    seed?: number,
+    stopCode?: string,
+    style?: string,
+    system?: string,
+    text?: string,
+    textColor?: number,
+    theme?: string,
+    title?: string,
+    url?: string,
+  }
+
+  export interface MediaICreateBsodStopCodes {
+    system?: string,
+  }
+
   export interface MediaICreateHacker {
     safe?: boolean,
     template?: number,
@@ -3529,9 +3561,13 @@ export namespace RestResponsesRaw {
       best_streak?: number,
       // flag guesser: the quickest right answer from the flag showing, in milliseconds
       fastest_ms?: number,
+      // drop four: the fewest of their own discs in a match they won by a line
+      fastest_win?: number,
       firsts?: number,
       // letter trail
       longest_word?: string,
+      // drop four: discs they dropped
+      moves?: number,
       named?: number,
       // letter trail: words only they found
       only_you?: number,
@@ -4362,6 +4398,18 @@ export namespace RestResponsesRaw {
     title: string,
     // its names in other languages
     titles: Array<string>,
+  }
+
+  export interface MediaICreateBsodStopCode {
+    hex: string,
+    label: string,
+    // 9x: the exception number, like `0E` (label `0E Page Fault`)
+    name: string,
+  }
+
+  export interface MediaICreateBsodStopCodes {
+    codes: Array<MediaICreateBsodStopCode>,
+    system: string,
   }
 
   export interface MediaIVManipulationXytTemplates {

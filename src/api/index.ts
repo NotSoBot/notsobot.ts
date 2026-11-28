@@ -1906,6 +1906,22 @@ export async function mediaAVToolsTranscribe(
 }
 
 
+export async function mediaICreateBsod(
+  context: RequestContext,
+  options: RestOptions.MediaICreateBsod,
+) {
+  return raw.mediaICreateBsod(context, options);
+}
+
+
+export async function mediaICreateBsodStopCodes(
+  context: RequestContext,
+  options: RestOptions.MediaICreateBsodStopCodes,
+) {
+  return raw.mediaICreateBsodStopCodes(context, options);
+}
+
+
 export async function mediaICreateHacker(
   context: RequestContext,
   options: RestOptions.MediaICreateHacker,

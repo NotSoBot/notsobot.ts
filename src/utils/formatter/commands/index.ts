@@ -122,6 +122,7 @@ import * as MediaAVToolsAutoSubtitleTranslate from './media.av.tools.autosubtitl
 import * as MediaAVToolsExtractAudio from './media.av.tools.extract.audio';
 import * as MediaAVToolsIdentify from './media.av.tools.identify';
 
+import * as MediaICreateBsod from './media.i.create.bsod';
 import * as MediaICreateEinstein from './media.i.create.einstein';
 import * as MediaICreateFoggyWindow from './media.i.create.foggy.window';
 import * as MediaICreateHacker from './media.i.create.hacker';
@@ -1003,6 +1004,7 @@ export {
   MediaAVToolsExtractAudio,
   MediaAVToolsIdentify,
 
+  MediaICreateBsod,
   MediaICreateEinstein,
   MediaICreateFoggyWindow,
   MediaICreateHacker,

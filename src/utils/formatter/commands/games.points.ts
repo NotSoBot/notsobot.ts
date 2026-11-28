@@ -14,6 +14,7 @@ export const COMMAND_ID = 'games.points';
 export const GAME_NAMES: Record<GamePointsGames, TranslationKey> = {
   [GamePointsGames.FLAG_GUESSER]: 'games_points.game.flag_guesser',
   [GamePointsGames.LETTER_TRAIL]: 'games_points.game.letter_trail',
+  [GamePointsGames.DROP_FOUR]: 'games_points.game.drop_four',
 };
 
 export interface CommandArgs {
@@ -47,7 +48,8 @@ function displayRecord(
   ]);
 }
 
-// a game's own stats as small text, missing ones are skipped
+// a game's own stats as small text, missing ones are skipped. Drop Four's best score isn't shown, its scores are fixed
+// (a win, tie or loss)
 function displayGameStats(
   language: string,
   translate: Translator['translate'],
@@ -85,8 +87,16 @@ function displayGameStats(
         ) : null,
       );
     }; break;
+    case GamePointsGames.DROP_FOUR: {
+      details.push(
+        count('games_points.stats.moves', stats.moves),
+        count('games_points.stats.fastest_win', stats.fastest_win),
+      );
+    }; break;
   }
-  details.push(count('games_points.stats.best_score', stats.best_score));
+  if (game !== GamePointsGames.DROP_FOUR) {
+    details.push(count('games_points.stats.best_score', stats.best_score));
+  }
   return displayDetailsLine(details, true);
 }
 

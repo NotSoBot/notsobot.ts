@@ -8,6 +8,7 @@ import { I18n } from '../../../../utils';
 
 import { BaseSlashCommand } from '../../basecommand';
 
+import { MediaIBsodCommand } from './bsod';
 import { MediaIEinsteinCommand } from './einstein';
 import { MediaIFoggyWindowCommand } from './foggy-window';
 import { MediaIHackerCommand } from './hacker';
@@ -48,6 +49,7 @@ export default class MediaITextGroupCommand extends BaseSlashCommand {
     super({
       permissions: [Permissions.ATTACH_FILES],
       options: [
+        new MediaIBsodCommand(),
         new MediaIEinsteinCommand(),
         new MediaIFoggyWindowCommand(),
         new MediaIHackerCommand(),

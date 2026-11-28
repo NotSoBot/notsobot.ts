@@ -54,6 +54,7 @@ import {
   toTitleCase,
 } from '../tools';
 import { GUILD_RULE_CATEGORIES } from '../guildrules';
+import { stopCodeChoices } from '../formatter/commands/media.i.create.bsod';
 import { voicePlatformText } from '../formatter/commands/voice.list';
 import { Languages, getTranslatorForLanguage, languageFromLocale } from '../i18n';
 
@@ -1254,5 +1255,13 @@ export async function xytTemplates(context: Interaction.InteractionAutoCompleteC
       choices = templates.choices.slice(0, 25);
     }
   }
+  return context.respond({choices});
+}
+
+
+// `bsod`'s stop codes for the chosen `os` (the api's list, kept for an hour). What's typed is still sent as it is when
+// nothing is picked (the api takes names, 9x exception numbers, hex bug checks and `random`)
+export async function bsodStopCodes(context: Interaction.InteractionAutoCompleteContext) {
+  const choices = await stopCodeChoices(context, getSiblingOptionValue(context, 'os'), String(context.value || ''));
   return context.respond({choices});
 }

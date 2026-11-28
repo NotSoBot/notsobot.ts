@@ -4718,6 +4718,65 @@ export async function mediaAVToolsTranscribe(
 }
 
 
+export async function mediaICreateBsod(
+  context: RequestContext,
+  options: RestOptions.MediaICreateBsod,
+): Promise<RestResponsesRaw.FileResponse> {
+  const maxFileSize = getDefaultMaxFileSize(context, options);
+  const body = {
+    aspect: options.aspect,
+    background_color: options.backgroundColor,
+    bit64: options.bit64,
+    crt: options.crt,
+    driver: options.driver,
+    face: options.face,
+    format: options.format,
+    hide_face: options.hideFace,
+    hide_percent: options.hidePercent,
+    hide_qr: options.hideQr,
+    max_file_size: maxFileSize,
+    params: options.params,
+    percent: options.percent,
+    qr: options.qr,
+    resolution: options.resolution,
+    safe: options.safe,
+    seed: options.seed,
+    stop_code: options.stopCode,
+    style: options.style,
+    system: options.system,
+    text: options.text,
+    text_color: options.textColor,
+    theme: options.theme,
+    title: options.title,
+    url: options.url,
+  };
+  return request(context, {
+    body,
+    route: {
+      method: HTTPMethods.POST,
+      path: Api.MEDIA_I_CREATE_BSOD,
+    },
+  });
+}
+
+
+export async function mediaICreateBsodStopCodes(
+  context: RequestContext,
+  options: RestOptions.MediaICreateBsodStopCodes,
+): Promise<RestResponsesRaw.MediaICreateBsodStopCodes> {
+  const query = {
+    system: options.system,
+  };
+  return request(context, {
+    query,
+    route: {
+      method: HTTPMethods.GET,
+      path: Api.MEDIA_I_CREATE_BSOD_STOP_CODES,
+    },
+  });
+}
+
+
 export async function mediaICreateHacker(
   context: RequestContext,
   options: RestOptions.MediaICreateHacker,

@@ -237,6 +237,10 @@ export const Api = Object.freeze({
     '/media/iv/manipulation/skew',
   MEDIA_IV_MANIPULATION_TEXT_DRAW:
     '/media/iv/manipulation/text/draw',
+  MEDIA_I_CREATE_BSOD:
+    '/media/i/create/bsod',
+  MEDIA_I_CREATE_BSOD_STOP_CODES:
+    '/media/i/create/bsod/stop-codes',
   MEDIA_I_CREATE_FOGGY_WINDOW:
     '/media/i/create/foggy-window',
   MEDIA_I_CREATE_HACKER:
