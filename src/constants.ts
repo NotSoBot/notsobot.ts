@@ -1449,6 +1449,8 @@ export enum GamePointsGames {
   FLAG_GUESSER = 'flag_guesser',
   LETTER_TRAIL = 'letter_trail',
   DROP_FOUR = 'drop_four',
+  MANCALA = 'mancala',
+  SPILL = 'spill',
 }
 
 // the api's `DAILY_POINTS_CAP`, the most points a user gets from one game in a utc day

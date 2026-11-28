@@ -119,32 +119,6 @@ export function checkComponentAccess(context: ComponentContext, commandId: strin
 }
 
 /**
- * Whether one of the server's rules keeps `commandId` from whoever pressed, asked of the api when the server's settings
- * aren't in memory. For after the press was answered (whether a launch gets its message in the channel), never before.
- * Settings that can't be had count as blocked: nothing is posted on a guess. A command's run too, for a command other
- * than its own (the launch message names `/editor`, whichever command launched)
- */
-export async function isComponentRuleBlocked(
-  context: ComponentContext | Interaction.InteractionContext,
-  commandId: string,
-): Promise<boolean> {
-  if (!context.guildId || context.user.isClientOwner) {
-    return false;
-  }
-  let settings: GuildSettings | null = null;
-  try {
-    settings = await GuildSettingsStore.getOrFetch(context, context.guildId);
-  } catch {
-    return true;
-  }
-  if (!settings || settings.isBlocked) {
-    return true;
-  }
-  return !!blockingRule(context, settings, commandId);
-}
-
-
-/**
  * The staff warnings `checkComponentAccess` found, as the press's private first answer in place of what the button
  * does (the same notice a command shows, nothing in it waits on the api), then marked seen. Like a command, only once
  * it was shown: a failed answer leaves them for the next press or command

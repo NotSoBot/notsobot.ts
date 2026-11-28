@@ -327,12 +327,11 @@ export namespace RestOptions {
     inviteCode?: string | null,
     // `entry_point_join`: whose launch message the Join was on, the choice lists them first under "Jump in with someone"
     joinedUserId?: string | null,
-    // `join`: the Join button on the launch message, it never posts one of its own, and `entry_point_join` the Join on
-    // an `entry_point` launch's message (the mode choice, like it). `template_post`: Try it on a
+    // `join`: the Join button on an old launch message (none are posted since 2026-11-28), and `entry_point_join` the
+    // Join on an old `entry_point` launch's message (the mode choice, like it). `template_post`: Try it on a
     // template the api posted for someone (the activity's "Post in chat"). `games`: `/games play`, the activity opens on
-    // its game rooms, and `games_join` the Join button on the message that posts. `flag_guesser`: Open in Activity on
-    // Flag Guesser's messages in chat, straight to its rooms (posts the same message as `games`). `invite`: Join on a
-    // room invite's card, never posts one either
+    // its game rooms, and `games_join` the Join on its old message. `flag_guesser`: Open in Activity on Flag Guesser's
+    // messages in chat, straight to its rooms. `invite`: Join on a room invite's card
     surface: 'entry_point' | 'entry_point_join' | 'edit_media' | 'edit_avatar' | 'command' | 'join' | 'template_post' | 'games' | 'games_join' | 'flag_guesser' | 'invite',
     // `flag_guesser`: the in-chat game it was pressed on, the activity offers a room continuing it (its difficulty, the
     // flag that was up first). The code stays on the api
@@ -3553,15 +3552,28 @@ export namespace RestResponsesRaw {
     games: number,
     left: number,
     losses: number,
+    // spill (the api's `PLACE_GAMES`): wins and losses by the place they finished in (`{"1": wins, "2": ...}`, only the
+    // places they had; a shared first is a tie, not a place), `{}` for every other game
+    places: Record<string, number>,
     solo: number,
     stats: {
       // the game's own score, not global points
       best_score?: number,
+      // spill: the most cells they held at a match's end
+      best_cells?: number,
+      // mancala: the most seeds they won a match by
+      best_margin?: number,
       // flag guesser: the longest run of flags named in a game
       best_streak?: number,
+      // spill: the most cells one of their moves took
+      biggest_grab?: number,
+      // mancala: seeds they captured
+      captures?: number,
+      // mancala: their extra turns (landing in their own store)
+      extra_turns?: number,
       // flag guesser: the quickest right answer from the flag showing, in milliseconds
       fastest_ms?: number,
-      // drop four: the fewest of their own discs in a match they won by a line
+      // drop four, mancala, spill: the fewest of their own moves in a match they won (by a line, on the board, on cells)
       fastest_win?: number,
       firsts?: number,
       // letter trail

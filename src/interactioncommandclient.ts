@@ -15,7 +15,6 @@ import {
   isBlockedUserInstallRun,
   keepFollowUpsPrivate,
   launchesActivity,
-  markChecksIncomplete,
 } from './commands/interactions/basecommand';
 import { GuildRuleActions, GuildWarningAutoTriggers } from './constants';
 import {
@@ -255,8 +254,7 @@ export class NotSoInteractionClient extends InteractionCommandClient {
     }
 
     // answers by itself first (`loadFirstAnswerChecks`): from here on only what's in the stores, nothing waits on the
-    // api again. A check whose data didn't come in time is skipped, the run is marked (`markChecksIncomplete`) and
-    // posts nothing in the channel for it (the launch message)
+    // api again. A check whose data didn't come in time is skipped
     const quick = answersItselfFirst(context);
     let translate: I18n.Translator['translate'];
     let user: Awaited<ReturnType<typeof UserStore.getOrFetch>>;
@@ -264,9 +262,6 @@ export class NotSoInteractionClient extends InteractionCommandClient {
       await loadFirstAnswerChecks(context);
       translate = I18n.getCachedTranslator(context).translate;
       user = UserStore.get(context.userId) || null;
-      if (!user || !UserSettingsStore.has(context.userId)) {
-        markChecksIncomplete(context);
-      }
     } else {
       // at the same time, on a cold cache each is a request and all of it happens before the defer
       const [ translator, fetched ] = await Promise.all([
@@ -301,10 +296,6 @@ export class NotSoInteractionClient extends InteractionCommandClient {
         const settings = (quick) ? ServerSettingsStore.get(serverId) || null : await ServerSettingsStore.getOrFetch(context, serverId);
         if (settings && settings.blocked) {
           return setCommandGate(context, {kind: 'server_blocked', message: blockedServerMessage(translate, settings)});
-        }
-        if (quick && !settings) {
-          // the group dm's settings didn't come in time, like a server's below: the launch goes on and stays quiet
-          markChecksIncomplete(context);
         }
       }
 
@@ -371,8 +362,7 @@ export class NotSoInteractionClient extends InteractionCommandClient {
       return true;
     }
     if (quick) {
-      // the server's settings didn't come in time: its rules weren't looked at, the launch goes on and stays quiet
-      markChecksIncomplete(context);
+      // the server's settings didn't come in time: its rules weren't looked at, the launch goes on
       return true;
     }
     // Failed to fetch, got null, just block it lol

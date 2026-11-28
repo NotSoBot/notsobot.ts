@@ -15,17 +15,38 @@ export const GAME_NAMES: Record<GamePointsGames, TranslationKey> = {
   [GamePointsGames.FLAG_GUESSER]: 'games_points.game.flag_guesser',
   [GamePointsGames.LETTER_TRAIL]: 'games_points.game.letter_trail',
   [GamePointsGames.DROP_FOUR]: 'games_points.game.drop_four',
+  [GamePointsGames.MANCALA]: 'games_points.game.mancala',
+  [GamePointsGames.SPILL]: 'games_points.game.spill',
 };
+
+// the table games score by result (a win, tie or loss, or a place), so their best score says nothing
+const FIXED_SCORE_GAMES: Array<GamePointsGames> = [
+  GamePointsGames.DROP_FOUR,
+  GamePointsGames.MANCALA,
+  GamePointsGames.SPILL,
+];
 
 export interface CommandArgs {
   user: Structures.Member | Structures.User,
 }
 
+// the games whose record reads by place (2-4 players, the api's `places`), first to fourth
+const PLACE_GAMES: Array<GamePointsGames> = [GamePointsGames.SPILL];
+const PLACE_KEYS: Array<TranslationKey> = [
+  'games_points.record.place_1',
+  'games_points.record.place_2',
+  'games_points.record.place_3',
+  'games_points.record.place_4',
+];
+
 // a game's record on one line, like `12W • 5L • 1T • 2 left • 63% wins • streak 3 (best 7)`: wins/losses once a game
-// had opponents, the rest only when there are any. The win rate counts every game with opponents (left ones too)
+// had opponents, the rest only when there are any. The win rate counts every game with opponents (left ones too).
+// Spill can have 3 or 4 players, so its wins and losses read by place instead, like `1st 3 • 2nd 2 • 3rd 1`: first
+// always, the others they had (a shared first stays a tie)
 function displayRecord(
   language: string,
   translate: Translator['translate'],
+  game: GamePointsGames,
   entry: RestResponsesRaw.GameStatsEntry,
 ): string {
   const count = (value: number) => value.toLocaleString(language);
@@ -34,9 +55,15 @@ function displayRecord(
     maximumFractionDigits: 0,
     style: 'percent',
   }) : null;
+  const placed = PLACE_GAMES.includes(game);
+  const places = (played && placed) ? PLACE_KEYS.map((key, index) => {
+    const value = entry.places[String(index + 1)] || 0;
+    return (index === 0 || value) && translate(key, {count: count(value)});
+  }) : [];
   return displayDetailsLine([
-    (played) && translate('games_points.record.wins', {count: count(entry.wins)}),
-    (played) && translate('games_points.record.losses', {count: count(entry.losses)}),
+    (played && !placed) && translate('games_points.record.wins', {count: count(entry.wins)}),
+    (played && !placed) && translate('games_points.record.losses', {count: count(entry.losses)}),
+    ...places,
     (entry.ties) && translate('games_points.record.ties', {count: count(entry.ties)}),
     (entry.left) && translate('games_points.record.left', {count: count(entry.left)}),
     (entry.solo) && translate('games_points.record.solo', {count: count(entry.solo)}),
@@ -48,8 +75,8 @@ function displayRecord(
   ]);
 }
 
-// a game's own stats as small text, missing ones are skipped. Drop Four's best score isn't shown, its scores are fixed
-// (a win, tie or loss)
+// a game's own stats as small text, missing ones are skipped. The table games' best score isn't shown, their scores are
+// fixed (`FIXED_SCORE_GAMES`)
 function displayGameStats(
   language: string,
   translate: Translator['translate'],
@@ -93,8 +120,23 @@ function displayGameStats(
         count('games_points.stats.fastest_win', stats.fastest_win),
       );
     }; break;
+    case GamePointsGames.MANCALA: {
+      details.push(
+        count('games_points.stats.captures', stats.captures),
+        count('games_points.stats.extra_turns', stats.extra_turns),
+        count('games_points.stats.best_margin', stats.best_margin),
+        count('games_points.stats.fastest_win', stats.fastest_win),
+      );
+    }; break;
+    case GamePointsGames.SPILL: {
+      details.push(
+        count('games_points.stats.best_cells', stats.best_cells),
+        count('games_points.stats.biggest_grab', stats.biggest_grab),
+        count('games_points.stats.fastest_win', stats.fastest_win),
+      );
+    }; break;
   }
-  if (game !== GamePointsGames.DROP_FOUR) {
+  if (!FIXED_SCORE_GAMES.includes(game)) {
     details.push(count('games_points.stats.best_score', stats.best_score));
   }
   return displayDetailsLine(details, true);
@@ -133,7 +175,7 @@ export async function createMessage(
         const entry = response.stats[game];
         return [
           displayDetail(translate(GAME_NAMES[game]), points(response.games[game] || 0)),
-          (entry.games) ? displayRecord(language, translate, entry) : null,
+          (entry.games) ? displayRecord(language, translate, game, entry) : null,
           (entry.games) ? displayGameStats(language, translate, game, entry) : null,
         ];
       }),

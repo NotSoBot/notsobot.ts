@@ -45,7 +45,7 @@ import {
 import { captureCommandError, captureError } from '../../sentry';
 import { DefaultParameters, FindMediaUrlOptions, I18n, Parameters, getCommandIdFromInvoker } from '../../utils';
 import { launchRefusal } from '../../utils/editoractivity';
-import { fillApplicationCommandPermissions, getApplicationCommandPermissionsLoaded } from '../../utils/commandpermissions';
+import { fillApplicationCommandPermissions } from '../../utils/commandpermissions';
 import { InteractionExpiredError } from '../../utils/errors';
 import { INTERACTION_EARLY_DEFER_AGE, getInteractionAge } from '../../utils/interactiondeadline';
 
@@ -165,17 +165,6 @@ export function firstAnswerWaitLeft(context: Interaction.InteractionContext): nu
   return Math.max(0, Math.min(byChecks, byAge));
 }
 
-// one of those checks couldn't be made in time (its data wasn't there yet): the run goes on, but nothing is posted in
-// the channel for it (the launch message, `canAnnounce` in utils/editoractivity.ts)
-export function markChecksIncomplete(context: Interaction.InteractionContext): void {
-  const contextMetadata = context.metadata = context.metadata || {};
-  contextMetadata.checksIncomplete = true;
-}
-
-export function areChecksIncomplete(context: Interaction.InteractionContext): boolean {
-  return !!(context.metadata && context.metadata.checksIncomplete);
-}
-
 // a run through the member's own install, in a server that has the bot but turned NotSoBot (or this command) off in
 // this channel with its discord command permissions. discord only applies those to the server install, so the bot
 // answers privately there instead. cached on the context, the tag writes ask too
@@ -212,10 +201,6 @@ async function findBlockedUserInstallRun(context: Interaction.InteractionContext
     ]);
     if (timeout) {
       clearTimeout(timeout);
-    }
-    if (launches && getApplicationCommandPermissionsLoaded(context, guildId) === null) {
-      // still loading: counted as allowed for the launch, which then posts nothing here
-      markChecksIncomplete(context);
     }
     const data = context.interaction.data as Structures.InteractionDataApplicationCommand | undefined;
     const applicationCommandIds = (data && data.id) ? [data.id] : [];
