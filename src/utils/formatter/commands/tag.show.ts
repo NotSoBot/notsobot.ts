@@ -207,11 +207,17 @@ export async function createTagMessage(
 
   await maybeCheckNSFW(context, options);
 
+  // what's left to send, not what the tag asked for: components that all got dropped, or embeds with nothing in them,
+  // made a message discord refuses as empty ("Cannot send an empty message", 50006)
+  const hasComponents = (
+    !!options.components &&
+    ((options.components instanceof Components) ? !!options.components.components.length : !!(options.components as Array<any>).length)
+  );
   if (
-    !content.length &&
-    (!parsedTag.components || !parsedTag.components.components.length) &&
-    !parsedTag.embeds.length &&
-    !parsedTag.files.length
+    !options.content &&
+    !hasComponents &&
+    !(options.embeds && options.embeds.some(hasEmbedContent)) &&
+    !(options.files && options.files.length)
   ) {
     options.content = translate('tag_show.tag_returned_no_content');
   }
@@ -1044,6 +1050,28 @@ export async function maybeCheckNSFW(
       options.embeds = [];
     }
   }
+}
+
+
+// an embed discord would show something for, one with only a color (or empty fields) shows nothing
+function hasEmbedContent(embed: any): boolean {
+  const raw = JSON.parse(JSON.stringify(embed || {}));
+  return Object.keys(raw).some((key) => {
+    if (key === 'color' || key === 'type') {
+      return false;
+    }
+    const value = raw[key];
+    if (value === null || value === undefined || value === '') {
+      return false;
+    }
+    if (Array.isArray(value)) {
+      return !!value.length;
+    }
+    if (typeof(value) === 'object') {
+      return Object.values(value).some((x) => x !== null && x !== undefined && x !== '');
+    }
+    return true;
+  });
 }
 
 

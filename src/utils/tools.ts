@@ -271,12 +271,18 @@ export async function editOrReply(
   await prepareFiles(context, options);
 
   if (context instanceof ComponentContext || context instanceof InteractionModalContext) {
+    if (editsComponentsV2Message(context)) {
+      options = plainContentAsTextDisplay(options);
+    }
     await context.editOrRespond({
       ...options,
       allowedMentions: {parse: [], ...options.allowedMentions},
     });
     return;
   } else if (context instanceof Interaction.InteractionContext) {
+    if (editsComponentsV2Message(context)) {
+      options = plainContentAsTextDisplay(options);
+    }
     await context.editOrRespond({
       ...options,
       allowedMentions: {parse: [], ...options.allowedMentions},
@@ -308,6 +314,41 @@ export async function editOrReply(
   }
 }
 
+// an interaction's edit goes to a components v2 message: its response once it's one, or for an unanswered press the
+// message it was on (detritus answers it by updating that message). discord refuses content/embeds on those
+// (MESSAGE_CANNOT_USE_LEGACY_FIELDS_WITH_COMPONENTS_V2), and detritus can't send a new message instead like it does
+// for a prefix reply, so an error or a NotSoAI continuation editing the press' message used to fail
+function editsComponentsV2Message(context: Interaction.InteractionContext | ComponentContext | InteractionModalContext): boolean {
+  if (context.responded) {
+    return !!context.responseComponentsV2;
+  }
+  if (context instanceof ComponentContext) {
+    const message = context.interaction.message;
+    return !!message && message.hasFlagComponentsV2;
+  }
+  return false;
+}
+
+// plain text (and nothing else to show) as a top-level text display, so an edit of a components v2 message stays one.
+// what has embeds or files is left as it was, those need their own components v2 layout. an empty `components` (like
+// the tag nsfw filter clearing them) is no components
+function plainContentAsTextDisplay<T extends Command.EditOrReply | Structures.InteractionEditOrRespond>(options: T): T {
+  const components: any = options.components;
+  const hasComponents = !!components && (
+    (Array.isArray(components)) ? !!components.length :
+    (components instanceof Components) ? !!components.components.length : true
+  );
+  if (
+    !options.content || hasComponents || (options as Command.EditOrReply).embed ||
+    (options.embeds && options.embeds.length) || (options.files && options.files.length)
+  ) {
+    return options;
+  }
+  const display = new Components();
+  display.addTextDisplay({content: options.content});
+  return {...options, components: display, content: ''};
+}
+
 // `editOrReply`'s prefix reply once the run's thinking reply is out of its way (`thinking`, the one this reply replaces).
 // `isOwnEdit` is a thinking reply's own edit
 async function sendPrefixReply(
@@ -326,14 +367,8 @@ async function sendPrefixReply(
   // new one (an edit re-running the command over a finished media result, then replying with its thinking text). plain
   // text as a top-level text display looks the same and keeps it to an edit
   const response = context.response;
-  if (
-    response && response.hasFlagComponentsV2 && !response.deleted &&
-    options.content && !options.components && !options.embed && !(options.embeds && options.embeds.length) &&
-    !(options.files && options.files.length)
-  ) {
-    const components = new Components();
-    components.addTextDisplay({content: options.content});
-    options = {...options, components, content: ''};
+  if (response && response.hasFlagComponentsV2 && !response.deleted) {
+    options = plainContentAsTextDisplay(options);
   }
 
   // detritus edits a stored reply with `attachments: []` unless told otherwise, dropping its files, so components that
@@ -4634,13 +4669,22 @@ export async function createMediaReplyMessage(
     !options.context && context instanceof Interaction.InteractionContext && context.responded &&
     !!context.responseComponentsV2 && displaySettings === UserSettingsResponseDisplayTypes.DEFAULT
   );
+  // a post's text (`.embed`) can be any length, it's cut down so the invoker and details lines still fit in 2000
+  const invokerLine = (isFromInteraction && !replacesResponse) ? '' : `-# **${translate('media.invoked_by', {user: `<@${userId}>`})}**`;
+  const detailsLine = (showDetails) ? `-# ${footer}` : '';
+  const fixedLength = [options.content || '', invokerLine, detailsLine].filter(Boolean).join('\n').length;
+  let fileDescription = descriptionWithBelow || '';
+  if (2000 < fixedLength + fileDescription.length + 1) {
+    const remaining = 2000 - fixedLength - 2;
+    fileDescription = (0 < remaining) ? `${Array.from(fileDescription).slice(0, remaining).join('').trimEnd()}…` : '';
+  }
   const message = {
     content: [
       options.content || '',
-      descriptionWithBelow || '',
-      (isFromInteraction && !replacesResponse) ? '' : `-# **${translate('media.invoked_by', {user: `<@${userId}>`})}**`,
-      (showDetails) ? `-# ${footer}` : '',
-    ].filter(Boolean).join('\n'),
+      fileDescription,
+      invokerLine,
+      detailsLine,
+    ].filter(Boolean).join('\n').slice(0, 2000),
     file: {contentType: options.mimetype, description: options.altText, filename, hasSpoiler: options.spoiler, title, value},
     // the action rows (like pixel art's sprite buttons) and the reupload button, sent even when there are none like the
     // other displays: an edit that leaves them out keeps the message's old ones (a re-upload kept the Make Permanent

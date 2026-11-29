@@ -315,6 +315,9 @@ export namespace RestOptions {
     reason: string,
   }
 
+  // the games a result can be posted of (notsobot.api `SharedGame`): Share in Hold the Line, its post's Play
+  export type SharedGame = 'hold_line';
+
   export interface StoreEditorActivityLaunch {
     channelId?: string | null,
     guildId?: string | null,
@@ -331,8 +334,11 @@ export namespace RestOptions {
     // Join on an old `entry_point` launch's message (the mode choice, like it). `template_post`: Try it on a
     // template the api posted for someone (the activity's "Post in chat"). `games`: `/games play`, the activity opens on
     // its game rooms, and `games_join` the Join on its old message. `flag_guesser`: Open in Activity on Flag Guesser's
-    // messages in chat, straight to its rooms. `invite`: Join on a room invite's card
-    surface: 'entry_point' | 'entry_point_join' | 'edit_media' | 'edit_avatar' | 'command' | 'join' | 'template_post' | 'games' | 'games_join' | 'flag_guesser' | 'invite',
+    // messages in chat, straight to its rooms. `invite`: Join on a room invite's card. `game_post`: Play on a game's
+    // result the api posted (Share in Hold the Line), opens in that game (`game`)
+    surface: 'entry_point' | 'entry_point_join' | 'edit_media' | 'edit_avatar' | 'command' | 'join' | 'template_post' | 'games' | 'games_join' | 'flag_guesser' | 'invite' | 'game_post',
+    // `game_post`: the game the result was of (the api's `SharedGame`)
+    game?: SharedGame | null,
     // `flag_guesser`: the in-chat game it was pressed on, the activity offers a room continuing it (its difficulty, the
     // flag that was up first). The code stays on the api
     flagGame?: {difficulty: string, code: string | null} | null,
@@ -660,6 +666,11 @@ export namespace RestOptions {
 
   export interface FetchGamePointsUser {
     // its rank in this server too
+    guildId?: null | string,
+  }
+
+  export interface FetchGamePondUser {
+    // this server's wetland too
     guildId?: null | string,
   }
 
@@ -3552,7 +3563,7 @@ export namespace RestResponsesRaw {
     games: number,
     left: number,
     losses: number,
-    // spill (the api's `PLACE_GAMES`): wins and losses by the place they finished in (`{"1": wins, "2": ...}`, only the
+    // spill and durak (the api's `PLACE_GAMES`): wins and losses by the place they finished in (`{"1": wins, "2": ...}`, only the
     // places they had; a shared first is a tie, not a place), `{}` for every other game
     places: Record<string, number>,
     solo: number,
@@ -3561,12 +3572,16 @@ export namespace RestResponsesRaw {
       best_score?: number,
       // spill: the most cells they held at a match's end
       best_cells?: number,
+      // durak: their longest run of matches without ending as the fool (`fool_free_streak` is the current one)
+      best_fool_free_streak?: number,
       // mancala: the most seeds they won a match by
       best_margin?: number,
       // flag guesser: the longest run of flags named in a game
       best_streak?: number,
       // spill: the most cells one of their moves took
       biggest_grab?: number,
+      // durak: bouts they beat off as the defender
+      bouts_defended?: number,
       // mancala: seeds they captured
       captures?: number,
       // mancala: their extra turns (landing in their own store)
@@ -3576,6 +3591,8 @@ export namespace RestResponsesRaw {
       // drop four, mancala, spill: the fewest of their own moves in a match they won (by a line, on the board, on cells)
       fastest_win?: number,
       firsts?: number,
+      // durak: their current run of matches without ending as the fool
+      fool_free_streak?: number,
       // letter trail
       longest_word?: string,
       // drop four: discs they dropped
@@ -3583,11 +3600,40 @@ export namespace RestResponsesRaw {
       named?: number,
       // letter trail: words only they found
       only_you?: number,
+      // durak: matches they went out of first
+      out_first?: number,
+      // durak: matches they ended as the fool
+      times_fool?: number,
+      // durak: attacks they passed on (transfer)
+      transfers?: number,
       words?: number,
     },
     ties: number,
     win_streak: number,
     wins: number,
+  }
+
+  // Pip's Pond (notsobot.api `pond_wetland.fetch_pond_card`): numbers past a double come as strings (`1.5e40`)
+  export interface FetchGamePondUser {
+    pond: null | {
+      years: number,
+      silt: string,
+      life_bloom: string,
+      species: number,
+      sightings: number,
+      // false for a pond that came in from signed-out play: it never scores
+      ranked: boolean,
+    },
+    // their place on everyone's board this week, in their league
+    week: null | {league: string, rank: null | number, silt: string, to_next: null | string},
+    wetland: null | {
+      theme: string,
+      goal: number,
+      done: number,
+      reached: boolean,
+      players: number,
+      you: null | {years: number},
+    },
   }
 
   export interface FetchGamePointsUser {

@@ -1451,6 +1451,7 @@ export enum GamePointsGames {
   DROP_FOUR = 'drop_four',
   MANCALA = 'mancala',
   SPILL = 'spill',
+  DURAK = 'durak',
 }
 
 // the api's `DAILY_POINTS_CAP`, the most points a user gets from one game in a utc day
@@ -2247,6 +2248,9 @@ export enum MessageComponentCustomIds {
   // `activity-invite.<code>`: Join on a room invite's card the api posts, the activity opens in that room (notsobot.api
   // utilities/tools/activity/invites.py)
   ACTIVITY_INVITE = 'activity-invite',
+  // `activity-game.<game>`: Play on a game's result the api posts (Share in Hold the Line), the activity opens in that
+  // game (notsobot.api utilities/tools/editor/sharing.py `game_result_post`)
+  ACTIVITY_GAME = 'activity-game',
   MAKE_PERMANENT_USING_NITRO = 'make-permanent-using-nitro',
   // a gallery's one button for every hosted item that fits the clicker's upload limit, found from the message itself
   // (ten file ids don't fit in a custom id)

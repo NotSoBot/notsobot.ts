@@ -17,6 +17,7 @@ export const GAME_NAMES: Record<GamePointsGames, TranslationKey> = {
   [GamePointsGames.DROP_FOUR]: 'games_points.game.drop_four',
   [GamePointsGames.MANCALA]: 'games_points.game.mancala',
   [GamePointsGames.SPILL]: 'games_points.game.spill',
+  [GamePointsGames.DURAK]: 'games_points.game.durak',
 };
 
 // the table games score by result (a win, tie or loss, or a place), so their best score says nothing
@@ -24,24 +25,27 @@ const FIXED_SCORE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.DROP_FOUR,
   GamePointsGames.MANCALA,
   GamePointsGames.SPILL,
+  GamePointsGames.DURAK,
 ];
 
 export interface CommandArgs {
   user: Structures.Member | Structures.User,
 }
 
-// the games whose record reads by place (2-4 players, the api's `places`), first to fourth
-const PLACE_GAMES: Array<GamePointsGames> = [GamePointsGames.SPILL];
+// the games whose record reads by place (Spill's 2-4 players, Durak's 2-6, the api's `places`), first to sixth
+const PLACE_GAMES: Array<GamePointsGames> = [GamePointsGames.SPILL, GamePointsGames.DURAK];
 const PLACE_KEYS: Array<TranslationKey> = [
   'games_points.record.place_1',
   'games_points.record.place_2',
   'games_points.record.place_3',
   'games_points.record.place_4',
+  'games_points.record.place_5',
+  'games_points.record.place_6',
 ];
 
 // a game's record on one line, like `12W • 5L • 1T • 2 left • 63% wins • streak 3 (best 7)`: wins/losses once a game
 // had opponents, the rest only when there are any. The win rate counts every game with opponents (left ones too).
-// Spill can have 3 or 4 players, so its wins and losses read by place instead, like `1st 3 • 2nd 2 • 3rd 1`: first
+// Spill (3 or 4 players) and Durak (up to 6) read their wins and losses by place instead, like `1st 3 • 2nd 2 • 3rd 1`: first
 // always, the others they had (a shared first stays a tie)
 function displayRecord(
   language: string,
@@ -133,6 +137,21 @@ function displayGameStats(
         count('games_points.stats.best_cells', stats.best_cells),
         count('games_points.stats.biggest_grab', stats.biggest_grab),
         count('games_points.stats.fastest_win', stats.fastest_win),
+      );
+    }; break;
+    case GamePointsGames.DURAK: {
+      details.push(
+        count('games_points.stats.times_fool', stats.times_fool),
+        count('games_points.stats.out_first', stats.out_first),
+        count('games_points.stats.bouts_defended', stats.bouts_defended),
+        count('games_points.stats.transfers', stats.transfers),
+        (stats.best_fool_free_streak) ? displayDetail(
+          translate('games_points.stats.fool_free_streak'),
+          translate('games_points.stats.streak_best', {
+            best: stats.best_fool_free_streak.toLocaleString(language),
+            streak: (stats.fool_free_streak || 0).toLocaleString(language),
+          }),
+        ) : null,
       );
     }; break;
   }

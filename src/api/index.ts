@@ -1075,6 +1075,15 @@ export async function fetchGamePointsUser(
 }
 
 
+export async function fetchGamePondUser(
+  context: RequestContext,
+  userId: string,
+  options: RestOptions.FetchGamePondUser = {},
+) {
+  return raw.fetchGamePondUser(context, userId, options);
+}
+
+
 export async function fetchGuildReportQuote(
   context: RequestContext,
   guildId: string,

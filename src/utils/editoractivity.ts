@@ -84,7 +84,7 @@ interface LaunchSurfaceInfo {
 }
 
 // Every way into the activity, one row each: a new surface doesn't compile until all of this is decided for it. The
-// api's validator and the site's routing list the same eleven (notsobot.api validators/models/views/editor.py,
+// api's validator and the site's routing list the same twelve (notsobot.api validators/models/views/editor.py,
 // notsobot.com-web src/editor/hosts/activityLaunch.ts)
 export const LAUNCH_SURFACES: Readonly<Record<EditorLaunchSurface, LaunchSurfaceInfo>> = {
   // the commands. Edit Media and Edit Avatar ask `canLaunchEditorHere` (basecommand.ts) instead of being refused, they
@@ -108,6 +108,9 @@ export const LAUNCH_SURFACES: Readonly<Record<EditorLaunchSurface, LaunchSurface
   // set `ownAppChannel: true` on these two and hand it over instead
   template_post: {family: 'editor', refusedIn: {ownAppChannel: false, decoyChannel: false}, refused: 'editor_activity.launch_failed'},
   invite: {family: 'editor', refusedIn: {ownAppChannel: false, decoyChannel: false}, refused: 'activity_invite.launch_failed'},
+  // a game's result the api posted (Share in Hold the Line): its Play, like the cards above (a second copy in an App
+  // Channel too, the inline frame can't be told which game)
+  game_post: {family: 'games', refusedIn: {ownAppChannel: false, decoyChannel: false}, refused: 'games_activity.launch_failed'},
 };
 
 function familyOf(surface: EditorLaunchSurface): LaunchFamilyInfo {
@@ -249,12 +252,33 @@ function isExpiredLaunch(error: any): boolean {
   return error instanceof InteractionExpiredError || (!!error && error.code === ERROR_CODE_UNKNOWN_INTERACTION);
 }
 
+// discord refusing for where they are, not anything of ours: "Cannot execute action on this channel type" (a 400) and
+// a client that can't run activities at all (a 403, matched by its message: 403 bodies aren't reported, so whatever code
+// it has was never seen)
+const ERROR_CODE_CHANNEL_TYPE = 50024;
+const UNSUPPORTED_PLATFORM_MESSAGE = 'Activities cannot be launched on user\'s current client platform';
+
+function unsupportedLaunchOf(error: any): TranslationKey | null {
+  if (!error || !error.response) {
+    return null;
+  }
+  if (error.code === ERROR_CODE_CHANNEL_TYPE) {
+    return 'activity_launch.unsupported_channel';
+  }
+  if (error.response.statusCode === 403 && typeof(error.message) === 'string' && error.message.includes(UNSUPPORTED_PLATFORM_MESSAGE)) {
+    return 'activity_launch.unsupported_platform';
+  }
+  return null;
+}
+
 export interface LaunchOptions {
   surface: EditorLaunchSurface,
   mediaUrl?: string | null,
   templateCode?: string | null,
   inviteCode?: string | null,
   flagGame?: {difficulty: string, code: string | null} | null,
+  // `game_post`: the game it opens in
+  game?: RestOptions.SharedGame | null,
   // `entry_point_join`: whose launch message the Join was on
   joinedUserId?: string | null,
 }
@@ -272,6 +296,14 @@ export async function launchEditor(context: LaunchContext, options: LaunchOption
       // expected on a stalled host or a slow callback (the rest metrics count it), and a reply would be just as late
       recordLaunchEnd(context, 'interaction_expired');
       return {status: 'expired'};
+    }
+    const unsupported = unsupportedLaunchOf(error);
+    if (unsupported) {
+      // their app or this channel can't run activities, the answer says so instead of a report
+      recordLaunchEnd(context, 'launch_unsupported');
+      const { translate } = getCachedTranslator(context);
+      await replyPrivately(context, translate(unsupported), true).catch(() => {});
+      return {status: 'refused'};
     }
     log.warn('editor activity launch failed', {surface: options.surface, error: (error instanceof Error) ? error.message : String(error)});
     // discord's reason (its error body) ends up in sentry with the surface, a refused launch was only a log line before
@@ -299,6 +331,7 @@ export async function launchEditor(context: LaunchContext, options: LaunchOption
   storeLaunch(context, instanceId, {
     channelId: context.channelId || null,
     flagGame: options.flagGame || null,
+    game: options.game || null,
     guildId: context.guildId || null,
     inviteCode: options.inviteCode || null,
     joinedUserId: options.joinedUserId || null,
@@ -445,6 +478,16 @@ async function pressInvite(context: ComponentContext, value: string): Promise<vo
   return pressLaunch(context, {surface: 'invite', inviteCode: value});
 }
 
+// the games a result can be posted of (notsobot.api `SharedGame`), the button's value
+const SHARED_GAMES: ReadonlyArray<RestOptions.SharedGame> = ['hold_line'];
+
+// Play on a game's result the api posted (Share in the activity): the activity in that channel, opened in that game. A
+// game this build doesn't know opens on the Games tab (the surface alone)
+async function pressGame(context: ComponentContext, value: string): Promise<void> {
+  const game = SHARED_GAMES.find((known) => known === value) || null;
+  return pressLaunch(context, {surface: 'game_post', game});
+}
+
 /**
  * The press handler of a launcher button, null for any other custom id (found without waiting on anything, the
  * components listener asks for every press):
@@ -455,6 +498,7 @@ async function pressInvite(context: ComponentContext, value: string): Promise<vo
  * - `games-join`: an old `/games play` launch message's Join, the same opened on its game rooms
  * - `flag-guesser-activity`: Open in Activity on Flag Guesser's messages in chat, straight on its rooms
  * - `editor-template.<code>` and `activity-invite.<code>`: the api's cards
+ * - `activity-game.<game>`: Play on a game's result the api posted
  */
 export function launchButtonOf(customId: string): ((context: ComponentContext) => Promise<void>) | null {
   switch (customId) {
@@ -470,6 +514,7 @@ export function launchButtonOf(customId: string): ((context: ComponentContext) =
   switch (customId.slice(0, dot)) {
     case MessageComponentCustomIds.EDITOR_TEMPLATE: return (context) => pressTemplate(context, value);
     case MessageComponentCustomIds.ACTIVITY_INVITE: return (context) => pressInvite(context, value);
+    case MessageComponentCustomIds.ACTIVITY_GAME: return (context) => pressGame(context, value);
     case MessageComponentCustomIds.ENTRY_POINT_JOIN: return (context) => pressLaunch(context, {
       surface: 'entry_point_join',
       // only a hint for the order of the choice's rows, a made-up one changes nothing else

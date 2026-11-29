@@ -129,9 +129,16 @@ export async function createMessage(
   if (context.manager) {
     title.unshift(['Cluster:', String(context.manager.clusterId)]);
 
-    const results = await getClusterInformation(context);
-    for (let clusterId in results) {
-      const information = results[clusterId];
+    // a cluster that's restarting (or whose eval failed) has no information in its spot, it's shown as unknown and
+    // left out of the totals
+    const allResults = await getClusterInformation(context);
+    const results = allResults.filter((information) => !!information && !!information.objects);
+    for (let clusterId in allResults) {
+      const information = allResults[clusterId];
+      if (!information || !information.objects) {
+        rows.push([clusterId, '?', '?', '?']);
+        continue;
+      }
       rows.push([
         clusterId,
         String(information.objects.guilds),

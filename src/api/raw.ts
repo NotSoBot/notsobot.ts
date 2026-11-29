@@ -1214,6 +1214,7 @@ export async function storeEditorActivityLaunch(
     channel_id: options.channelId || undefined,
     guild_id: options.guildId || undefined,
     flag_game: (options.flagGame) ? {code: options.flagGame.code || undefined, difficulty: options.flagGame.difficulty} : undefined,
+    game: options.game || undefined,
     invite_code: options.inviteCode || undefined,
     joined_user_id: options.joinedUserId || undefined,
     locale: options.locale || undefined,
@@ -2303,6 +2304,26 @@ export async function fetchGamePointsUser(
     route: {
       method: HTTPMethods.GET,
       path: Api.GAMES_POINTS_USER,
+      params,
+    },
+  });
+}
+
+
+export async function fetchGamePondUser(
+  context: RequestContext,
+  userId: string,
+  options: RestOptions.FetchGamePondUser = {},
+): Promise<RestResponsesRaw.FetchGamePondUser> {
+  const query = {
+    guild_id: options.guildId || undefined,
+  };
+  const params = {userId};
+  return request(context, {
+    query,
+    route: {
+      method: HTTPMethods.GET,
+      path: Api.GAMES_POND_USER,
       params,
     },
   });

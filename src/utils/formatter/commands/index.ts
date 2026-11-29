@@ -38,6 +38,7 @@ import * as GameFlag from './game.flag';
 import * as GameImagine from './game.imagine';
 import * as GamesLeaderboard from './games.leaderboard';
 import * as GamesPoints from './games.points';
+import * as GamesPond from './games.pond';
 
 import * as InfoActivity from './info.activity';
 import * as InfoApplications from './info.applications';
@@ -920,6 +921,7 @@ export {
   GameImagine,
   GamesLeaderboard,
   GamesPoints,
+  GamesPond,
 
   InfoActivity,
   InfoApplications,

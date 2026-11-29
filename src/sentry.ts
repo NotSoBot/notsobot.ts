@@ -322,13 +322,19 @@ const IGNORED_DISCORD_STATUSES: ReadonlyArray<number> = [403, 404, 429];
 // discord error codes that are the user's or server's doing: the user has DMs closed (like a ban's DM), or the server's
 // AutoMod blocked the message (its content or its title), opening dms too fast (a 400, reminders retry it later), or
 // an interaction already acknowledged (40060: discord answered a callback with a 5xx but took it, the retry is the
-// second one, the reply is already up). still sent so they can be tracked, but as info and one issue per code
-const EXPECTED_DISCORD_ERROR_CODES: ReadonlyArray<number> = [40003, 40060, 50007, 200000, 200001];
+// second one, the reply is already up), discord's own explicit content filter refusing an upload (20009), or a thread
+// archived before the reply got there (50083). still sent so they can be tracked, but as info and one issue per code
+const EXPECTED_DISCORD_ERROR_CODES: ReadonlyArray<number> = [20009, 40003, 40060, 50007, 50083, 200000, 200001];
+// an activity launch (`editoractivity.ts` `launchEditor`) in a channel type discord doesn't run activities in, the
+// launch's answer tells them. only on the callback, the same code anywhere else is ours to look at
+const DISCORD_CHANNEL_TYPE_REFUSED = 50024;
+const INTERACTION_CALLBACK_ROUTE = '/interactions/:interactionId/:token/callback';
 // our api's own error responses are user facing (invalid tag, media too big, etc..), only its 5xx and responses without a
 // coded body are bugs. 502 and 520-523 without a body is the api restarting or cloudflare not reaching it
 const API_DOWN_STATUSES: ReadonlyArray<number> = [502, 520, 521, 522, 523];
-// discord's "Invalid Form Body" (a value it won't take, the `errors` say which)
+// discord's "Invalid Form Body" (a value it won't take, the `errors` say which) and "Cannot send an empty message"
 const DISCORD_INVALID_FORM_BODY = 50035;
+const DISCORD_EMPTY_MESSAGE = 50006;
 // the commands that send what a custom tag's script made
 const TAG_RUNNING_COMMANDS: ReadonlyArray<string> = ['tag.random', 'tag.show', 'tag.show.custom.command'];
 
@@ -362,8 +368,9 @@ export function captureRestResponse(options: {
     }
     const code = getErrorBodyCode(body);
     // a custom tag's own output that discord won't take (an embed missing its field values, a color out of range,
-    // content over 2000), the tag's author has to fix it and the reply says why. one issue, as info
-    if (status === 400 && code === DISCORD_INVALID_FORM_BODY && context && TAG_RUNNING_COMMANDS.includes(getCommandId(context) || '')) {
+    // content over 2000, nothing at all), the tag's author has to fix it and the reply says why. one issue, as info
+    const isTagOutputCode = code === DISCORD_INVALID_FORM_BODY || code === DISCORD_EMPTY_MESSAGE;
+    if (status === 400 && isTagOutputCode && context && TAG_RUNNING_COMMANDS.includes(getCommandId(context) || '')) {
       captureError(new RestResponseError('Discord', status, method, route, code), {
         context,
         extra,
@@ -373,7 +380,8 @@ export function captureRestResponse(options: {
       });
       return;
     }
-    if (code !== null && EXPECTED_DISCORD_ERROR_CODES.includes(code)) {
+    const isRefusedLaunch = code === DISCORD_CHANNEL_TYPE_REFUSED && route === INTERACTION_CALLBACK_ROUTE;
+    if (code !== null && (EXPECTED_DISCORD_ERROR_CODES.includes(code) || isRefusedLaunch)) {
       captureError(new RestResponseError('Discord', status, method, route, code), {
         context,
         extra,
