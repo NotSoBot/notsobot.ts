@@ -18,6 +18,11 @@ export const GAME_NAMES: Record<GamePointsGames, TranslationKey> = {
   [GamePointsGames.MANCALA]: 'games_points.game.mancala',
   [GamePointsGames.SPILL]: 'games_points.game.spill',
   [GamePointsGames.DURAK]: 'games_points.game.durak',
+  [GamePointsGames.WILD_EIGHTS]: 'games_points.game.wild_eights',
+  [GamePointsGames.CLEAR_GROUND]: 'games_points.game.clear_ground',
+  [GamePointsGames.CHECKERS]: 'games_points.game.checkers',
+  [GamePointsGames.DOMINOES]: 'games_points.game.dominoes',
+  [GamePointsGames.OKEY]: 'games_points.game.okey',
 };
 
 // the table games score by result (a win, tie or loss, or a place), so their best score says nothing
@@ -26,14 +31,25 @@ const FIXED_SCORE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.MANCALA,
   GamePointsGames.SPILL,
   GamePointsGames.DURAK,
+  GamePointsGames.WILD_EIGHTS,
+  GamePointsGames.CHECKERS,
+  GamePointsGames.DOMINOES,
+  GamePointsGames.OKEY,
 ];
 
 export interface CommandArgs {
   user: Structures.Member | Structures.User,
 }
 
-// the games whose record reads by place (Spill's 2-4 players, Durak's 2-6, the api's `places`), first to sixth
-const PLACE_GAMES: Array<GamePointsGames> = [GamePointsGames.SPILL, GamePointsGames.DURAK];
+// the games whose record reads by place (Spill's, Dominoes' and Okey's 2-4 players, Durak's and Wild Eights' 2-6, the
+// api's `places`), first to sixth
+const PLACE_GAMES: Array<GamePointsGames> = [
+  GamePointsGames.SPILL,
+  GamePointsGames.DURAK,
+  GamePointsGames.WILD_EIGHTS,
+  GamePointsGames.DOMINOES,
+  GamePointsGames.OKEY,
+];
 const PLACE_KEYS: Array<TranslationKey> = [
   'games_points.record.place_1',
   'games_points.record.place_2',
@@ -45,8 +61,8 @@ const PLACE_KEYS: Array<TranslationKey> = [
 
 // a game's record on one line, like `12W • 5L • 1T • 2 left • 63% wins • streak 3 (best 7)`: wins/losses once a game
 // had opponents, the rest only when there are any. The win rate counts every game with opponents (left ones too).
-// Spill (3 or 4 players) and Durak (up to 6) read their wins and losses by place instead, like `1st 3 • 2nd 2 • 3rd 1`: first
-// always, the others they had (a shared first stays a tie)
+// Spill (3 or 4 players), Durak and Wild Eights (up to 6) read their wins and losses by place instead, like
+// `1st 3 • 2nd 2 • 3rd 1`: first always, the others they had (a shared first stays a tie)
 function displayRecord(
   language: string,
   translate: Translator['translate'],
@@ -152,6 +168,68 @@ function displayGameStats(
             streak: (stats.fool_free_streak || 0).toLocaleString(language),
           }),
         ) : null,
+      );
+    }; break;
+    case GamePointsGames.WILD_EIGHTS: {
+      // the team lines only once they played Team play (the api leaves them out of other matches)
+      details.push(
+        count('games_points.stats.hands_won', stats.hands_won),
+        count('games_points.stats.cards_drawn_on_others', stats.cards_drawn_on_others),
+        count('games_points.stats.last_card_catches', stats.last_card_catches),
+        count('games_points.stats.eights_played', stats.eights_played),
+        count('games_points.stats.team_wins', stats.team_wins),
+        count('games_points.stats.partner_finishes', stats.partner_finishes),
+      );
+    }; break;
+    case GamePointsGames.CLEAR_GROUND: {
+      // race boards only (solo boards are the browser's): the quickest clear per size, hits' penalties in
+      details.push(
+        count('games_points.stats.boards_cleared', stats.boards_cleared),
+        count('games_points.stats.no_mark_clears', stats.no_mark_clears),
+      );
+      const times: Array<[TranslationKey, number | undefined]> = [
+        ['games_points.stats.best_time_small', stats.best_time_small],
+        ['games_points.stats.best_time_medium', stats.best_time_medium],
+        ['games_points.stats.best_time_tall', stats.best_time_tall],
+        ['games_points.stats.best_time_large', stats.best_time_large],
+      ];
+      for (const [key, ms] of times) {
+        if (ms !== undefined) {
+          const seconds = (ms / 1000).toLocaleString(language, {
+            maximumFractionDigits: 1,
+            minimumFractionDigits: 1,
+          });
+          details.push(displayDetail(translate(key), translate('games_points.stats.seconds', {seconds})));
+        }
+      }
+    }; break;
+    case GamePointsGames.CHECKERS: {
+      details.push(
+        count('games_points.stats.pieces_taken', stats.captures),
+        count('games_points.stats.kings_crowned', stats.kings),
+        count('games_points.stats.best_jump', stats.best_jump),
+        count('games_points.stats.fastest_win', stats.fastest_win),
+      );
+    }; break;
+    case GamePointsGames.DOMINOES: {
+      // the All Fives lines only once they played All Fives, the team line only once they played Team play (the api
+      // leaves them out of other matches)
+      details.push(
+        count('games_points.stats.hands_won', stats.hands_won),
+        count('games_points.stats.went_out', stats.dominoes),
+        count('games_points.stats.blocks_won', stats.blocks_won),
+        count('games_points.stats.best_score_play', stats.best_score_play),
+        count('games_points.stats.fives_points', stats.fives_points),
+        count('games_points.stats.team_wins', stats.team_wins),
+      );
+    }; break;
+    case GamePointsGames.OKEY: {
+      details.push(
+        count('games_points.stats.hands_won', stats.hands_won),
+        count('games_points.stats.okey_finishes', stats.okey_finishes),
+        count('games_points.stats.pairs_finishes', stats.pairs_finishes),
+        count('games_points.stats.indicator_shows', stats.indicator_shows),
+        count('games_points.stats.fastest_finish', stats.fastest_finish),
       );
     }; break;
   }

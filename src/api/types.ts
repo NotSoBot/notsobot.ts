@@ -3563,7 +3563,7 @@ export namespace RestResponsesRaw {
     games: number,
     left: number,
     losses: number,
-    // spill and durak (the api's `PLACE_GAMES`): wins and losses by the place they finished in (`{"1": wins, "2": ...}`, only the
+    // spill, durak, wild eights, dominoes and okey (the api's `PLACE_GAMES`): wins and losses by the place they finished in (`{"1": wins, "2": ...}`, only the
     // places they had; a shared first is a tie, not a place), `{}` for every other game
     places: Record<string, number>,
     solo: number,
@@ -3576,32 +3576,75 @@ export namespace RestResponsesRaw {
       best_fool_free_streak?: number,
       // mancala: the most seeds they won a match by
       best_margin?: number,
+      // clear ground: their quickest race clear per size, in milliseconds (hits' penalties in)
+      best_time_large?: number,
+      best_time_medium?: number,
+      best_time_small?: number,
+      best_time_tall?: number,
       // flag guesser: the longest run of flags named in a game
       best_streak?: number,
+      // checkers: the most pieces one move of theirs took
+      best_jump?: number,
+      // dominoes (All Fives only): the most one play of theirs scored
+      best_score_play?: number,
       // spill: the most cells one of their moves took
       biggest_grab?: number,
+      // dominoes: blocked hands they won (the fewest pips left)
+      blocks_won?: number,
+      // clear ground: race boards they cleared
+      boards_cleared?: number,
       // durak: bouts they beat off as the defender
       bouts_defended?: number,
-      // mancala: seeds they captured
+      // dominoes: hands they went out of (played their last tile)
+      dominoes?: number,
+      // mancala: seeds they captured; checkers: pieces they took
       captures?: number,
+      // wild eights: cards their 2s and Last card catches made others draw
+      cards_drawn_on_others?: number,
+      // wild eights: 8s they played
+      eights_played?: number,
       // mancala: their extra turns (landing in their own store)
       extra_turns?: number,
+      // okey: the fewest of their own turns in a hand they finished
+      fastest_finish?: number,
       // flag guesser: the quickest right answer from the flag showing, in milliseconds
       fastest_ms?: number,
-      // drop four, mancala, spill: the fewest of their own moves in a match they won (by a line, on the board, on cells)
+      // dominoes (All Fives only): every point their plays scored
+      fives_points?: number,
+      // drop four, mancala, spill, checkers: the fewest of their own moves in a match they won (by a line, on the board,
+      // on cells, the other side out of pieces or moves)
       fastest_win?: number,
       firsts?: number,
       // durak: their current run of matches without ending as the fool
       fool_free_streak?: number,
+      // wild eights: hands they won (went out of first); dominoes: hands they won (out or a block); okey: hands they
+      // finished
+      hands_won?: number,
+      // okey: the indicator's twin shown
+      indicator_shows?: number,
+      // checkers: men they crowned
+      kings?: number,
+      // wild eights: forgotten Last cards they caught
+      last_card_catches?: number,
       // letter trail
       longest_word?: string,
       // drop four: discs they dropped
       moves?: number,
       named?: number,
+      // clear ground: race boards they cleared without placing a mark
+      no_mark_clears?: number,
+      // okey: hands they finished by throwing an okey
+      okey_finishes?: number,
       // letter trail: words only they found
       only_you?: number,
       // durak: matches they went out of first
       out_first?: number,
+      // okey: hands they finished by seven pairs
+      pairs_finishes?: number,
+      // wild eights (Team play only): hands their team won with a partner out first
+      partner_finishes?: number,
+      // wild eights, dominoes (Team play only): matches their team won
+      team_wins?: number,
       // durak: matches they ended as the fool
       times_fool?: number,
       // durak: attacks they passed on (transfer)
