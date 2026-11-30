@@ -8,6 +8,12 @@ export namespace RedisPayloads {
     guild_id: string,
   }
 
+  // a user's Select Media now, null: cleared
+  export interface SelectedMediaUpdate {
+    selection: RestResponsesRaw.SelectedMedia | null,
+    user_id: string,
+  }
+
   export interface GuildFeaturesUpdate {
     features: Array<string>,
     id: string,

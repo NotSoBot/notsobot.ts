@@ -6,6 +6,7 @@ import UserSettingsStore from '../stores/usersettings';
 import { GoogleLocales, GoogleLocaleFromDiscord, MEDIA_HISTORY_LIMIT, MLDiffusionModels } from '../constants';
 
 import { DiscordLinkError } from './errors';
+import { findSelectedMediaUrls, findSelectedUrl, markSelectedMediaUsed } from './selectedmedia';
 
 import {
   fetchMemberOrUserById,
@@ -92,13 +93,17 @@ export function lastMediaPosition(value: string): number | null {
 
 
 // the media urls `lastMediaUrl` picks from, newest first and deduped, stops once `amount` are found
-// a message only counts if the single url search finds something in it, so the first url is always the old `^` one
+// a message only counts if the single url search finds something in it, so the first url is always the old `^` one.
+// the user's Select Media comes after the command's own message and its reply, before the history (`selected` are its
+// urls, so the caller can tell whether the one it took came from there)
 async function findLastMediaUrls(
   context: Command.Context | Interaction.InteractionContext,
   mediaSearchOptions: FindMediaUrlOptions,
   amount: number,
-): Promise<Array<string>> {
+): Promise<{selected: Awaited<ReturnType<typeof findSelectedMediaUrls>>, urls: Array<string>}> {
   const urls = new Set<string>();
+  let selected: Awaited<ReturnType<typeof findSelectedMediaUrls>> = null;
+  const done = () => ({selected, urls: Array.from(urls)});
   const checkedMessageIds = new Set<string>();
   const addMessage = (message: Structures.Message, ignoreContent?: boolean): boolean => {
     checkedMessageIds.add(message.id);
@@ -114,7 +119,7 @@ async function findLastMediaUrls(
 
   if (context instanceof Command.Context) {
     if (addMessage(context.message)) {
-      return Array.from(urls);
+      return done();
     }
 
     {
@@ -134,9 +139,19 @@ async function findLastMediaUrls(
           }
         }
         if (message && addMessage(message, false)) {
-          return Array.from(urls);
+          return done();
         }
       }
+    }
+  }
+
+  selected = await findSelectedMediaUrls(context, mediaSearchOptions);
+  if (selected) {
+    for (let url of selected.urls) {
+      urls.add(url);
+    }
+    if (amount <= urls.size) {
+      return done();
     }
   }
 
@@ -154,7 +169,7 @@ async function findLastMediaUrls(
     }).slice(0, MEDIA_HISTORY_LIMIT);
     for (let message of messages) {
       if (!checkedMessageIds.has(message.id) && addMessage(message)) {
-        return Array.from(urls);
+        return done();
       }
     }
   }
@@ -171,7 +186,7 @@ async function findLastMediaUrls(
       }
     }
   }
-  return Array.from(urls);
+  return done();
 }
 
 
@@ -189,11 +204,20 @@ export function lastMediaUrl(
       }
     }
 
-    const urls = await findLastMediaUrls(context, mediaSearchOptions, position);
+    const { selected, urls } = await findLastMediaUrls(context, mediaSearchOptions, position);
     if (position <= urls.length) {
+      const url = urls[position - 1];
+      if (selected && selected.urls.includes(url)) {
+        // the selection's, a link in it that can't be used is the error (it was picked on purpose, unlike the history's)
+        const realUrl = await getOrFetchRealUrl(context, url);
+        if (realUrl) {
+          markSelectedMediaUsed(context, selected.selection);
+        }
+        return realUrl;
+      }
       // found in the channel's history, a message link that can't be used there is no media instead of an error
       try {
-        return await getOrFetchRealUrl(context, urls[position - 1]);
+        return await getOrFetchRealUrl(context, url);
       } catch(error) {
         if (error instanceof DiscordLinkError) {
           return undefined;
@@ -283,6 +307,17 @@ export async function lastUrl(context: Command.Context | Interaction.Interaction
           }
         }
       }
+    }
+  }
+
+  {
+    const selected = findSelectedUrl(context);
+    if (selected) {
+      const realUrl = await getOrFetchRealUrl(context, selected.url);
+      if (realUrl) {
+        markSelectedMediaUsed(context, selected.selection);
+      }
+      return realUrl;
     }
   }
 

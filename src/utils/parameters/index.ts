@@ -96,7 +96,8 @@ import * as ContextMenu from './context-menu';
 import * as Prefixed from './prefixed';
 import * as Slash from './slash';
 import { SAVED_FONT_NAME, normalizeSavedFontName } from './fonts';
-import { DiscordLinkError, UserError } from '../errors';
+import { DiscordLinkError, SelectedMediaKindError, UserError } from '../errors';
+import { findSelectedMediaUrls, markSelectedMediaUsed } from '../selectedmedia';
 
 export { AutoComplete, ContextMenu, Prefixed, Slash };
 
@@ -2289,7 +2290,7 @@ export function mediaUrl(
         }
       }
     } catch(error) {
-      if (error instanceof DiscordLinkError) {
+      if (error instanceof DiscordLinkError || error instanceof SelectedMediaKindError) {
         throw error;
       }
       return null;
@@ -2530,7 +2531,7 @@ export function mediaUrls(
             }
           }
         } catch(error) {
-          if (error instanceof DiscordLinkError) {
+          if (error instanceof DiscordLinkError || error instanceof SelectedMediaKindError) {
             throw error;
           }
         }
@@ -2598,6 +2599,26 @@ export function mediaUrls(
               }; break;
             }
           }
+        }
+      }
+    }
+
+    if (urls.length < minAmount && urls.length < maxAmount) {
+      // the user's Select Media before the history, what's still missing after it comes from the history
+      const selected = await findSelectedMediaUrls(context, mediaSearchOptions);
+      if (selected) {
+        let used = false;
+        for (let url of selected.urls) {
+          if (maxAmount <= urls.length) {
+            break;
+          }
+          if (!urls.includes(url)) {
+            urls.push(url);
+            used = true;
+          }
+        }
+        if (used) {
+          markSelectedMediaUsed(context, selected.selection);
         }
       }
     }
@@ -2951,7 +2972,7 @@ export function mediaUrlPositional(
         return [true, await customLastMediaUrl(context) || undefined];
       }
     } catch(error) {
-      if (error instanceof DiscordLinkError) {
+      if (error instanceof DiscordLinkError || error instanceof SelectedMediaKindError) {
         throw error;
       }
       return null;

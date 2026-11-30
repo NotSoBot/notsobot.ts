@@ -35,6 +35,7 @@ import {
 import { onGuildWarningLogComponent } from '../utils/formatter/commands/moderation.warn';
 import { onMusicControl } from '../utils/formatter/commands/music.controls';
 import { onAutoEmbedUndo } from '../utils/formatter/commands/tools.download';
+import { onSelectedMediaClear } from '../utils/selectedmedia';
 import {
   MUSIC_QUEUE_CONTROL,
   findMusicQueueRefresh,
@@ -109,6 +110,15 @@ class ComponentsListener extends Listener {
                 return await onAutoEmbedUndo(context, userId, messageId);
               } catch(error) {
                 log.warn(`auto-embed undo ${context.customId} ${context.guildId}`, error);
+              }
+            }
+            if (context.customId.startsWith(MessageComponentCustomIds.SELECTED_MEDIA_CLEAR + '.')) {
+              try {
+                // `selected-media-clear.{messageId}`, Clear on Select Media's private replies
+                const [ , messageId ] = context.customId.split('.');
+                return await onSelectedMediaClear(context, messageId);
+              } catch(error) {
+                log.warn(`selected media clear ${context.customId} ${context.userId}`, error);
               }
             }
             if (context.customId === MessageComponentCustomIds.MAKE_PERMANENT_GALLERY_USING_NITRO) {

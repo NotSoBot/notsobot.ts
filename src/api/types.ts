@@ -469,6 +469,19 @@ export namespace RestOptions {
     limit?: number,
   }
 
+  export interface PutSelectedMedia {
+    channelId: string,
+    guildId?: string | null,
+    items: Array<RestResponsesRaw.SelectedMediaItem>,
+    messageId: string,
+    url?: string | null,
+  }
+
+  export interface DeleteSelectedMedia {
+    // only if it's still this message's selection
+    messageId?: string,
+  }
+
   export interface DeleteGuildTimedBan {
     // only delete it if it's still this one
     timedBanId?: string,
@@ -3591,6 +3604,13 @@ export namespace RestResponsesRaw {
       best_accuracy?: number,
       // dominoes (All Fives only): the most one play of theirs scored
       best_score_play?: number,
+      // pool: balls their shots potted that counted for them, racks their side won (from its own break with the other side
+      // never shooting: break and runs), the most balls they potted in one visit, their scratches
+      balls_potted?: number,
+      racks_won?: number,
+      break_and_runs?: number,
+      best_run?: number,
+      scratches?: number,
       // spill: the most cells one of their moves took
       biggest_grab?: number,
       // dominoes: blocked hands they won (the fewest pips left)
@@ -3655,7 +3675,8 @@ export namespace RestResponsesRaw {
       pairs_finishes?: number,
       // wild eights (Team play only): hands their team won with a partner out first
       partner_finishes?: number,
-      // sea battle: cells they shot (a timeout's too), their shots that hit, ships they sank
+      // sea battle: cells they shot (a timeout's too), their shots that hit, ships they sank; pool: shots they took (not
+      // timeouts)
       shots?: number,
       hits?: number,
       sunk?: number,
@@ -3787,6 +3808,37 @@ export namespace RestResponsesRaw {
   export interface FetchDecoys {
     decoys: Array<GuildDecoy>,
   }
+
+  export interface DeleteSelectedMedia {
+    removed: boolean,
+  }
+
+  export interface FetchSelectedMedia {
+    selections: Array<SelectedMedia>,
+  }
+
+  export type PutSelectedMedia = SelectedMedia;
+
+  // Select Media: a user's media picked with the message context menu, used by their commands until `expires_at`
+  // (unix ms, fixed from selecting). `url` is the message's first url of any kind (a post link, for download/embed)
+  export interface SelectedMedia {
+    channel_id: string,
+    created_at: number,
+    expires_at: number,
+    guild_id: null | string,
+    items: Array<SelectedMediaItem>,
+    message_id: string,
+    url: null | string,
+    user_id: string,
+  }
+
+  // `kinds`: what it can be used as, a link whose type isn't known until it's fetched (a post) is all of them
+  export interface SelectedMediaItem {
+    kinds: Array<SelectedMediaKind>,
+    url: string,
+  }
+
+  export type SelectedMediaKind = 'audio' | 'image' | 'video';
 
   // a server's decoy channel, `notice_user_id` null: the notice is the bot's own (`notice_content`, null: the default)
   export interface GuildDecoy {

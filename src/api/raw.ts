@@ -1642,6 +1642,60 @@ export async function fetchDecoys(
 }
 
 
+export async function fetchSelectedMedia(
+  context: RequestContext,
+): Promise<RestResponsesRaw.FetchSelectedMedia> {
+  return request(context, {
+    route: {
+      method: HTTPMethods.GET,
+      path: Api.SELECTED_MEDIA,
+    },
+  });
+}
+
+
+export async function putSelectedMedia(
+  context: RequestContext,
+  userId: string,
+  options: RestOptions.PutSelectedMedia,
+): Promise<RestResponsesRaw.PutSelectedMedia> {
+  const body = {
+    channel_id: options.channelId,
+    guild_id: options.guildId,
+    items: options.items,
+    message_id: options.messageId,
+    url: options.url,
+  };
+  return request(context, {
+    body,
+    route: {
+      method: HTTPMethods.PUT,
+      path: Api.USER_SELECTED_MEDIA,
+      params: {userId},
+    },
+  });
+}
+
+
+export async function deleteSelectedMedia(
+  context: RequestContext,
+  userId: string,
+  options: RestOptions.DeleteSelectedMedia = {},
+): Promise<RestResponsesRaw.DeleteSelectedMedia> {
+  const body = {
+    message_id: options.messageId,
+  };
+  return request(context, {
+    body,
+    route: {
+      method: HTTPMethods.POST,
+      path: Api.USER_SELECTED_MEDIA_DELETE,
+      params: {userId},
+    },
+  });
+}
+
+
 export async function putGuildTimedBans(
   context: RequestContext,
   guildId: string,

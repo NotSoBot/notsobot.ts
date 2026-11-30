@@ -2,11 +2,12 @@ import { URL } from 'url';
 
 import { Command, Interaction } from 'detritus-client';
 import { MarkupTimestampStyles } from 'detritus-client/lib/constants';
-import { ComponentContext, InteractionModalContext, Markup } from 'detritus-client/lib/utils';
+import { ComponentContext, Components, InteractionModalContext, Markup } from 'detritus-client/lib/utils';
 import { Response } from 'detritus-rest';
 
 import { ApiErrorBody, CONTENT_BLOCKED_API_ERRORS, JobError, getApiError, getApiErrorTranslationKey, isApiDownError, isConnectionDropError, isDiscordEdgeRatelimitError, readErrorBody } from '../api/errors';
 import { ApiErrorCodes, DiscordSkuIds, EmbedColors, PermissionsText, StatusEmojis } from '../constants';
+import { selectedMediaErrorComponents } from '../utils/selectedmedia';
 import {
   I18n,
   displayReply,
@@ -42,6 +43,8 @@ export interface ErrorUpsell {
 }
 
 export interface ErrorPayload {
+  // buttons under it (Select Media's Clear on its wrong-kind error)
+  components?: Components,
   description: string,
   fields?: Array<ErrorField>,
   title?: string,
@@ -103,6 +106,7 @@ export async function replyError(
   return displayReply(context, {
     allowedMentions: options.allowedMentions,
     color: EmbedColors.ERROR,
+    components: payload.components,
     description,
     ephemeral: options.ephemeral,
     fields: payload.fields,
@@ -562,6 +566,7 @@ export function createArgumentErrorPayload(
   errors: Record<string, {message: string}>,
   translator: I18n.Translator,
 ): ErrorPayload {
+  const components = selectedMediaErrorComponents(errors, translator);
   const { translate } = translator;
   // message -> first argument that had it, so repeated errors point back to the first one
   const seen: Record<string, string> = {};
@@ -576,5 +581,5 @@ export function createArgumentErrorPayload(
       seen[message] = key;
     }
   }
-  return {description: description.join('\n'), title};
+  return {components, description: description.join('\n'), title};
 }

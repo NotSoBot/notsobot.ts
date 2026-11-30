@@ -26,6 +26,7 @@ export const GAME_NAMES: Record<GamePointsGames, TranslationKey> = {
   [GamePointsGames.CUP_TOSS]: 'games_points.game.cup_toss',
   [GamePointsGames.DOTS_BOXES]: 'games_points.game.dots_boxes',
   [GamePointsGames.SEA_BATTLE]: 'games_points.game.sea_battle',
+  [GamePointsGames.POOL]: 'games_points.game.pool',
 };
 
 // the table games score by result (a win, tie or loss, or a place), so their best score says nothing
@@ -41,6 +42,7 @@ const FIXED_SCORE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.CUP_TOSS,
   GamePointsGames.DOTS_BOXES,
   GamePointsGames.SEA_BATTLE,
+  GamePointsGames.POOL,
 ];
 
 export interface CommandArgs {
@@ -267,6 +269,16 @@ function displayGameStats(
           (stats.best_accuracy / 100).toLocaleString(language, {style: 'percent'}),
         ) : null,
         count('games_points.stats.fewest_shots_win', stats.fewest_shots_win),
+      );
+    }; break;
+    case GamePointsGames.POOL: {
+      details.push(
+        count('games_points.stats.shots_taken', stats.shots),
+        count('games_points.stats.balls_potted', stats.balls_potted),
+        count('games_points.stats.racks_won', stats.racks_won),
+        count('games_points.stats.break_and_runs', stats.break_and_runs),
+        count('games_points.stats.pool_run', stats.best_run),
+        count('games_points.stats.scratches', stats.scratches),
       );
     }; break;
   }

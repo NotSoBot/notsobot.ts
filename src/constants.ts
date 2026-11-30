@@ -1460,6 +1460,7 @@ export enum GamePointsGames {
   CUP_TOSS = 'cup_toss',
   DOTS_BOXES = 'dots_boxes',
   SEA_BATTLE = 'sea_battle',
+  POOL = 'pool',
 }
 
 // the api's `DAILY_POINTS_CAP`, the most points a user gets from one game in a utc day
@@ -2260,6 +2261,9 @@ export enum MessageComponentCustomIds {
   // game (notsobot.api utilities/tools/editor/sharing.py `game_result_post`)
   ACTIVITY_GAME = 'activity-game',
   MAKE_PERMANENT_USING_NITRO = 'make-permanent-using-nitro',
+  // `selected-media-clear.{messageId}`, Clear on Select Media's replies: clears the presser's selection if it's still that
+  // message's (an older reply's button never clears a newer one)
+  SELECTED_MEDIA_CLEAR = 'selected-media-clear',
   // a gallery's one button for every hosted item that fits the clicker's upload limit, found from the message itself
   // (ten file ids don't fit in a custom id)
   MAKE_PERMANENT_GALLERY_USING_NITRO = 'make-permanent-gallery-using-nitro',
@@ -2500,6 +2504,7 @@ export enum RedisChannels {
   REMINDER_DELETE = 'REMINDER_DELETE',
   REMINDER_UPDATE = 'REMINDER_UPDATE',
   REPORT_MESSAGE_CREATE = 'REPORT_MESSAGE_CREATE',
+  SELECTED_MEDIA_UPDATE = 'SELECTED_MEDIA_UPDATE',
   SERVER_FEATURES_UPDATE = 'SERVER_FEATURES_UPDATE',
   SERVER_SETTINGS_UPDATE = 'SERVER_SETTINGS_UPDATE',
   TAG_DELETE = 'TAG_DELETE',

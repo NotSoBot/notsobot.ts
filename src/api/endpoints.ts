@@ -1294,6 +1294,12 @@ export const Api = Object.freeze({
     '/guilds/:guildId/decoy/notice/adopt',
   DECOYS:
     '/decoys',
+  SELECTED_MEDIA:
+    '/selected-media',
+  USER_SELECTED_MEDIA:
+    '/users/:userId/selected-media',
+  USER_SELECTED_MEDIA_DELETE:
+    '/users/:userId/selected-media/delete',
   GUILD_TIMED_BANS:
     '/guilds/:guildId/bans/timed',
   GUILD_TIMED_BANS_DELETE:

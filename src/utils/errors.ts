@@ -9,6 +9,7 @@ const USER_ERROR: unique symbol = Symbol.for('notsobot.errors.UserError');
 const COMMAND_RUN_CANCELLED_ERROR: unique symbol = Symbol.for('notsobot.errors.CommandRunCancelledError');
 const DISCORD_LINK_ERROR: unique symbol = Symbol.for('notsobot.errors.DiscordLinkError');
 const INTERACTION_EXPIRED_ERROR: unique symbol = Symbol.for('notsobot.errors.InteractionExpiredError');
+const SELECTED_MEDIA_KIND_ERROR: unique symbol = Symbol.for('notsobot.errors.SelectedMediaKindError');
 
 function isBranded(value: unknown, brand: symbol): boolean {
   return typeof(value) === 'object' && value !== null && (value as any)[brand] === true;
@@ -34,6 +35,25 @@ export class DiscordLinkError extends UserError {
 
   static [Symbol.hasInstance](value: unknown): boolean {
     return isBranded(value, DISCORD_LINK_ERROR);
+  }
+}
+
+
+// Select Media had none of the kinds a command needed (`utils/selectedmedia.ts`), an error instead of quietly using the
+// channel's media. the media parameters pass it on like `DiscordLinkError`, its argument error gets a Clear button
+export class SelectedMediaKindError extends UserError {
+  name = 'SelectedMediaKindError';
+  readonly [SELECTED_MEDIA_KIND_ERROR] = true;
+  // the selected message, Clear only clears it while it's still that one
+  messageId: string;
+
+  constructor(message: string, messageId: string) {
+    super(message);
+    this.messageId = messageId;
+  }
+
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return isBranded(value, SELECTED_MEDIA_KIND_ERROR);
   }
 }
 

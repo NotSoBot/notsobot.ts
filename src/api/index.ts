@@ -921,6 +921,25 @@ export async function fetchDecoys(context: RequestContext, options: RestOptions.
 }
 
 
+export async function fetchSelectedMedia(context: RequestContext) {
+  return raw.fetchSelectedMedia(context);
+}
+
+
+export async function putSelectedMedia(context: RequestContext, userId: string, options: RestOptions.PutSelectedMedia) {
+  return raw.putSelectedMedia(context, userId, options);
+}
+
+
+export async function deleteSelectedMedia(
+  context: RequestContext,
+  userId: string,
+  options: RestOptions.DeleteSelectedMedia = {},
+) {
+  return raw.deleteSelectedMedia(context, userId, options);
+}
+
+
 export async function putGuildTimedBans(
   context: RequestContext,
   guildId: string,

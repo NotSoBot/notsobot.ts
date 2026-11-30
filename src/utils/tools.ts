@@ -53,6 +53,7 @@ import UserSettingsStore from '../stores/usersettings';
 
 import { CommandRunCancelledError, DiscordLinkError } from './errors';
 import { getTranslator, randomThinkingText, TranslationKey, Translator } from './i18n';
+import { getSelectedMediaUsedLine } from './selectedmedia';
 
 import { Endpoints, deleteJob, fetchJob, moderationSafetyScan, moderationTextScan, utilitiesFetchMedia } from '../api';
 import { JobError } from '../api/errors';
@@ -280,6 +281,7 @@ export async function editOrReply(
     });
     return;
   } else if (context instanceof Interaction.InteractionContext) {
+    options = await addSelectedMediaUsedLine(context, options);
     if (editsComponentsV2Message(context)) {
       options = plainContentAsTextDisplay(options);
     }
@@ -290,6 +292,7 @@ export async function editOrReply(
     return;
   }
 
+  options = await addSelectedMediaUsedLine(context, options);
   options = await addPrefixSlashTip(context, options as Command.EditOrReply);
   // the run's thinking reply finishes its edits first, this reply takes its place. not when it's a thinking reply editing
   // itself (or one it took over from, still finishing an edit)
@@ -4992,6 +4995,59 @@ async function addPrefixSlashTip(context: Command.Context, options: Command.Edit
   markPrefixSlashTipShown(context);
   return {...options, content: tip};
 }
+
+// Select Media's `-# Used your selected media · clears in 3 minutes` on the replies of a run whose media came from it
+// (`markSelectedMediaUsed`), placed like the prefix tip. an edit that doesn't set the content keeps the line it has
+const selectedMediaLineDisplays = new WeakSet<object>();
+
+async function addSelectedMediaUsedLine<T extends Command.EditOrReply | Structures.InteractionEditOrRespond>(
+  context: Command.Context | Interaction.InteractionContext,
+  options: T,
+): Promise<T> {
+  if (!context.metadata || !context.metadata.selectedMediaUsed) {
+    return options;
+  }
+  const line = getSelectedMediaUsedLine(context, await getTranslator(context));
+  if (!line) {
+    return options;
+  }
+  const markShown = () => {
+    context.metadata = Object.assign(context.metadata || {}, {selectedMediaLineShown: true});
+  };
+
+  const { components } = options;
+  if (components instanceof Components && components.isV2) {
+    const list = components.components as Array<any>;
+    if (list.some((component) => selectedMediaLineDisplays.has(component))) {
+      return options;
+    }
+    const { amount, text } = countComponentsV2(components.toJSON() as Array<any>);
+    if (COMPONENTS_V2_MAX_COMPONENTS <= amount || COMPONENTS_V2_MAX_TEXT < text + line.length) {
+      return options;
+    }
+    components.addTextDisplay({content: line});
+    selectedMediaLineDisplays.add(list[list.length - 1]);
+    markShown();
+    return options;
+  }
+  // raw components v2 we'd have to rebuild
+  if (options.flags && (options.flags & MessageFlags.IS_COMPONENTS_V2) === MessageFlags.IS_COMPONENTS_V2) {
+    return options;
+  }
+  if (typeof(options.content) === 'string') {
+    if (options.content.includes(line) || 2000 < options.content.length + line.length + 1) {
+      return options;
+    }
+    markShown();
+    return {...options, content: (options.content) ? `${options.content}\n${line}` : line};
+  }
+  if (context.metadata.selectedMediaLineShown) {
+    return options;
+  }
+  markShown();
+  return {...options, content: line};
+}
+
 
 // a reply of this run went out with the tip on it (it can be left off: no room, an error reply), recorded with the
 // run's usage so who saw it can be compared with who moved to slash commands or mentions
