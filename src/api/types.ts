@@ -3599,10 +3599,8 @@ export namespace RestResponsesRaw {
       dominoes?: number,
       // mancala: seeds they captured; checkers: pieces they took
       captures?: number,
-      // wild eights: cards their 2s and Last card catches made others draw
+      // wild eights: cards their Draw twos, +4s and Last card catches made others draw
       cards_drawn_on_others?: number,
-      // wild eights: 8s they played
-      eights_played?: number,
       // mancala: their extra turns (landing in their own store)
       extra_turns?: number,
       // okey: the fewest of their own turns in a hand they finished
@@ -3649,6 +3647,8 @@ export namespace RestResponsesRaw {
       times_fool?: number,
       // durak: attacks they passed on (transfer)
       transfers?: number,
+      // wild eights: wilds (the Crazy 8 and the +4) they played
+      wilds_played?: number,
       words?: number,
     },
     ties: number,

@@ -41,7 +41,7 @@ export interface CommandArgs {
   user: Structures.Member | Structures.User,
 }
 
-// the games whose record reads by place (Spill's, Dominoes' and Okey's 2-4 players, Durak's and Wild Eights' 2-6, the
+// the games whose record reads by place (Spill's, Dominoes' and Okey's 2-4 players, Durak's and Crazy Eights' 2-6, the
 // api's `places`), first to sixth
 const PLACE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.SPILL,
@@ -61,7 +61,7 @@ const PLACE_KEYS: Array<TranslationKey> = [
 
 // a game's record on one line, like `12W • 5L • 1T • 2 left • 63% wins • streak 3 (best 7)`: wins/losses once a game
 // had opponents, the rest only when there are any. The win rate counts every game with opponents (left ones too).
-// Spill (3 or 4 players), Durak and Wild Eights (up to 6) read their wins and losses by place instead, like
+// Spill (3 or 4 players), Durak and Crazy Eights (up to 6) read their wins and losses by place instead, like
 // `1st 3 • 2nd 2 • 3rd 1`: first always, the others they had (a shared first stays a tie)
 function displayRecord(
   language: string,
@@ -176,7 +176,7 @@ function displayGameStats(
         count('games_points.stats.hands_won', stats.hands_won),
         count('games_points.stats.cards_drawn_on_others', stats.cards_drawn_on_others),
         count('games_points.stats.last_card_catches', stats.last_card_catches),
-        count('games_points.stats.eights_played', stats.eights_played),
+        count('games_points.stats.wilds_played', stats.wilds_played),
         count('games_points.stats.team_wins', stats.team_wins),
         count('games_points.stats.partner_finishes', stats.partner_finishes),
       );
