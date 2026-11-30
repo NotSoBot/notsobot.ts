@@ -1,23 +1,40 @@
 import { Interaction, Structures } from 'detritus-client';
-import { InteractionCallbackTypes } from 'detritus-client/lib/constants';
-import { ComponentContext } from 'detritus-client/lib/utils';
+import { ChannelTypes, InteractionCallbackTypes, MessageComponentButtonStyles, MessageComponentTypes, Permissions } from 'detritus-client/lib/constants';
+import { ComponentContext, Markup } from 'detritus-client/lib/utils';
 import { Timers } from 'detritus-utils';
 
 import { storeEditorActivityLaunch } from '../api';
 import type { RestOptions } from '../api/types';
 import { CommandResults, setCommandReason, setCommandResult } from '../commandresults';
-import { EmbedColors, MessageComponentCustomIds } from '../constants';
+import { EmbedColors, MessageComponentCustomIds, UserSettingsApplicationCommandResponseTypes } from '../constants';
+import DecoyStore from '../stores/decoys';
+import UserStore from '../stores/users';
+import UserSettingsStore from '../stores/usersettings';
 // a cycle (basecommand imports this module), fine for a function only called at runtime, never copied at load
-import { isBlockedUserInstallRun, isDecoyChannelRun } from '../commands/interactions/basecommand';
+import { areChecksIncomplete, isBlockedUserInstallRun, isDecoyChannelRun, isPrivateRun } from '../commands/interactions/basecommand';
 import { log } from '../log';
 import { captureError } from '../sentry';
 
 // a cycle too (the game's formatter imports utils), only read at runtime
 import * as GameFlag from './formatter/commands/game.flag';
-import { answerWarningsPending, checkComponentAccess } from './componentchecks';
+import {
+  fillApplicationCommandPermissions,
+  getApplicationCommandPermissionsLoaded,
+  wasApplicationCommandPermissionsFetchRefused,
+} from './commandpermissions';
+import { answerWarningsPending, checkComponentAccess, isComponentRuleBlocked } from './componentchecks';
 import { InteractionExpiredError } from './errors';
-import { TranslationKey, getCachedTranslator } from './i18n';
-import { renderEphemeralDisplay } from './tools';
+import { TranslationKey, getCachedTranslator, getTranslator } from './i18n';
+import {
+  LaunchMessage,
+  canDeleteWithToken,
+  getLaunchMessage,
+  isLaunchMessageOnScreen,
+  isLaunchMessageUserCoolingDown,
+  rememberLaunchMessage,
+  withLaunchMessageChannel,
+} from './launchmessages';
+import { renderEphemeralDisplay, slashCommandId, slashCommandMention } from './tools';
 
 
 // The media editor's Discord Activity: launching it from the "Launch" entry point or Edit Media's "Open editor", and
@@ -28,8 +45,9 @@ import { renderEphemeralDisplay } from './tools';
 //   1. the gate (`launchRefusal`, from memory only): refused with a private answer, or
 //   2. the launch (`launchEditor`), the interaction's first answer within discord's 3 seconds, ending as a
 //      `LaunchOutcome`, then
-//   3. what follows a launch that has an instance, not waited on: the launch stored on the api (`storeLaunch`). Nothing
-//      is posted in the channel (the "is editing" launch message was removed 2026-11-28, it spammed chats)
+//   3. what follows a launch that has an instance, neither waited on: the launch stored on the api (`storeLaunch`) and
+//      the channel's launch message (`announceLaunch`), one per channel: a launch while the last one is near the bottom
+//      replaces it (removed 2026-11-28 for spamming chats as one per instance, back 2026-11-30 as one per channel)
 // Nothing before the launch may wait on the api or discord, and neither may a refusal's answer: the texts come from
 // `getCachedTranslator` and `replyPrivately` renders from what's in memory
 
@@ -48,12 +66,17 @@ export type LaunchRefusal = 'not_ready' | 'already_open' | 'channel_turned_off';
 interface LaunchFamilyInfo {
   // slash/editor.ts and slash/games/play.ts `COMMAND_ID`
   commandId: string,
+  // as it's typed, for the launch message
+  commandName: string,
+  launched: TranslationKey,
   refusals: Record<LaunchRefusal, TranslationKey>,
 }
 
 const LAUNCH_FAMILIES: Readonly<Record<LaunchFamily, LaunchFamilyInfo>> = {
   editor: {
     commandId: 'editor',
+    commandName: 'editor',
+    launched: 'editor_activity.launched',
     refusals: {
       not_ready: 'editor_activity.not_ready',
       already_open: 'editor_activity.already_open',
@@ -62,6 +85,8 @@ const LAUNCH_FAMILIES: Readonly<Record<LaunchFamily, LaunchFamilyInfo>> = {
   },
   games: {
     commandId: 'games',
+    commandName: 'games play',
+    launched: 'games_activity.launched',
     refusals: {
       not_ready: 'games_activity.not_ready',
       already_open: 'games_activity.already_open',
@@ -72,6 +97,9 @@ const LAUNCH_FAMILIES: Readonly<Record<LaunchFamily, LaunchFamilyInfo>> = {
 
 interface LaunchSurfaceInfo {
   family: LaunchFamily,
+  // whether the channel gets the launch message. the Joins never post another one, and the api's cards (an invite, a
+  // game's result) are their own message
+  announces: boolean,
   // where it's refused instead of launched, on top of who can use the editor at all
   refusedIn: {
     // an App Channel bound to NotSoBot, the activity is already open beside its chat
@@ -81,6 +109,14 @@ interface LaunchSurfaceInfo {
   },
   // what a launch discord refused says (`{url}`: the web editor, the games and an invite's room have no web version)
   refused: TranslationKey,
+  // the launch message's text when it isn't the family's. The entry point opens on the editor-or-games choice
+  // (notsobot.com-web activityLaunch.ts `launchScreen`), so its message names neither: it stays in the editor family
+  // only for the checks and the stats
+  launched?: TranslationKey,
+  // the launch message's Join when it isn't the family's (`editor-join`/`games-join`): the entry point's opens on the
+  // choice too (`entry_point_join`). It carries the launcher's id (`<custom id>.<user id>`), the choice lists them
+  // first under "Jump in with someone"
+  joinsWith?: MessageComponentCustomIds,
 }
 
 // Every way into the activity, one row each: a new surface doesn't compile until all of this is decided for it. The
@@ -89,28 +125,28 @@ interface LaunchSurfaceInfo {
 export const LAUNCH_SURFACES: Readonly<Record<EditorLaunchSurface, LaunchSurfaceInfo>> = {
   // the commands. Edit Media and Edit Avatar ask `canLaunchEditorHere` (basecommand.ts) instead of being refused, they
   // have their menu to fall back on
-  entry_point: {family: 'editor', refusedIn: {ownAppChannel: true, decoyChannel: true}, refused: 'editor_activity.launch_failed'},
-  command: {family: 'editor', refusedIn: {ownAppChannel: true, decoyChannel: true}, refused: 'editor_activity.launch_failed'},
-  edit_media: {family: 'editor', refusedIn: {ownAppChannel: true, decoyChannel: true}, refused: 'editor_activity.launch_failed'},
-  edit_avatar: {family: 'editor', refusedIn: {ownAppChannel: true, decoyChannel: true}, refused: 'editor_activity.launch_failed'},
-  games: {family: 'games', refusedIn: {ownAppChannel: true, decoyChannel: true}, refused: 'games_activity.launch_failed'},
-  // the buttons: the Joins on launch messages posted before they were removed (2026-11-28) still open the activity
-  join: {family: 'editor', refusedIn: {ownAppChannel: true, decoyChannel: false}, refused: 'editor_activity.launch_failed'},
-  entry_point_join: {family: 'editor', refusedIn: {ownAppChannel: true, decoyChannel: false}, refused: 'editor_activity.launch_failed'},
-  games_join: {family: 'games', refusedIn: {ownAppChannel: true, decoyChannel: false}, refused: 'games_activity.launch_failed'},
+  entry_point: {family: 'editor', announces: true, refusedIn: {ownAppChannel: true, decoyChannel: true}, refused: 'editor_activity.launch_failed', launched: 'editor_activity.launched_entry_point', joinsWith: MessageComponentCustomIds.ENTRY_POINT_JOIN},
+  command: {family: 'editor', announces: true, refusedIn: {ownAppChannel: true, decoyChannel: true}, refused: 'editor_activity.launch_failed'},
+  edit_media: {family: 'editor', announces: true, refusedIn: {ownAppChannel: true, decoyChannel: true}, refused: 'editor_activity.launch_failed'},
+  edit_avatar: {family: 'editor', announces: true, refusedIn: {ownAppChannel: true, decoyChannel: true}, refused: 'editor_activity.launch_failed'},
+  games: {family: 'games', announces: true, refusedIn: {ownAppChannel: true, decoyChannel: true}, refused: 'games_activity.launch_failed'},
+  // the buttons: the Joins on the launch messages, the activity in that channel (Discord joins the running one)
+  join: {family: 'editor', announces: false, refusedIn: {ownAppChannel: true, decoyChannel: false}, refused: 'editor_activity.launch_failed'},
+  entry_point_join: {family: 'editor', announces: false, refusedIn: {ownAppChannel: true, decoyChannel: false}, refused: 'editor_activity.launch_failed'},
+  games_join: {family: 'games', announces: false, refusedIn: {ownAppChannel: true, decoyChannel: false}, refused: 'games_activity.launch_failed'},
   // the game already went through the channel's checks when it posted, only the decoy channel (set up since) is
   // checked again
-  flag_guesser: {family: 'games', refusedIn: {ownAppChannel: true, decoyChannel: true}, refused: 'games_activity.launch_failed'},
+  flag_guesser: {family: 'games', announces: true, refusedIn: {ownAppChannel: true, decoyChannel: true}, refused: 'games_activity.launch_failed'},
   // cards the api posted from inside the activity. In an App Channel they still launch, a second copy beside the one
   // already open inline, on purpose (the owner's call, 2026-11-27): the inline frame can't be handed launch context (no
   // launch of ours opened it, so nothing tells it the template or the invite), and refusing would leave the card dead
   // there. App Channels are a Discord preview that isn't public yet; once the inline frame can receive the context,
   // set `ownAppChannel: true` on these two and hand it over instead
-  template_post: {family: 'editor', refusedIn: {ownAppChannel: false, decoyChannel: false}, refused: 'editor_activity.launch_failed'},
-  invite: {family: 'editor', refusedIn: {ownAppChannel: false, decoyChannel: false}, refused: 'activity_invite.launch_failed'},
+  template_post: {family: 'editor', announces: true, refusedIn: {ownAppChannel: false, decoyChannel: false}, refused: 'editor_activity.launch_failed'},
+  invite: {family: 'editor', announces: false, refusedIn: {ownAppChannel: false, decoyChannel: false}, refused: 'activity_invite.launch_failed'},
   // a game's result the api posted (Share in Hold the Line): its Play, like the cards above (a second copy in an App
   // Channel too, the inline frame can't be told which game)
-  game_post: {family: 'games', refusedIn: {ownAppChannel: false, decoyChannel: false}, refused: 'games_activity.launch_failed'},
+  game_post: {family: 'games', announces: false, refusedIn: {ownAppChannel: false, decoyChannel: false}, refused: 'games_activity.launch_failed'},
 };
 
 function familyOf(surface: EditorLaunchSurface): LaunchFamilyInfo {
@@ -326,6 +362,13 @@ export async function launchEditor(context: LaunchContext, options: LaunchOption
     return {status: 'untracked'};
   }
 
+  if (surface.announces) {
+    // the channel hears about it (one message per channel on screen), a failed post changes nothing about the launch
+    announceLaunch(context, instanceId, options.surface).catch((error) => {
+      log.warn('editor launch message failed', {instanceId, error: (error instanceof Error) ? error.message : String(error)});
+    });
+  }
+
   // the launch already happened, a save that never gets there only means the activity opens without its context
   // (whatever its last launch in that instance was, or its first screen)
   storeLaunch(context, instanceId, {
@@ -389,6 +432,238 @@ async function storeLaunch(
 }
 
 
+// ---- the launch message ----
+
+const THREAD_TYPES: Array<number> = [ChannelTypes.GUILD_NEWS_THREAD, ChannelTypes.GUILD_PUBLIC_THREAD, ChannelTypes.GUILD_PRIVATE_THREAD];
+
+// The server's Discord command permissions (Server Settings > Integrations) for the command the launch message names:
+// whether NotSoBot, or that command, is turned off in this channel for whoever launched. Discord only applies them to
+// the slash command that was run, never to a press, and never to `/editor` when it was Edit Media or the Launch entry
+// point that ran. Asked after the launch, when waiting costs nothing. What can't be worked out counts as turned off
+async function isCommandTurnedOffHere(context: LaunchContext, family: LaunchFamilyInfo): Promise<boolean> {
+  const { guildId, member } = context;
+  if (!guildId || !member || !context.isBotPresent || context.user.isClientOwner) {
+    // a dm, or a server without the bot: there are no command permissions to go by
+    return false;
+  }
+  const [ topLevelName ] = family.commandName.split(' ');
+  const commandId = slashCommandId(context, topLevelName);
+  if (context instanceof Interaction.InteractionContext) {
+    const data = context.interaction.data as Structures.InteractionDataApplicationCommand | undefined;
+    if (commandId && data && data.id === commandId) {
+      // the named command is the one that ran: discord applied them itself, or the run's own checks did for a
+      // user-install run (`isPrivateRun`)
+      return false;
+    }
+  }
+  const channel = context.channel;
+  if (!channel) {
+    return true;
+  }
+  await fillApplicationCommandPermissions(context, guildId).catch(() => null);
+  const loaded = getApplicationCommandPermissionsLoaded(context, guildId);
+  if (loaded === false) {
+    // refused: the server's install has no commands scope, a slash run goes ahead the same way. a fetch that only
+    // failed says nothing
+    return !wasApplicationCommandPermissionsFetchRefused(guildId);
+  }
+  if (loaded === null) {
+    return true;
+  }
+  return !context.client.applicationCommandPermissions.isAllowed(guildId, (commandId) ? [commandId] : [], channel, member);
+}
+
+// Where a launch never posts its message, whatever else allows it (the user's call, 2026-11-30):
+//   - a voice or stage channel: whoever launched is in the call, and everyone else there sees the Activity in it already
+//   - an App Channel (any app's): ours shows the activity inline beside its chat (only the api's cards launch there at
+//     all, and the message's Join would answer that it's already open), another app's is that app's space
+//   - any DM or group DM (the bot's own too): a call there can't be told apart from a launch in the DM's chat (the
+//     interaction carries the same channel and nothing about a call, and the bot sees no voice states in DMs between
+//     people), so none post. The only ones who'd see it are already in the chat
+const QUIET_LAUNCH_CHANNEL_TYPES: ReadonlyArray<number> = [ChannelTypes.GUILD_VOICE, ChannelTypes.GUILD_STAGE_VOICE, ChannelTypes.GUILD_APP];
+
+function isQuietLaunchChannel(context: LaunchContext): boolean {
+  // the interaction's own channel when it came with one, it always has its type (the cache can be missing it)
+  const channelType = (context.interaction as any).channel?.type ?? context.channel?.type;
+  return !context.guildId || QUIET_LAUNCH_CHANNEL_TYPES.includes(channelType) || isOwnAppChannel(context);
+}
+
+// Whether the launch message goes up at all, by the same rules that keep the bot's replies private: never where NotSoBot
+// is turned off or the decoy channel (`/editor` doesn't launch there anyway), not for someone whose setting is private
+// replies (a message only they'd see is pointless), and not where they can't post themselves (a follow-up would post
+// where they couldn't). The permissions are the interaction's own, worked out by Discord for this channel. The launch
+// already answered, so everything here can wait on the api, and whatever can't be found out means nothing is posted
+async function canAnnounce(context: LaunchContext, surface: EditorLaunchSurface): Promise<boolean> {
+  const family = familyOf(surface);
+  if (isQuietLaunchChannel(context)) {
+    return false;
+  }
+  if (context.guildId && !(await DecoyStore.load(context.client))) {
+    // which channels are decoys isn't known (still loading counts as not one everywhere else)
+    return false;
+  }
+  if (context instanceof Interaction.InteractionContext) {
+    // (a launch's checks only wait a moment on the api: one that couldn't be made in time means nothing is posted)
+    if (areChecksIncomplete(context) || await isPrivateRun(context)) {
+      return false;
+    }
+  } else {
+    // a button: no command checks ran for the press, these are a slash run's. the decoy channel, and whoever pressed
+    // (blocked by NotSoBot, or not known: the press only looked in memory)
+    if (isDecoyChannelRun(context)) {
+      return false;
+    }
+    const user = await UserStore.getOrFetch(context, context.userId);
+    if (!user || user.isBlocked) {
+      return false;
+    }
+  }
+  // the command the message names, by the server's command permissions and by its rules. a slash run's checks went by
+  // its own id, which isn't this one for the Launch entry point or Edit Media, and a press had none (the settings asked
+  // of the api if need be)
+  if (await isCommandTurnedOffHere(context, family) || await isComponentRuleBlocked(context, family.commandId)) {
+    return false;
+  }
+  // their reply setting: the launch already answered, so waiting on the api here costs nothing (a button never loaded
+  // it, a launch command's checks may not have had the time). not known means not posted, the message carries their name
+  let settings: Awaited<ReturnType<typeof UserSettingsStore.getOrFetch>> = null;
+  try {
+    settings = await UserSettingsStore.getOrFetch(context, context.userId);
+  } catch {
+    return false;
+  }
+  if (!settings || settings.application_command_response_type === UserSettingsApplicationCommandResponseTypes.EPHEMERAL) {
+    return false;
+  }
+  const member = context.member;
+  if (!member) {
+    // (never in a DM, `isQuietLaunchChannel`) a server interaction always has its member
+    return false;
+  }
+  const permissions = member.permissions;
+  if ((permissions & Permissions.ADMINISTRATOR) === Permissions.ADMINISTRATOR) {
+    return true;
+  }
+  const channelType = (context.interaction as any).channel?.type ?? context.channel?.type;
+  let needed = (THREAD_TYPES.includes(channelType)) ? Permissions.SEND_MESSAGES_IN_THREADS : Permissions.SEND_MESSAGES;
+  if (!context.isBotPresent) {
+    // a server without the bot: discord shows a follow-up only to them unless they may use external apps there, and a
+    // message nobody else sees would use up the instance's one
+    needed |= Permissions.USE_EXTERNAL_APPS;
+  }
+  return (permissions & needed) === needed;
+}
+
+
+
+
+// The launch message itself: who's in there, the command, a Join for everyone else and (the editor) the web link. A
+// games launch (`/games play`, Flag Guesser's Open in Activity) says they're playing with `/games play`, its Join opens
+// the game rooms and there's no web link. The entry point ("Mess Around") opens on the choice, so its message only says
+// they're in NotSoBot (`launched`) and its Join opens on the choice too (`joinsWith`). Nobody's pinged
+async function renderLaunchMessage(context: LaunchContext, surface: EditorLaunchSurface) {
+  const { translate } = await getTranslator(context);
+  const name = context.member?.nick || context.user.globalName || context.user.username;
+  const family = familyOf(surface);
+  const games = isGamesSurface(surface);
+  const joinsWith = LAUNCH_SURFACES[surface].joinsWith;
+  // clickable where the command client's ids are known (slash and context menus), the plain name from a button
+  const command = (context instanceof Interaction.InteractionContext) ? slashCommandMention(context, family.commandName) : Markup.codestring(`/${family.commandName}`);
+  const buttons: Array<any> = [
+    {
+      type: MessageComponentTypes.BUTTON,
+      style: MessageComponentButtonStyles.PRIMARY,
+      label: translate('editor_activity.join'),
+      customId: (joinsWith) ? `${joinsWith}.${context.userId}` : ((games) ? MessageComponentCustomIds.GAMES_JOIN : MessageComponentCustomIds.EDITOR_JOIN),
+    },
+  ];
+  if (!games) {
+    buttons.push({
+      type: MessageComponentTypes.BUTTON,
+      style: MessageComponentButtonStyles.LINK,
+      label: translate('editor_activity.open_web'),
+      url: EDITOR_WEB_URL,
+    });
+  }
+  return {
+    allowedMentions: {parse: []},
+    content: translate(LAUNCH_SURFACES[surface].launched ?? family.launched, {name: Markup.escape.all(name), command}),
+    components: [{type: MessageComponentTypes.ACTION_ROW, components: buttons}],
+  } as any;
+}
+
+// Deletes a launch message being replaced: with its interaction's token while that's good (the only way where the bot
+// isn't in the server), then as the bot's own message. Never throws, one already gone is fine
+const ERROR_CODE_UNKNOWN_MESSAGE = 10008;
+
+async function deleteLaunchMessage(context: LaunchContext, message: LaunchMessage): Promise<void> {
+  try {
+    if (canDeleteWithToken(message)) {
+      await context.rest.deleteWebhookTokenMessage(message.applicationId, message.token, message.messageId);
+    } else if (message.counted) {
+      await context.rest.deleteMessage(message.channelId, message.messageId);
+    }
+  } catch(error: any) {
+    if (error && error.code === ERROR_CODE_UNKNOWN_MESSAGE) {
+      return;
+    }
+    log.warn('editor launch message not replaced', {channelId: message.channelId, error: (error instanceof Error) ? error.message : String(error)});
+  }
+}
+
+// Posted in the channel after a launch (a follow-up, the launch itself can't carry a message), at most one per channel
+// on screen (utils/launchmessages.ts). Within the channel's queue, so two launches at once go one after the other:
+//   - nothing when the same person had one here in the last 10 minutes, or the channel's message is still on screen for
+//     this same instance (it already says to join it)
+//   - otherwise the new one goes up, and the channel's last one goes when it's still on screen (fewer than
+//     `LAUNCH_MESSAGE_WINDOW` messages under it): one message moved to the bottom instead of two. Scrolled further up,
+//     it stays where it is
+// Posted first, then deleted, so a post that fails leaves the old one up
+export async function announceLaunch(
+  context: LaunchContext,
+  instanceId: string,
+  surface: EditorLaunchSurface = 'command',
+): Promise<void> {
+  const channelId = context.channelId;
+  if (!channelId || !await canAnnounce(context, surface)) {
+    return;
+  }
+  await withLaunchMessageChannel(channelId, async () => {
+    if (isLaunchMessageUserCoolingDown(channelId, context.userId)) {
+      return;
+    }
+    const previous = getLaunchMessage(channelId);
+    const replaces = !!previous && isLaunchMessageOnScreen(previous);
+    if (previous && replaces && previous.instanceId === instanceId) {
+      return;
+    }
+    let posted: Structures.Message | null;
+    try {
+      posted = await context.createMessage(await renderLaunchMessage(context, surface));
+    } catch(error) {
+      log.warn('editor launch message failed', {instanceId, error: (error instanceof Error) ? error.message : String(error)});
+      return;
+    }
+    if (!posted) {
+      return;
+    }
+    rememberLaunchMessage({
+      applicationId: context.applicationId,
+      channelId,
+      // the channel's messages reach this process where the bot is in the server
+      counted: context.isBotPresent,
+      instanceId,
+      messageId: posted.id,
+      token: context.interaction.token,
+      userId: context.userId,
+    });
+    if (previous && replaces) {
+      await deleteLaunchMessage(context, previous);
+    }
+  });
+}
+
+
 // ---- the buttons ----
 
 // A press skips everything a command's checks do (`onCommandCheck`), so the buttons below ask what's in memory first
@@ -396,7 +671,7 @@ async function storeLaunch(
 // pressing in a server it blocked, is told so like a command would and nothing launches. Staff warnings they haven't
 // seen take the press's place like they take a command's, they press again after reading them. True when one of those
 // was the answer. One of the server's own rules against the command doesn't stop the launch (a command blocked that way
-// still runs, privately)
+// still runs, privately): it only keeps the launch message out of the channel (`canAnnounce`)
 async function refuseBlockedPress(context: ComponentContext, commandId: string): Promise<boolean> {
   const access = checkComponentAccess(context, commandId);
   if (access.blocked) {
@@ -491,11 +766,10 @@ async function pressGame(context: ComponentContext, value: string): Promise<void
 /**
  * The press handler of a launcher button, null for any other custom id (found without waiting on anything, the
  * components listener asks for every press):
- * - `editor-join`: the Join on an old launch message (none are posted since 2026-11-28), the activity in that channel
- *   (the running one, Discord joins it)
- * - `entry-point-join.<user id>`: an old entry point launch message's Join, the same opened on the editor-or-games
- *   choice with the launcher (that user id) first under "Jump in with someone"
- * - `games-join`: an old `/games play` launch message's Join, the same opened on its game rooms
+ * - `editor-join`: the Join on a launch message, the activity in that channel (the running one, Discord joins it)
+ * - `entry-point-join.<user id>`: an entry point launch message's Join, the same opened on the editor-or-games choice
+ *   with the launcher (that user id) first under "Jump in with someone"
+ * - `games-join`: a `/games play` launch message's Join, the same opened on its game rooms
  * - `flag-guesser-activity`: Open in Activity on Flag Guesser's messages in chat, straight on its rooms
  * - `editor-template.<code>` and `activity-invite.<code>`: the api's cards
  * - `activity-game.<game>`: Play on a game's result the api posted

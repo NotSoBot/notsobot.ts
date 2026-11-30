@@ -330,10 +330,10 @@ export namespace RestOptions {
     inviteCode?: string | null,
     // `entry_point_join`: whose launch message the Join was on, the choice lists them first under "Jump in with someone"
     joinedUserId?: string | null,
-    // `join`: the Join button on an old launch message (none are posted since 2026-11-28), and `entry_point_join` the
-    // Join on an old `entry_point` launch's message (the mode choice, like it). `template_post`: Try it on a
-    // template the api posted for someone (the activity's "Post in chat"). `games`: `/games play`, the activity opens on
-    // its game rooms, and `games_join` the Join on its old message. `flag_guesser`: Open in Activity on Flag Guesser's
+    // `join`: the Join button on the launch message, it never posts one of its own, and `entry_point_join` the Join on
+    // an `entry_point` launch's message (the mode choice, like it). `template_post`: Try it on a template the api posted
+    // for someone (the activity's "Post in chat"). `games`: `/games play`, the activity opens on its game rooms, and
+    // `games_join` the Join on its message. `flag_guesser`: Open in Activity on Flag Guesser's
     // messages in chat, straight to its rooms. `invite`: Join on a room invite's card. `game_post`: Play on a game's
     // result the api posted (Share in Hold the Line), opens in that game (`game`)
     surface: 'entry_point' | 'entry_point_join' | 'edit_media' | 'edit_avatar' | 'command' | 'join' | 'template_post' | 'games' | 'games_join' | 'flag_guesser' | 'invite' | 'game_post',
