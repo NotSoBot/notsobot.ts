@@ -13,7 +13,7 @@ import { parseColor } from './media.i.create.winerror';
 export const COMMAND_ID = 'media.i.create.bsod';
 
 // the api draws the screens with its own renderer, modelled on this generator's eras, wording and colours
-export const CREDITS = [{name: 'Windows BSOD Generator on Perchance', url: 'https://perchance.org/bsod-generator'}];
+export const CREDITS = [{name: 'Perchance BSOD Generator', url: 'https://perchance.org/bsod-generator'}];
 
 // the api's system ids and how they're shown, oldest first
 export const BsodSystems = Object.freeze({
