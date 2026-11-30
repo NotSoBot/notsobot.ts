@@ -5214,7 +5214,7 @@ export const Hungarian: Translations = Object.freeze({
   'games_points.game.durak': 'Durak',
   'games_points.game.wild_eights': 'Crazy Eights',
   'games_points.game.okey': 'Okey',
-  'games_points.game.clear_ground': 'Clear Ground',
+  'games_points.game.clear_ground': 'Minesweeper',
   'games_points.game.checkers': 'Checkers',
   'games_points.game.dominoes': 'Dominoes',
   'games_points.game.cup_toss': 'Cup Toss',
