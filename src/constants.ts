@@ -1457,6 +1457,9 @@ export enum GamePointsGames {
   CHECKERS = 'checkers',
   DOMINOES = 'dominoes',
   OKEY = 'okey',
+  CUP_TOSS = 'cup_toss',
+  DOTS_BOXES = 'dots_boxes',
+  SEA_BATTLE = 'sea_battle',
 }
 
 // the api's `DAILY_POINTS_CAP`, the most points a user gets from one game in a utc day

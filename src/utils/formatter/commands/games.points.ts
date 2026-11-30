@@ -23,6 +23,9 @@ export const GAME_NAMES: Record<GamePointsGames, TranslationKey> = {
   [GamePointsGames.CHECKERS]: 'games_points.game.checkers',
   [GamePointsGames.DOMINOES]: 'games_points.game.dominoes',
   [GamePointsGames.OKEY]: 'games_points.game.okey',
+  [GamePointsGames.CUP_TOSS]: 'games_points.game.cup_toss',
+  [GamePointsGames.DOTS_BOXES]: 'games_points.game.dots_boxes',
+  [GamePointsGames.SEA_BATTLE]: 'games_points.game.sea_battle',
 };
 
 // the table games score by result (a win, tie or loss, or a place), so their best score says nothing
@@ -35,20 +38,24 @@ const FIXED_SCORE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.CHECKERS,
   GamePointsGames.DOMINOES,
   GamePointsGames.OKEY,
+  GamePointsGames.CUP_TOSS,
+  GamePointsGames.DOTS_BOXES,
+  GamePointsGames.SEA_BATTLE,
 ];
 
 export interface CommandArgs {
   user: Structures.Member | Structures.User,
 }
 
-// the games whose record reads by place (Spill's, Dominoes' and Okey's 2-4 players, Durak's and Crazy Eights' 2-6, the
-// api's `places`), first to sixth
+// the games whose record reads by place (Spill's, Dominoes', Okey's and Dots & Boxes' 2-4 players, Durak's and Crazy
+// Eights' 2-6, the api's `places`), first to sixth
 const PLACE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.SPILL,
   GamePointsGames.DURAK,
   GamePointsGames.WILD_EIGHTS,
   GamePointsGames.DOMINOES,
   GamePointsGames.OKEY,
+  GamePointsGames.DOTS_BOXES,
 ];
 const PLACE_KEYS: Array<TranslationKey> = [
   'games_points.record.place_1',
@@ -230,6 +237,36 @@ function displayGameStats(
         count('games_points.stats.pairs_finishes', stats.pairs_finishes),
         count('games_points.stats.indicator_shows', stats.indicator_shows),
         count('games_points.stats.fastest_finish', stats.fastest_finish),
+      );
+    }; break;
+    case GamePointsGames.CUP_TOSS: {
+      details.push(
+        count('games_points.stats.balls_thrown', stats.throws),
+        count('games_points.stats.cups_sunk', stats.cups_hit),
+        count('games_points.stats.balls_back', stats.balls_back),
+        count('games_points.stats.overtime_wins', stats.overtime_wins),
+        count('games_points.stats.cup_streak', stats.best_streak),
+      );
+    }; break;
+    case GamePointsGames.DOTS_BOXES: {
+      details.push(
+        count('games_points.stats.boxes_taken', stats.boxes),
+        count('games_points.stats.best_chain', stats.best_chain),
+        count('games_points.stats.double_boxes', stats.double_boxes),
+        count('games_points.stats.fastest_win', stats.fastest_win),
+      );
+    }; break;
+    case GamePointsGames.SEA_BATTLE: {
+      // accuracy: the best hit rate of a won match of 20+ of their own shots, a whole percent
+      details.push(
+        count('games_points.stats.shots_fired', stats.shots),
+        count('games_points.stats.shots_hit', stats.hits),
+        count('games_points.stats.ships_sunk', stats.sunk),
+        (stats.best_accuracy !== undefined) ? displayDetail(
+          translate('games_points.stats.best_accuracy'),
+          (stats.best_accuracy / 100).toLocaleString(language, {style: 'percent'}),
+        ) : null,
+        count('games_points.stats.fewest_shots_win', stats.fewest_shots_win),
       );
     }; break;
   }

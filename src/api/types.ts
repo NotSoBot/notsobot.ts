@@ -3581,10 +3581,14 @@ export namespace RestResponsesRaw {
       best_time_medium?: number,
       best_time_small?: number,
       best_time_tall?: number,
-      // flag guesser: the longest run of flags named in a game
+      // flag guesser: the longest run of flags named in a game; cup toss: the most cups they sank in a row in one match
       best_streak?: number,
       // checkers: the most pieces one move of theirs took
       best_jump?: number,
+      // dots & boxes: the most boxes they took in one turn
+      best_chain?: number,
+      // sea battle: their best hit rate in a won match of 20+ own shots (a whole percent, 0-100)
+      best_accuracy?: number,
       // dominoes (All Fives only): the most one play of theirs scored
       best_score_play?: number,
       // spill: the most cells one of their moves took
@@ -3593,14 +3597,22 @@ export namespace RestResponsesRaw {
       blocks_won?: number,
       // clear ground: race boards they cleared
       boards_cleared?: number,
+      // dots & boxes: boxes they took
+      boxes?: number,
       // durak: bouts they beat off as the defender
       bouts_defended?: number,
       // dominoes: hands they went out of (played their last tile)
       dominoes?: number,
+      // dots & boxes: their lines that took two boxes at once
+      double_boxes?: number,
       // mancala: seeds they captured; checkers: pieces they took
       captures?: number,
       // wild eights: cards their Draw twos, +4s and Last card catches made others draw
       cards_drawn_on_others?: number,
+      // cup toss: cups they sank, the balls back they earned (both throws of a turn in), matches they won in overtime
+      cups_hit?: number,
+      balls_back?: number,
+      overtime_wins?: number,
       // mancala: their extra turns (landing in their own store)
       extra_turns?: number,
       // okey: the fewest of their own turns in a hand they finished
@@ -3609,9 +3621,11 @@ export namespace RestResponsesRaw {
       fastest_ms?: number,
       // dominoes (All Fives only): every point their plays scored
       fives_points?: number,
-      // drop four, mancala, spill, checkers: the fewest of their own moves in a match they won (by a line, on the board,
-      // on cells, the other side out of pieces or moves)
+      // drop four, mancala, spill, checkers, dots & boxes: the fewest of their own moves in a match they won (by a line, on
+      // the board, on cells, the other side out of pieces or moves, on boxes)
       fastest_win?: number,
+      // sea battle: the fewest of their own shots in a match won by sinking the fleet
+      fewest_shots_win?: number,
       firsts?: number,
       // durak: their current run of matches without ending as the fool
       fool_free_streak?: number,
@@ -3641,12 +3655,18 @@ export namespace RestResponsesRaw {
       pairs_finishes?: number,
       // wild eights (Team play only): hands their team won with a partner out first
       partner_finishes?: number,
+      // sea battle: cells they shot (a timeout's too), their shots that hit, ships they sank
+      shots?: number,
+      hits?: number,
+      sunk?: number,
       // wild eights, dominoes (Team play only): matches their team won
       team_wins?: number,
       // durak: matches they ended as the fool
       times_fool?: number,
       // durak: attacks they passed on (transfer)
       transfers?: number,
+      // cup toss: balls they threw (a timeout's too)
+      throws?: number,
       // wild eights: wilds (the Crazy 8 and the +4) they played
       wilds_played?: number,
       words?: number,
