@@ -27,6 +27,7 @@ export const GAME_NAMES: Record<GamePointsGames, TranslationKey> = {
   [GamePointsGames.DOTS_BOXES]: 'games_points.game.dots_boxes',
   [GamePointsGames.SEA_BATTLE]: 'games_points.game.sea_battle',
   [GamePointsGames.POOL]: 'games_points.game.pool',
+  [GamePointsGames.POKER]: 'games_points.game.poker',
 };
 
 // the table games score by result (a win, tie or loss, or a place), so their best score says nothing
@@ -43,14 +44,15 @@ const FIXED_SCORE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.DOTS_BOXES,
   GamePointsGames.SEA_BATTLE,
   GamePointsGames.POOL,
+  GamePointsGames.POKER,
 ];
 
 export interface CommandArgs {
   user: Structures.Member | Structures.User,
 }
 
-// the games whose record reads by place (Spill's, Dominoes', Okey's and Dots & Boxes' 2-4 players, Durak's and Crazy
-// Eights' 2-6, the api's `places`), first to sixth
+// the games whose record reads by place (Spill's, Dominoes', Okey's and Dots & Boxes' 2-4 players, Durak's, Crazy
+// Eights' and Poker's 2-6, the api's `places`), first to sixth
 const PLACE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.SPILL,
   GamePointsGames.DURAK,
@@ -58,6 +60,7 @@ const PLACE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.DOMINOES,
   GamePointsGames.OKEY,
   GamePointsGames.DOTS_BOXES,
+  GamePointsGames.POKER,
 ];
 const PLACE_KEYS: Array<TranslationKey> = [
   'games_points.record.place_1',
@@ -66,6 +69,19 @@ const PLACE_KEYS: Array<TranslationKey> = [
   'games_points.record.place_4',
   'games_points.record.place_5',
   'games_points.record.place_6',
+];
+// Poker showdown hand category id (0..9, `poker_hands.CATEGORIES`)
+const POKER_HAND_KEYS: Array<TranslationKey> = [
+  'games_points.stats.poker_hand_high_card',
+  'games_points.stats.poker_hand_pair',
+  'games_points.stats.poker_hand_two_pair',
+  'games_points.stats.poker_hand_three_of_a_kind',
+  'games_points.stats.poker_hand_straight',
+  'games_points.stats.poker_hand_flush',
+  'games_points.stats.poker_hand_full_house',
+  'games_points.stats.poker_hand_four_of_a_kind',
+  'games_points.stats.poker_hand_straight_flush',
+  'games_points.stats.poker_hand_royal_flush',
 ];
 
 // a game's record on one line, like `12W • 5L • 1T • 2 left • 63% wins • streak 3 (best 7)`: wins/losses once a game
@@ -279,6 +295,17 @@ function displayGameStats(
         count('games_points.stats.break_and_runs', stats.break_and_runs),
         count('games_points.stats.pool_run', stats.best_run),
         count('games_points.stats.scratches', stats.scratches),
+      );
+    }; break;
+    case GamePointsGames.POKER: {
+      const bestHandKey = (stats.best_hand !== undefined) ? POKER_HAND_KEYS[stats.best_hand] : undefined;
+      details.push(
+        count('games_points.stats.hands_won', stats.hands_won),
+        count('games_points.stats.poker_biggest_pot', stats.biggest_pot),
+        (bestHandKey) ? displayDetail(translate('games_points.stats.poker_best_hand'), translate(bestHandKey)) : null,
+        count('games_points.stats.poker_showdowns_won', stats.showdowns_won),
+        count('games_points.stats.poker_knockouts', stats.knockouts),
+        count('games_points.stats.poker_all_ins_won', stats.all_ins_won),
       );
     }; break;
   }

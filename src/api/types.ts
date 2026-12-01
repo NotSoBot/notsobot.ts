@@ -3576,7 +3576,7 @@ export namespace RestResponsesRaw {
     games: number,
     left: number,
     losses: number,
-    // spill, durak, wild eights, dominoes and okey (the api's `PLACE_GAMES`): wins and losses by the place they finished in (`{"1": wins, "2": ...}`, only the
+    // spill, durak, wild eights, dominoes, okey, dots & boxes and poker (the api's `PLACE_GAMES`): wins and losses by the place they finished in (`{"1": wins, "2": ...}`, only the
     // places they had; a shared first is a tie, not a place), `{}` for every other game
     places: Record<string, number>,
     solo: number,
@@ -3611,6 +3611,13 @@ export namespace RestResponsesRaw {
       break_and_runs?: number,
       best_run?: number,
       scratches?: number,
+      // poker: biggest single pot won (table chips), best showdown hand category id (0 high card .. 9 royal flush),
+      // showdowns won, opponents knocked out, all-ins won
+      biggest_pot?: number,
+      best_hand?: number,
+      showdowns_won?: number,
+      knockouts?: number,
+      all_ins_won?: number,
       // spill: the most cells one of their moves took
       biggest_grab?: number,
       // dominoes: blocked hands they won (the fewest pips left)
@@ -3650,7 +3657,7 @@ export namespace RestResponsesRaw {
       // durak: their current run of matches without ending as the fool
       fool_free_streak?: number,
       // wild eights: hands they won (went out of first); dominoes: hands they won (out or a block); okey: hands they
-      // finished
+      // finished; poker: hands they won
       hands_won?: number,
       // okey: the indicator's twin shown
       indicator_shows?: number,
