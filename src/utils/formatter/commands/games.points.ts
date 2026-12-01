@@ -21,6 +21,7 @@ export const GAME_NAMES: Record<GamePointsGames, TranslationKey> = {
   [GamePointsGames.WILD_EIGHTS]: 'games_points.game.wild_eights',
   [GamePointsGames.CLEAR_GROUND]: 'games_points.game.clear_ground',
   [GamePointsGames.CHECKERS]: 'games_points.game.checkers',
+  [GamePointsGames.CHESS]: 'games_points.game.chess',
   [GamePointsGames.DOMINOES]: 'games_points.game.dominoes',
   [GamePointsGames.OKEY]: 'games_points.game.okey',
   [GamePointsGames.CUP_TOSS]: 'games_points.game.cup_toss',
@@ -28,6 +29,10 @@ export const GAME_NAMES: Record<GamePointsGames, TranslationKey> = {
   [GamePointsGames.SEA_BATTLE]: 'games_points.game.sea_battle',
   [GamePointsGames.POOL]: 'games_points.game.pool',
   [GamePointsGames.POKER]: 'games_points.game.poker',
+  [GamePointsGames.DARTS]: 'games_points.game.darts',
+  [GamePointsGames.ARCHERY]: 'games_points.game.archery',
+  [GamePointsGames.BACKWATER]: 'games_points.game.backwater',
+  [GamePointsGames.MAHJONG_HK]: 'games_points.game.mahjong_hk',
 };
 
 // the table games score by result (a win, tie or loss, or a place), so their best score says nothing
@@ -38,6 +43,7 @@ const FIXED_SCORE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.DURAK,
   GamePointsGames.WILD_EIGHTS,
   GamePointsGames.CHECKERS,
+  GamePointsGames.CHESS,
   GamePointsGames.DOMINOES,
   GamePointsGames.OKEY,
   GamePointsGames.CUP_TOSS,
@@ -45,6 +51,10 @@ const FIXED_SCORE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.SEA_BATTLE,
   GamePointsGames.POOL,
   GamePointsGames.POKER,
+  GamePointsGames.DARTS,
+  GamePointsGames.ARCHERY,
+  GamePointsGames.BACKWATER,
+  GamePointsGames.MAHJONG_HK,
 ];
 
 export interface CommandArgs {
@@ -61,6 +71,8 @@ const PLACE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.OKEY,
   GamePointsGames.DOTS_BOXES,
   GamePointsGames.POKER,
+  GamePointsGames.BACKWATER,
+  GamePointsGames.MAHJONG_HK,
 ];
 const PLACE_KEYS: Array<TranslationKey> = [
   'games_points.record.place_1',
@@ -236,6 +248,16 @@ function displayGameStats(
         count('games_points.stats.fastest_win', stats.fastest_win),
       );
     }; break;
+    case GamePointsGames.CHESS: {
+      details.push(
+        count('games_points.stats.pieces_taken', stats.captures),
+        count('games_points.stats.chess_checks', stats.checks),
+        count('games_points.stats.chess_promotions', stats.promotions),
+        count('games_points.stats.chess_castles', stats.castles),
+        count('games_points.stats.chess_checkmates', stats.checkmates),
+        count('games_points.stats.fastest_win', stats.fastest_win),
+      );
+    }; break;
     case GamePointsGames.DOMINOES: {
       // the All Fives lines only once they played All Fives, the team line only once they played Team play (the api
       // leaves them out of other matches)
@@ -306,6 +328,48 @@ function displayGameStats(
         count('games_points.stats.poker_showdowns_won', stats.showdowns_won),
         count('games_points.stats.poker_knockouts', stats.knockouts),
         count('games_points.stats.poker_all_ins_won', stats.all_ins_won),
+      );
+    }; break;
+    case GamePointsGames.ARCHERY: {
+      details.push(
+        count('games_points.stats.archery_arrows', stats.arrows),
+        count('games_points.stats.archery_tens', stats.tens),
+        count('games_points.stats.archery_xs', stats.xs),
+        count('games_points.stats.archery_best_end', stats.best_end),
+        count('games_points.stats.archery_best_match', stats.best_match),
+        count('games_points.stats.archery_shootoff_wins', stats.shootoff_wins),
+      );
+    }; break;
+    case GamePointsGames.DARTS: {
+      details.push(
+        count('games_points.stats.darts_thrown', stats.darts),
+        count('games_points.stats.darts_three_dart_avg', stats.three_dart_avg),
+        count('games_points.stats.darts_checkouts', stats.checkouts),
+        count('games_points.stats.darts_highest_checkout', stats.highest_checkout),
+        count('games_points.stats.darts_ton_80s', stats.ton_80s),
+        count('games_points.stats.darts_legs_won', stats.legs_won),
+      );
+    }; break;
+    case GamePointsGames.BACKWATER: {
+      details.push(
+        count('games_points.stats.backwater_stilts', stats.stilts),
+        count('games_points.stats.backwater_lodges', stats.lodges),
+        count('games_points.stats.backwater_contracts', stats.contracts),
+        count('games_points.stats.backwater_trades', stats.trades_made),
+        count('games_points.stats.backwater_levee', stats.levee_given),
+        count('games_points.stats.backwater_team_wins', stats.team_wins),
+      );
+    }; break;
+    case GamePointsGames.MAHJONG_HK: {
+      details.push(
+        count('games_points.stats.hands_won', stats.hands_won),
+        count('games_points.stats.mahjong_hk_self_draws', stats.self_draws),
+        count('games_points.stats.mahjong_hk_dealt_in', stats.dealt_in),
+        count('games_points.stats.mahjong_hk_best_faan', stats.best_faan),
+        count('games_points.stats.mahjong_hk_limit_hands', stats.limit_hands),
+        count('games_points.stats.mahjong_hk_kongs', stats.kongs),
+        count('games_points.stats.mahjong_hk_robbed_kongs', stats.robbed_kongs),
+        count('games_points.stats.mahjong_hk_dealer_repeats', stats.dealer_repeats),
       );
     }; break;
   }

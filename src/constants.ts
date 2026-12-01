@@ -1455,6 +1455,7 @@ export enum GamePointsGames {
   WILD_EIGHTS = 'wild_eights',
   CLEAR_GROUND = 'clear_ground',
   CHECKERS = 'checkers',
+  CHESS = 'chess',
   DOMINOES = 'dominoes',
   OKEY = 'okey',
   CUP_TOSS = 'cup_toss',
@@ -1462,6 +1463,10 @@ export enum GamePointsGames {
   SEA_BATTLE = 'sea_battle',
   POOL = 'pool',
   POKER = 'poker',
+  DARTS = 'darts',
+  ARCHERY = 'archery',
+  BACKWATER = 'backwater',
+  MAHJONG_HK = 'mahjong_hk',
 }
 
 // the api's `DAILY_POINTS_CAP`, the most points a user gets from one game in a utc day
