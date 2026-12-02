@@ -3724,6 +3724,18 @@ export namespace RestResponsesRaw {
       kongs?: number,
       robbed_kongs?: number,
       dealer_repeats?: number,
+      // riichi mahjong: ron wins, tsumo wins, deal-ins, riichis declared, biggest winning hand, yakuman
+      ron_wins?: number,
+      tsumo_wins?: number,
+      deal_ins?: number,
+      riichis?: number,
+      biggest_win?: number,
+      yakuman?: number,
+      // rummage: objects found, first finds, best clear time (ms), no-hint clears
+      objects_found?: number,
+      first_finds?: number,
+      best_scene_ms?: number,
+      no_hint_scenes?: number,
       // backwater: stilts, lodges, contracts, trades, levee goods, crew wins
       stilts?: number,
       lodges?: number,

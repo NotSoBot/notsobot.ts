@@ -33,6 +33,8 @@ export const GAME_NAMES: Record<GamePointsGames, TranslationKey> = {
   [GamePointsGames.ARCHERY]: 'games_points.game.archery',
   [GamePointsGames.BACKWATER]: 'games_points.game.backwater',
   [GamePointsGames.MAHJONG_HK]: 'games_points.game.mahjong_hk',
+  [GamePointsGames.RIICHI]: 'games_points.game.riichi',
+  [GamePointsGames.RUMMAGE]: 'games_points.game.rummage',
 };
 
 // the table games score by result (a win, tie or loss, or a place), so their best score says nothing
@@ -55,6 +57,7 @@ const FIXED_SCORE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.ARCHERY,
   GamePointsGames.BACKWATER,
   GamePointsGames.MAHJONG_HK,
+  GamePointsGames.RIICHI,
 ];
 
 export interface CommandArgs {
@@ -73,6 +76,7 @@ const PLACE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.POKER,
   GamePointsGames.BACKWATER,
   GamePointsGames.MAHJONG_HK,
+  GamePointsGames.RIICHI,
 ];
 const PLACE_KEYS: Array<TranslationKey> = [
   'games_points.record.place_1',
@@ -371,6 +375,31 @@ function displayGameStats(
         count('games_points.stats.mahjong_hk_robbed_kongs', stats.robbed_kongs),
         count('games_points.stats.mahjong_hk_dealer_repeats', stats.dealer_repeats),
       );
+    }; break;
+    case GamePointsGames.RIICHI: {
+      details.push(
+        count('games_points.stats.hands_won', stats.hands_won),
+        count('games_points.stats.riichi_ron_wins', stats.ron_wins),
+        count('games_points.stats.riichi_tsumo_wins', stats.tsumo_wins),
+        count('games_points.stats.riichi_deal_ins', stats.deal_ins),
+        count('games_points.stats.riichi_riichis', stats.riichis),
+        count('games_points.stats.riichi_biggest_win', stats.biggest_win),
+        count('games_points.stats.riichi_yakuman', stats.yakuman),
+      );
+    }; break;
+    case GamePointsGames.RUMMAGE: {
+      details.push(
+        count('games_points.stats.rummage_objects_found', stats.objects_found),
+        count('games_points.stats.rummage_first_finds', stats.first_finds),
+        count('games_points.stats.rummage_no_hint_scenes', stats.no_hint_scenes),
+      );
+      if (stats.best_scene_ms !== undefined) {
+        const seconds = (stats.best_scene_ms / 1000).toLocaleString(language, {
+          maximumFractionDigits: 1,
+          minimumFractionDigits: 1,
+        });
+        details.push(displayDetail(translate('games_points.stats.rummage_best_scene'), translate('games_points.stats.seconds', {seconds})));
+      }
     }; break;
   }
   if (!FIXED_SCORE_GAMES.includes(game)) {
