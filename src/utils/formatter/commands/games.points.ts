@@ -35,6 +35,7 @@ export const GAME_NAMES: Record<GamePointsGames, TranslationKey> = {
   [GamePointsGames.MAHJONG_HK]: 'games_points.game.mahjong_hk',
   [GamePointsGames.RIICHI]: 'games_points.game.riichi',
   [GamePointsGames.RUMMAGE]: 'games_points.game.rummage',
+  [GamePointsGames.STAR_CLUSTER_BALL]: 'games_points.game.star_cluster_ball',
 };
 
 // the table games score by result (a win, tie or loss, or a place), so their best score says nothing
@@ -58,6 +59,7 @@ const FIXED_SCORE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.BACKWATER,
   GamePointsGames.MAHJONG_HK,
   GamePointsGames.RIICHI,
+  GamePointsGames.STAR_CLUSTER_BALL,
 ];
 
 export interface CommandArgs {
@@ -77,6 +79,7 @@ const PLACE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.BACKWATER,
   GamePointsGames.MAHJONG_HK,
   GamePointsGames.RIICHI,
+  GamePointsGames.STAR_CLUSTER_BALL,
 ];
 const PLACE_KEYS: Array<TranslationKey> = [
   'games_points.record.place_1',
@@ -400,6 +403,16 @@ function displayGameStats(
         });
         details.push(displayDetail(translate('games_points.stats.rummage_best_scene'), translate('games_points.stats.seconds', {seconds})));
       }
+    }; break;
+    case GamePointsGames.STAR_CLUSTER_BALL: {
+      details.push(
+        count('games_points.stats.balls_potted', stats.balls_potted),
+        count('games_points.stats.star_cluster_ball_double_pots', stats.double_pots),
+        count('games_points.stats.star_cluster_ball_triple_pots', stats.triple_pots),
+        count('games_points.stats.star_cluster_ball_best_streak', stats.best_streak),
+        count('games_points.stats.star_cluster_ball_best_half', stats.best_half),
+        count('games_points.stats.star_cluster_ball_best_match', stats.best_match),
+      );
     }; break;
   }
   if (!FIXED_SCORE_GAMES.includes(game)) {

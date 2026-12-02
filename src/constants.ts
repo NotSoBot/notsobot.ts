@@ -1469,6 +1469,7 @@ export enum GamePointsGames {
   MAHJONG_HK = 'mahjong_hk',
   RIICHI = 'riichi',
   RUMMAGE = 'rummage',
+  STAR_CLUSTER_BALL = 'star_cluster_ball',
 }
 
 // the api's `DAILY_POINTS_CAP`, the most points a user gets from one game in a utc day

@@ -82,10 +82,6 @@ export default class AICommand extends BaseSlashCommand {
     });
   }
 
-  get fullName(): string {
-    return 'NotSoAI';
-  }
-
   // no premium check here: the api lets in Plus (weekly credits), anyone with NotSoCredits, Max servers and
   // `AI_ACCESS`, and its PREMIUM_REQUIRED (`credits: true`, max tier) says what's missing
   run(context: Interaction.InteractionContext, args: Formatter.Commands.TagGenerate.CommandArgs) {

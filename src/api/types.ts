@@ -3736,6 +3736,10 @@ export namespace RestResponsesRaw {
       first_finds?: number,
       best_scene_ms?: number,
       no_hint_scenes?: number,
+      // star cluster ball: 2x adjacent pots, 3x gap pots, best half (balls_potted/best_streak/best_match above)
+      double_pots?: number,
+      triple_pots?: number,
+      best_half?: number,
       // backwater: stilts, lodges, contracts, trades, levee goods, crew wins
       stilts?: number,
       lodges?: number,
