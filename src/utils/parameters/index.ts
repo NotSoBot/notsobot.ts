@@ -97,7 +97,7 @@ import * as Prefixed from './prefixed';
 import * as Slash from './slash';
 import { SAVED_FONT_NAME, normalizeSavedFontName } from './fonts';
 import { DiscordLinkError, SelectedMediaKindError, UserError } from '../errors';
-import { findSelectedMediaUrls, markSelectedMediaUsed } from '../selectedmedia';
+import { findSelectedMediaUrls, findSelectedText, getSelectedMessage, markSelectedMediaUsed } from '../selectedmedia';
 
 export { AutoComplete, ContextMenu, Prefixed, Slash };
 
@@ -461,19 +461,55 @@ export function numbers(options: NumberOptions & {maxAmount?: number} = {}) {
 }
 
 
-export function parsedMentionsText(
-  value: string,
+function parseMentionsWithContext(
   context: Command.Context | Interaction.InteractionContext,
+  value: string,
+  message?: Structures.Message | null,
 ): string {
+  if (!value) {
+    return value;
+  }
   let ctx: Structures.Message | Structures.Interaction;
-  if (context instanceof Command.Context) {
+  if (message) {
+    ctx = message;
+  } else if (context instanceof Command.Context) {
     ctx = context.message;
   } else if (context instanceof Interaction.InteractionContext) {
     ctx = context.interaction;
   } else {
     throw new Error('Unknown Context Passed');
   }
-  return (value) ? parseMentionsInText(ctx, value) : value;
+  return parseMentionsInText(ctx, value);
+}
+
+
+async function resolveSelectedTextCaret(
+  value: string,
+  context: Command.Context | Interaction.InteractionContext,
+  parseMentions: boolean,
+): Promise<{resolved: boolean, value: string}> {
+  if (!value || value.trim() !== '^') {
+    return {resolved: false, value};
+  }
+  const selected = await findSelectedText(context);
+  if (!selected) {
+    return {resolved: false, value};
+  }
+  markSelectedMediaUsed(context, selected.selection);
+  const text = (parseMentions) ? parseMentionsWithContext(context, selected.text, selected.message) : selected.text;
+  return {resolved: true, value: text};
+}
+
+
+export async function parsedMentionsText(
+  value: string,
+  context: Command.Context | Interaction.InteractionContext,
+): Promise<string> {
+  const caret = await resolveSelectedTextCaret(value, context, true);
+  if (caret.resolved) {
+    return caret.value;
+  }
+  return parseMentionsWithContext(context, value);
 }
 
 
@@ -727,6 +763,20 @@ export function stringLowerCase(options: StringOptions = {}) {
   const stringify = string(options);
   return (value: string) => {
     return stringify(value.toLowerCase());
+  };
+}
+
+
+export function selectedText(options: StringOptions & {parseMentions?: boolean} = {}) {
+  const validate = string(options);
+  return async (value: string, context?: Command.Context | Interaction.InteractionContext): Promise<string> => {
+    if (context) {
+      const caret = await resolveSelectedTextCaret(value, context, !!options.parseMentions);
+      if (caret.resolved) {
+        value = caret.value;
+      }
+    }
+    return validate(value, context);
   };
 }
 
@@ -1180,6 +1230,16 @@ export async function quote(
   const [ first ] = value.split(/\s+/, 1);
   const rest = value.slice(first.length).trim();
 
+  if (first === '^') {
+    const selected = getSelectedMessage(context);
+    if (selected) {
+      markSelectedMediaUsed(context, selected.selection);
+      target.message = selected.message;
+      target.text = '';
+      return target;
+    }
+  }
+
   // https://discord.com/channels/:guildId/:channelId/:messageId, only from channels the user can read
   const messageLink = parseDiscordMessageLink(first);
   if (messageLink) {
@@ -1233,6 +1293,16 @@ export async function postTarget(
 
   const [ first ] = value.split(/\s+/, 1);
   const rest = value.slice(first.length).trim();
+
+  if (first === '^') {
+    const selected = getSelectedMessage(context);
+    if (selected) {
+      markSelectedMediaUsed(context, selected.selection);
+      target.message = selected.message;
+      target.text = rest;
+      return target;
+    }
+  }
 
   const messageLink = parseDiscordMessageLink(first);
   if (messageLink) {
@@ -1437,10 +1507,18 @@ export function flagChoices<T extends string>(
 }
 
 
-export async function targetText(
+async function resolveTargetText(
   value: string,
   context: Command.Context | Interaction.InteractionContext,
-): Promise<string> {
+): Promise<{message: Structures.Message | null, value: string}> {
+  if (value && value.trim() === '^') {
+    const selected = await findSelectedText(context);
+    if (selected) {
+      markSelectedMediaUsed(context, selected.selection);
+      return {message: selected.message, value: selected.text};
+    }
+  }
+
   if (value) {
     const { matches } = discordRegex(DiscordRegexNames.TEXT_URL, value) as {matches: Array<{text: string}>};
     if (matches.length) {
@@ -1499,9 +1577,26 @@ export async function targetText(
         }
       }
     }
+
+    if (!value) {
+      const selected = await findSelectedText(context);
+      if (selected) {
+        markSelectedMediaUsed(context, selected.selection);
+        return {message: selected.message, value: selected.text};
+      }
+    }
   }
 
-  return value;
+  return {message: null, value};
+}
+
+
+export async function targetText(
+  value: string,
+  context: Command.Context | Interaction.InteractionContext,
+): Promise<string> {
+  const result = await resolveTargetText(value, context);
+  return result.value;
 }
 
 
@@ -1509,8 +1604,8 @@ export async function targetTextWithParsedMentions(
   value: string,
   context: Command.Context | Interaction.InteractionContext,
 ): Promise<string> {
-  value = await targetText(value, context);
-  return parsedMentionsText(value, context);
+  const result = await resolveTargetText(value, context);
+  return parseMentionsWithContext(context, result.value, result.message);
 }
 
 

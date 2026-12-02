@@ -25,7 +25,7 @@ export class MediaIPresidentialCommand extends BaseInteractionCommandOption {
           ...I18n.optionLocalizations('commands.media_i.fun.presidential.text'),
           maxLength: 250,
           required: true,
-          value: Parameters.string({maxLength: 250}),
+          value: Parameters.selectedText({maxLength: 250, parseMentions: true}),
         },
       ],
     });

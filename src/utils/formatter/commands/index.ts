@@ -53,6 +53,7 @@ import * as InfoRole from './info.role';
 import * as InfoUser from './info.user';
 import * as InfoUsers from './info.users';
 
+import * as MediaACreateFSK from './media.a.create.fsk';
 import * as MediaACreateNoise from './media.a.create.noise';
 import * as MediaACreateSong from './media.a.create.song';
 import * as MediaAIVManipulationADHD from './media.aiv.manipulation.adhd';
@@ -121,6 +122,8 @@ import * as MediaAVToolsAudioToImage from './media.av.tools.audio.to.image';
 import * as MediaAVToolsAutoSubtitle from './media.av.tools.autosubtitle';
 import * as MediaAVToolsAutoSubtitleTranslate from './media.av.tools.autosubtitle.translate';
 import * as MediaAVToolsExtractAudio from './media.av.tools.extract.audio';
+import * as MediaAVToolsFaxDecode from './media.av.tools.fax.decode';
+import * as MediaAVToolsFSKDecode from './media.av.tools.fsk.decode';
 import * as MediaAVToolsIdentify from './media.av.tools.identify';
 
 import * as MediaICreateBsod from './media.i.create.bsod';
@@ -640,6 +643,7 @@ import * as MediaIVManipulationWrap from './media.iv.manipulation.wrap';
 import * as MediaIVManipulationXyt from './media.iv.manipulation.xyt';
 import * as MediaIVManipulationZoom from './media.iv.manipulation.zoom';
 import * as MediaIVManipulationZoomBlur from './media.iv.manipulation.zoom.blur';
+import * as MediaIVToolsFax from './media.iv.tools.fax';
 import * as MediaIVToolsImageToAudio from './media.iv.tools.image.to.audio';
 import * as MediaIVToolsSSTV from './media.iv.tools.sstv';
 
@@ -936,6 +940,7 @@ export {
   InfoUser,
   InfoUsers,
 
+  MediaACreateFSK,
   MediaACreateNoise,
   MediaACreateSong,
   MediaAIVManipulationADHD,
@@ -1004,6 +1009,8 @@ export {
   MediaAVToolsAutoSubtitle,
   MediaAVToolsAutoSubtitleTranslate,
   MediaAVToolsExtractAudio,
+  MediaAVToolsFaxDecode,
+  MediaAVToolsFSKDecode,
   MediaAVToolsIdentify,
 
   MediaICreateBsod,
@@ -1523,6 +1530,7 @@ export {
   MediaIVManipulationXyt,
   MediaIVManipulationZoom,
   MediaIVManipulationZoomBlur,
+  MediaIVToolsFax,
   MediaIVToolsImageToAudio,
   MediaIVToolsSSTV,
 

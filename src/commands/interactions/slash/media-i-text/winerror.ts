@@ -33,7 +33,7 @@ export class MediaIWinErrorCommand extends BaseInteractionCommandOption {
           ...I18n.optionLocalizations('commands.media_i.fun.winerror.text'),
           maxLength: 1000,
           required: true,
-          value: Parameters.string({maxLength: 1000}),
+          value: Parameters.selectedText({maxLength: 1000, parseMentions: true}),
         },
         {
           name: 'title',

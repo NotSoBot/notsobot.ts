@@ -25,7 +25,7 @@ export class MediaISnowWritingCommand extends BaseInteractionCommandOption {
           ...I18n.optionLocalizations('commands.media_i.fun.snow.text'),
           maxLength: Formatter.Commands.MediaICreateSnowWriting.MAX_TEXT_LENGTH,
           required: true,
-          value: Parameters.string({maxLength: Formatter.Commands.MediaICreateSnowWriting.MAX_TEXT_LENGTH}),
+          value: Parameters.selectedText({maxLength: Formatter.Commands.MediaICreateSnowWriting.MAX_TEXT_LENGTH, parseMentions: true}),
         },
         {
           name: 'text-2',

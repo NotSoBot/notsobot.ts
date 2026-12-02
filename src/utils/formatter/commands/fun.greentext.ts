@@ -4,6 +4,7 @@ import { mediaICreateGreentext } from '../../../api';
 import { RestOptions } from '../../../api/types';
 import { DefaultParameters, createTimestampMomentFromContext, displayReply, mediaReply } from '../../../utils';
 import { getTranslator } from '../../i18n';
+import { getSelectedMessage, markSelectedMediaUsed } from '../../selectedmedia';
 
 import { createMentionsReplacer, resizedProxyUrl } from './fun.quote';
 
@@ -73,10 +74,17 @@ export async function createGreentextOptions(
   args: CommandArgs,
 ): Promise<RestOptions.MediaICreateGreentext | null> {
   const text = (args.text || '').trim();
-  const message = args.message || null;
+  let message = args.message || null;
   // an image sent with a prefixed command is the post's, there's none on a slash command (its options carry it)
   const upload = (context instanceof Command.Context) ? firstAttachmentImage(context.message) : null;
   const image = (args.image) ? {file: args.file || undefined, url: args.image} : upload;
+  if (!message && !text && !image) {
+    const selected = getSelectedMessage(context);
+    if (selected) {
+      message = selected.message;
+      markSelectedMediaUsed(context, selected.selection);
+    }
+  }
 
   // a message with nothing beside it is the post itself, with text or an image it's what that replies to
   const source = (message && !text && !image) ? message : null;

@@ -1663,7 +1663,9 @@ export async function putSelectedMedia(
     channel_id: options.channelId,
     guild_id: options.guildId,
     items: options.items,
+    message: options.message,
     message_id: options.messageId,
+    text: options.text,
     url: options.url,
   };
   return request(context, {
@@ -3330,6 +3332,27 @@ export async function googleTranslate(
 }
 
 
+export async function mediaACreateFSK(
+  context: RequestContext,
+  options: RestOptions.MediaACreateFSK,
+): Promise<RestResponsesRaw.JobResponse> {
+  const maxFileSize = getDefaultMaxFileSize(context, options);
+  const body = {
+    max_file_size: maxFileSize,
+    mode: options.mode,
+    safe: options.safe,
+    text: options.text,
+  };
+  return request(context, {
+    body,
+    route: {
+      method: HTTPMethods.POST,
+      path: Api.MEDIA_A_CREATE_FSK,
+    },
+  });
+}
+
+
 export async function mediaACreateSong(
   context: RequestContext,
   options: RestOptions.MediaACreateSong,
@@ -4747,6 +4770,25 @@ export async function mediaAVToolsExtractAudio(
     route: {
       method: HTTPMethods.POST,
       path: Api.MEDIA_AV_TOOLS_EXTRACT_AUDIO,
+    },
+  });
+}
+
+
+export async function mediaAVToolsFSKDecode(
+  context: RequestContext,
+  options: RestOptions.MediaAVToolsFSKDecode,
+): Promise<RestResponsesRaw.MediaAVToolsFSKDecode> {
+  const query = {
+    mode: options.mode,
+    url: options.url,
+  };
+  return request(context, {
+    file: options.file,
+    query,
+    route: {
+      method: HTTPMethods.POST,
+      path: Api.MEDIA_AV_TOOLS_FSK_DECODE,
     },
   });
 }
@@ -15846,6 +15888,28 @@ export async function mediaIVToolsOCRTranslate(
     route: {
       method: HTTPMethods.POST,
       path: Api.MEDIA_IV_TOOLS_OCR_TRANSLATE,
+    },
+  });
+}
+
+
+export async function mediaIVToolsFax(
+  context: RequestContext,
+  options: RestOptions.MediaIVToolsFax,
+): Promise<RestResponsesRaw.JobResponse> {
+  const maxFileSize = getDefaultMaxFileSize(context, options);
+  const query = {
+    max_file_size: maxFileSize,
+    mode: options.mode,
+    safe: options.safe,
+    url: options.url,
+  };
+  return request(context, {
+    file: options.file,
+    query,
+    route: {
+      method: HTTPMethods.POST,
+      path: Api.MEDIA_IV_TOOLS_FAX,
     },
   });
 }

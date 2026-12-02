@@ -14,7 +14,7 @@ import { BaseInteractionAudioOrVideoCommandOption } from '../../basecommand';
 export const COMMAND_NAME = 'audio-to-image';
 
 export class MediaAVToolsAudioToImageCommand extends BaseInteractionAudioOrVideoCommandOption {
-  description = 'Turn an Audio or Video file into an image of its spectrogram, raw bytes or SSTV picture';
+  description = 'Turn an Audio or Video file into a spectrogram, raw bytes, fax page or SSTV picture';
   descriptionLocalizations = I18n.localizations('commands.media_av.audio_to_image.description');
   metadata = {
     id: Formatter.Commands.MediaAVToolsAudioToImage.COMMAND_ID,

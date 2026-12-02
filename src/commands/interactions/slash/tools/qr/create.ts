@@ -24,7 +24,7 @@ export class ToolsQrCreateCommand extends BaseInteractionCommandOption {
           ...I18n.optionLocalizations('commands.tools.qr.create.query'),
           required: true,
           maxLength: 1248,
-          value: Parameters.string({maxLength: 1248}),
+          value: Parameters.selectedText({maxLength: 1248}),
         },
         {
           name: 'margin',

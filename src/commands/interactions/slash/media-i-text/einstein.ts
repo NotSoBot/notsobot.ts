@@ -25,7 +25,7 @@ export class MediaIEinsteinCommand extends BaseInteractionCommandOption {
           ...I18n.optionLocalizations('commands.media_i.fun.einstein.text'),
           maxLength: Formatter.Commands.MediaICreateEinstein.MAX_TEXT_LENGTH,
           required: true,
-          value: Parameters.string({maxLength: Formatter.Commands.MediaICreateEinstein.MAX_TEXT_LENGTH}),
+          value: Parameters.selectedText({maxLength: Formatter.Commands.MediaICreateEinstein.MAX_TEXT_LENGTH, parseMentions: true}),
         },
       ],
     });

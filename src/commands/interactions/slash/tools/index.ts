@@ -22,6 +22,8 @@ import { ToolsTranslateCommand } from './translate';
 import { ToolsUnicodeCommand } from './unicode';
 import { ToolsWeatherCommand } from './weather';
 
+import { ToolsFaxGroupCommand } from './fax';
+import { ToolsFSKGroupCommand } from './fsk';
 import { ToolsMLGroupCommand } from './ml';
 import { ToolsQrGroupCommand } from './qr';
 
@@ -48,6 +50,8 @@ export default class ToolsGroupCommand extends BaseSlashCommand {
         new ToolsCodeCommand(),
         new ToolsColorCommand(),
         new ToolsExifCommand(),
+        new ToolsFaxGroupCommand(),
+        new ToolsFSKGroupCommand(),
         new ToolsHashCommand(),
         new ToolsImageToAudioCommand(),
         new ToolsLabelsCommand(),

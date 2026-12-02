@@ -1,6 +1,6 @@
 import { Interaction } from 'detritus-client';
 
-import { Formatter, I18n } from '../../../../utils';
+import { Formatter, I18n, Parameters } from '../../../../utils';
 
 import { BaseInteractionCommandOption } from '../../basecommand';
 
@@ -21,6 +21,7 @@ export class ToolsMathCommand extends BaseInteractionCommandOption {
           name: 'equation',
           description: 'Math Equation',
           ...I18n.optionLocalizations('commands.tools.math.equation'),
+          value: Parameters.targetText,
           required: true,
         },
       ],

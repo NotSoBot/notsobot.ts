@@ -25,7 +25,7 @@ export class MediaINeonCommand extends BaseInteractionCommandOption {
           ...I18n.optionLocalizations('commands.media_i.fun.neon.text'),
           maxLength: Formatter.Commands.MediaICreateNeon.MAX_TEXT_LENGTH,
           required: true,
-          value: Parameters.string({maxLength: Formatter.Commands.MediaICreateNeon.MAX_TEXT_LENGTH}),
+          value: Parameters.selectedText({maxLength: Formatter.Commands.MediaICreateNeon.MAX_TEXT_LENGTH, parseMentions: true}),
         },
         {
           name: 'text-2',

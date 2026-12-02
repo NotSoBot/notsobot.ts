@@ -5,6 +5,7 @@ import 'moment-timezone';
 import { mediaICreatePostGames, mediaICreateSteamReview } from '../../../api';
 import { displayReply, mediaReply } from '../../../utils';
 import { getTranslator } from '../../i18n';
+import { throwSelectedNoTextError } from '../../selectedmedia';
 
 import { PostCommandArgs, createPostOptions } from './fun.tweet';
 
@@ -74,6 +75,9 @@ export async function createMessage(
     user: args.user,
   }, {timestamp: postedDate});
   // an image alone (attached, or the message's) isn't a review
+  if (post && post.selected && !post.options.content) {
+    return throwSelectedNoTextError(context, post.selected);
+  }
   if (!post || !post.options.content) {
     const { translate } = await getTranslator(context);
     return displayReply(context, {description: translate('fun.post.nothing_to_post')});

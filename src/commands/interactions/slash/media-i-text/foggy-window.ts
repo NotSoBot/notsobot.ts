@@ -26,7 +26,7 @@ export class MediaIFoggyWindowCommand extends BaseInteractionCommandOption {
           ...I18n.optionLocalizations('commands.media_i.fun.foggy_window.text'),
           maxLength: Formatter.Commands.MediaICreateFoggyWindow.MAX_TEXT_LENGTH,
           required: true,
-          value: Parameters.string({maxLength: Formatter.Commands.MediaICreateFoggyWindow.MAX_TEXT_LENGTH}),
+          value: Parameters.selectedText({maxLength: Formatter.Commands.MediaICreateFoggyWindow.MAX_TEXT_LENGTH, parseMentions: true}),
         },
         {
           name: 'background',

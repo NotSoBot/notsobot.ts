@@ -25,7 +25,7 @@ export class MediaISonicCommand extends BaseInteractionCommandOption {
           ...I18n.optionLocalizations('commands.media_i.fun.sonic.text'),
           maxLength: 200,
           required: true,
-          value: Parameters.string({maxLength: 200}),
+          value: Parameters.selectedText({maxLength: 200, parseMentions: true}),
         },
       ],
     });

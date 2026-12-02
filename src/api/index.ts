@@ -1454,6 +1454,14 @@ export async function googleTranslate(
 }
 
 
+export async function mediaACreateFSK(
+  context: RequestContext,
+  options: RestOptions.MediaACreateFSK,
+) {
+  return raw.mediaACreateFSK(context, options);
+}
+
+
 export async function mediaACreateSong(
   context: RequestContext,
   options: RestOptions.MediaACreateSong,
@@ -1915,6 +1923,14 @@ export async function mediaAVToolsExtractAudio(
   options: RestOptions.MediaAVToolsExtractAudio,
 ) {
   return raw.mediaAVToolsExtractAudio(context, options);
+}
+
+
+export async function mediaAVToolsFSKDecode(
+  context: RequestContext,
+  options: RestOptions.MediaAVToolsFSKDecode,
+) {
+  return raw.mediaAVToolsFSKDecode(context, options);
 }
 
 
@@ -5928,6 +5944,14 @@ export async function mediaIVToolsOCRTranslate(
   options: RestOptions.MediaIVToolsOCRTranslate,
 ) {
   return raw.mediaIVToolsOCRTranslate(context, options);
+}
+
+
+export async function mediaIVToolsFax(
+  context: RequestContext,
+  options: RestOptions.MediaIVToolsFax,
+) {
+  return raw.mediaIVToolsFax(context, options);
 }
 
 

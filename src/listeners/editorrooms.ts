@@ -93,6 +93,17 @@ class EditorRoomsListener extends Listener {
       subscriptions.push(subscription);
     }
 
+    {
+      const subscription = cluster.subscribe(ClientEvents.GUILD_MEMBER_REMOVE, (event) => {
+        const { guildId, isDuplicate, shard, user } = event;
+        if (isDuplicate || user.bot) {
+          return;
+        }
+        this.enqueue({attempt: 1, guildId, shard, userId: user.id});
+      });
+      subscriptions.push(subscription);
+    }
+
     return subscriptions;
   }
 }

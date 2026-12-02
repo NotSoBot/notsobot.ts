@@ -94,6 +94,8 @@ export const Api = Object.freeze({
     '/media/aiv/manipulation/audio/noise',
   MEDIA_AIV_MANIPULATION_REPEAT:
     '/media/aiv/manipulation/repeat',
+  MEDIA_A_CREATE_FSK:
+    '/media/a/create/fsk',
   MEDIA_A_CREATE_NOISE:
     '/media/a/create/noise',
   MEDIA_A_CREATE_SONG:
@@ -217,6 +219,8 @@ export const Api = Object.freeze({
     '/media/av/tools/autosubtitle',
   MEDIA_AV_TOOLS_EXTRACT_AUDIO:
     '/media/av/tools/extract/audio',
+  MEDIA_AV_TOOLS_FSK_DECODE:
+    '/media/av/tools/fsk-decode',
   MEDIA_AV_TOOLS_IDENTIFY:
     '/media/av/tools/identify',
   MEDIA_AV_TOOLS_TRANSCRIBE:
@@ -1243,6 +1247,8 @@ export const Api = Object.freeze({
   MEDIA_IV_MANIPULATION_ZOOM_BLUR:
     '/media/iv/manipulation/zoom/blur',
 
+  MEDIA_IV_TOOLS_FAX:
+    '/media/iv/tools/fax',
   MEDIA_IV_TOOLS_IMAGE_TO_AUDIO:
     '/media/iv/tools/image-to-audio',
   MEDIA_IV_TOOLS_OCR_TRANSLATE:

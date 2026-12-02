@@ -4,6 +4,7 @@ import { mediaICreateTwitch } from '../../../api';
 import { RestOptions } from '../../../api/types';
 import { DefaultParameters, createTimestampMomentFromContext, displayReply, mediaReply } from '../../../utils';
 import { getTranslator } from '../../i18n';
+import { getSelectedMessage, markSelectedMediaUsed, throwSelectedNoTextError } from '../../selectedmedia';
 
 import { createMentionsReplacer } from './fun.quote';
 import { resolveFrom } from './fun.tweet';
@@ -65,7 +66,15 @@ export async function createOptions(
   args: CommandArgs,
 ): Promise<RestOptions.MediaICreateTwitch | null> {
   const text = (args.text || '').trim();
-  const message = args.message || null;
+  let message = args.message || null;
+  let selected: ReturnType<typeof getSelectedMessage> = null;
+  if (!message && !text) {
+    selected = getSelectedMessage(context);
+    if (selected) {
+      message = selected.message;
+      markSelectedMediaUsed(context, selected.selection);
+    }
+  }
   // a message with nothing typed beside it is the chat message itself, with text it's the one replied to
   const source = (message && !text) ? message : null;
   const replied = (message && text) ? message : null;
@@ -73,6 +82,9 @@ export async function createOptions(
   const raw = (source) ? source.content : text;
   // an image by itself is nothing a chat line can show
   if (!oneLine(raw)) {
+    if (selected) {
+      return throwSelectedNoTextError(context, selected.selection);
+    }
     return null;
   }
   const from = await resolveFrom(context, args.from);

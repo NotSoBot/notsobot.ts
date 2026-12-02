@@ -25,7 +25,7 @@ export class MediaITreeCarvingCommand extends BaseInteractionCommandOption {
           ...I18n.optionLocalizations('commands.media_i.fun.tree_carving.text'),
           maxLength: Formatter.Commands.MediaICreateTreeCarving.MAX_TEXT_LENGTH,
           required: true,
-          value: Parameters.string({maxLength: Formatter.Commands.MediaICreateTreeCarving.MAX_TEXT_LENGTH}),
+          value: Parameters.selectedText({maxLength: Formatter.Commands.MediaICreateTreeCarving.MAX_TEXT_LENGTH, parseMentions: true}),
         },
         {
           name: 'text-2',

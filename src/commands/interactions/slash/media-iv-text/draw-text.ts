@@ -24,7 +24,7 @@ export class MediaIVTextDrawTextCommand extends BaseInteractionImageOrVideoComma
           description: 'The text',
           ...I18n.optionLocalizations('commands.media_iv_text.draw_text.text'),
           maxLength: 2000,
-          value: Parameters.string({maxLength: 2000}),
+          value: Parameters.selectedText({maxLength: 2000, parseMentions: true}),
           required: true,
         },
         {

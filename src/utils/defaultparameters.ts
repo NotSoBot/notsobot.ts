@@ -6,7 +6,7 @@ import UserSettingsStore from '../stores/usersettings';
 import { GoogleLocales, GoogleLocaleFromDiscord, MEDIA_HISTORY_LIMIT, MLDiffusionModels } from '../constants';
 
 import { DiscordLinkError } from './errors';
-import { findSelectedMediaUrls, findSelectedUrl, markSelectedMediaUsed } from './selectedmedia';
+import { findSelectedMediaUrls, findSelectedText, findSelectedUrl, markSelectedMediaUsed } from './selectedmedia';
 
 import {
   fetchMemberOrUserById,
@@ -311,7 +311,7 @@ export async function lastUrl(context: Command.Context | Interaction.Interaction
   }
 
   {
-    const selected = findSelectedUrl(context);
+    const selected = await findSelectedUrl(context);
     if (selected) {
       const realUrl = await getOrFetchRealUrl(context, selected.url);
       if (realUrl) {
@@ -451,6 +451,12 @@ export async function replyString(context: Command.Context | Interaction.Interac
         }
       }
     }
+  }
+
+  const selected = await findSelectedText(context);
+  if (selected) {
+    markSelectedMediaUsed(context, selected.selection);
+    return selected.text;
   }
 }
 

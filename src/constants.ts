@@ -1463,12 +1463,15 @@ export enum GamePointsGames {
   SEA_BATTLE = 'sea_battle',
   POOL = 'pool',
   POKER = 'poker',
+  BLACKJACK = 'blackjack',
   DARTS = 'darts',
   ARCHERY = 'archery',
   BACKWATER = 'backwater',
   MAHJONG_HK = 'mahjong_hk',
   RIICHI = 'riichi',
   RUMMAGE = 'rummage',
+  WORD_DUEL = 'word_duel',
+  HANGMAN = 'hangman',
   STAR_CLUSTER_BALL = 'star_cluster_ball',
 }
 
@@ -2016,12 +2019,14 @@ export enum MediaSlideDirections {
 
 // what `audiotoimage` draws (the api's `MediaAudioToImageModes`, by value)
 export enum MediaAudioToImageModes {
+  FAX = 'fax',
   RAW = 'raw',
   SPECTROGRAM = 'spectrogram',
   SSTV = 'sstv',
 }
 
 export const MediaAudioToImageModesToText: Record<MediaAudioToImageModes, string> = Object.freeze({
+  [MediaAudioToImageModes.FAX]: 'Fax',
   [MediaAudioToImageModes.RAW]: 'Raw Bytes',
   [MediaAudioToImageModes.SPECTROGRAM]: 'Spectrogram',
   [MediaAudioToImageModes.SSTV]: 'SSTV',
@@ -2066,6 +2071,34 @@ export const MediaSSTVModesToText: Record<MediaSSTVModes, string> = Object.freez
   [MediaSSTVModes.ROBOT_36]: 'Robot 36',
   [MediaSSTVModes.SCOTTIE_1]: 'Scottie 1',
   [MediaSSTVModes.SCOTTIE_2]: 'Scottie 2',
+});
+
+// FSK modem modes `fsk` can encode/decode (the api's `MediaFSKModes`, by value)
+export enum MediaFSKModes {
+  RADIOSONDE = 'radiosonde',
+  BELL_202 = 'bell202',
+  BELL_103 = 'bell103',
+  RTTY = 'rtty',
+}
+
+export const MediaFSKModesToText: Record<MediaFSKModes, string> = Object.freeze({
+  [MediaFSKModes.RADIOSONDE]: 'Radiosonde',
+  [MediaFSKModes.BELL_202]: 'Bell 202',
+  [MediaFSKModes.BELL_103]: 'Bell 103',
+  [MediaFSKModes.RTTY]: 'RTTY',
+});
+
+// fax modes `fax` can encode (the api's `MediaFaxModes`, by value)
+export enum MediaFaxModes {
+  PHONE = 'phone',
+  WEFAX_120 = 'wefax120',
+  WEFAX_240 = 'wefax240',
+}
+
+export const MediaFaxModesToText: Record<MediaFaxModes, string> = Object.freeze({
+  [MediaFaxModes.PHONE]: 'Phone',
+  [MediaFaxModes.WEFAX_120]: 'WEFAX 120',
+  [MediaFaxModes.WEFAX_240]: 'WEFAX 240',
 });
 
 
@@ -2611,6 +2644,7 @@ export enum TagGenerationModels {
   DEEPSEEK_FLASH = 'DEEPSEEK_FLASH',
   DEEPSEEK_PRO = 'DEEPSEEK_PRO',
   GOOGLE_GEMINI_3_8_FLASH = 'GOOGLE_GEMINI_3_8_FLASH',
+  GOOGLE_GEMINI_4_HYDROGEN = 'GOOGLE_GEMINI_4_HYDROGEN',
   GOOGLE_GEMMA_4 = 'GOOGLE_GEMMA_4',
   META_MUSE_SPARK_1_3 = 'META_MUSE_SPARK_1_3',
   META_MUSE_SPARK_1_3_CONTRIBUTOR = 'META_MUSE_SPARK_1_3_CONTRIBUTOR',
@@ -2638,6 +2672,7 @@ export const TagGenerationModelsToText = Object.freeze({
   [TagGenerationModels.DEEPSEEK_FLASH]: 'DeepSeek Flash',
   [TagGenerationModels.DEEPSEEK_PRO]: 'DeepSeek Pro',
   [TagGenerationModels.GOOGLE_GEMINI_3_8_FLASH]: 'Google Gemini 3.8 Flash',
+  [TagGenerationModels.GOOGLE_GEMINI_4_HYDROGEN]: 'Google Gemini 4 Hydrogen',
   [TagGenerationModels.GOOGLE_GEMMA_4]: 'Google Gemma 4',
   [TagGenerationModels.META_MUSE_SPARK_1_3]: 'Meta Muse Spark 1.3',
   [TagGenerationModels.META_MUSE_SPARK_1_3_CONTRIBUTOR]: 'Meta Muse Spark 1.3 Contributor',
@@ -2664,6 +2699,7 @@ export const TagGenerationModelsToText = Object.freeze({
 export const TAG_GENERATION_MODELS_ALLOWED_FOR_PREMIUM = Object.freeze([
   TagGenerationModels.ANTHROPIC_CLAUDE_HAIKU_5_5,
   TagGenerationModels.DEEPSEEK_FLASH,
+  TagGenerationModels.GOOGLE_GEMINI_4_HYDROGEN,
   TagGenerationModels.GOOGLE_GEMMA_4,
   TagGenerationModels.META_MUSE_SPARK_1_3_CONTRIBUTOR,
   TagGenerationModels.MINIMAX_M3,

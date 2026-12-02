@@ -25,7 +25,7 @@ export class MediaIRetroCommand extends BaseInteractionCommandOption {
           ...I18n.optionLocalizations('commands.media_i.fun.retro.text'),
           default: '',
           maxLength: 100,
-          value: Parameters.string({maxLength: 100}),
+          value: Parameters.selectedText({maxLength: 100, parseMentions: true}),
         },
         {
           name: 'background',

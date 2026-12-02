@@ -25,7 +25,7 @@ export class MediaIWoodenSignCommand extends BaseInteractionCommandOption {
           ...I18n.optionLocalizations('commands.media_i.fun.wooden_sign.text'),
           maxLength: Formatter.Commands.MediaICreateWoodenSign.MAX_TEXT_LENGTH,
           required: true,
-          value: Parameters.string({maxLength: Formatter.Commands.MediaICreateWoodenSign.MAX_TEXT_LENGTH}),
+          value: Parameters.selectedText({maxLength: Formatter.Commands.MediaICreateWoodenSign.MAX_TEXT_LENGTH, parseMentions: true}),
         },
       ],
     });

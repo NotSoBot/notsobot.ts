@@ -25,7 +25,7 @@ export class MediaIThonkifyCommand extends BaseInteractionCommandOption {
           ...I18n.optionLocalizations('commands.media_i.fun.thonkify.text'),
           maxLength: 70,
           required: true,
-          value: Parameters.string({maxLength: 70}),
+          value: Parameters.selectedText({maxLength: 70, parseMentions: true}),
         },
       ],
     });

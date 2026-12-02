@@ -23,6 +23,7 @@ export class EmojiCommand extends BaseInteractionCommandOption {
           name: 'emojis',
           description: 'Max 10 Emojis Allowed',
           ...I18n.optionLocalizations('commands.fun.emoji.emojis'),
+          value: Parameters.targetText,
           required: true,
         },
         {

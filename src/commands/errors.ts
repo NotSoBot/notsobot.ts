@@ -7,7 +7,8 @@ import { Response } from 'detritus-rest';
 
 import { ApiErrorBody, CONTENT_BLOCKED_API_ERRORS, JobError, getApiError, getApiErrorTranslationKey, isApiDownError, isConnectionDropError, isDiscordEdgeRatelimitError, readErrorBody } from '../api/errors';
 import { ApiErrorCodes, DiscordSkuIds, EmbedColors, PermissionsText, StatusEmojis } from '../constants';
-import { selectedMediaErrorComponents } from '../utils/selectedmedia';
+import { SelectedMediaKindError } from '../utils/errors';
+import { createSelectedMediaClearComponents, selectedMediaErrorComponents } from '../utils/selectedmedia';
 import {
   I18n,
   displayReply,
@@ -557,7 +558,8 @@ export async function createRunErrorPayload(
     fields.push({name: translate('errors.field.metadata'), value: jsonField(error.metadata)});
   }
   const upsell = (apiError) ? await getApiErrorUpsell(context, apiError, translator) : null;
-  return {description: description.join('\n'), fields, title, upsell};
+  const components = (error instanceof SelectedMediaKindError) ? createSelectedMediaClearComponents(error.messageId, translator) : undefined;
+  return {components, description: description.join('\n'), fields, title, upsell};
 }
 
 

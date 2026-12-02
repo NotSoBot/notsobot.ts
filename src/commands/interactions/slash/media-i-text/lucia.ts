@@ -30,7 +30,7 @@ export class MediaILuciaCommand extends BaseInteractionCommandOption {
           ...I18n.optionLocalizations('commands.media_i.fun.lucia.text'),
           maxLength: Formatter.Commands.MediaICreateLucia.MAX_TEXT_LENGTH,
           required: true,
-          value: Parameters.string({maxLength: Formatter.Commands.MediaICreateLucia.MAX_TEXT_LENGTH}),
+          value: Parameters.selectedText({maxLength: Formatter.Commands.MediaICreateLucia.MAX_TEXT_LENGTH, parseMentions: true}),
         },
         {
           name: 'title',

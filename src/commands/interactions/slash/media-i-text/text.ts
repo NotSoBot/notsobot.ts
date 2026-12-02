@@ -25,7 +25,7 @@ export class MediaITextCommand extends BaseInteractionCommandOption {
           description: 'The text',
           ...I18n.optionLocalizations('commands.media_i.text.text'),
           maxLength: 2000,
-          value: Parameters.string({maxLength: 2000}),
+          value: Parameters.selectedText({maxLength: 2000, parseMentions: true}),
           required: true,
         },
         {

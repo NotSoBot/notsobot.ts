@@ -25,7 +25,7 @@ export class MediaISoupCommand extends BaseInteractionCommandOption {
           ...I18n.optionLocalizations('commands.media_i.fun.soup.text'),
           maxLength: Formatter.Commands.MediaICreateSoup.MAX_TEXT_LENGTH,
           required: true,
-          value: Parameters.string({maxLength: Formatter.Commands.MediaICreateSoup.MAX_TEXT_LENGTH}),
+          value: Parameters.selectedText({maxLength: Formatter.Commands.MediaICreateSoup.MAX_TEXT_LENGTH, parseMentions: true}),
         },
       ],
     });

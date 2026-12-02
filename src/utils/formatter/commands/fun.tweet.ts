@@ -3,10 +3,11 @@ import moment from 'moment';
 import 'moment-timezone';
 
 import { mediaICreatePostAccounts, mediaICreateTweet } from '../../../api';
-import { RestOptions } from '../../../api/types';
+import { RestOptions, RestResponsesRaw } from '../../../api/types';
 import { DefaultParameters, createTimestampMomentFromContext, displayReply, fetchMemberOrUserById, getTimezoneFromContext, mediaReply } from '../../../utils';
 import { UserError } from '../../errors';
 import { getTranslator } from '../../i18n';
+import { getSelectedMessage, markSelectedMediaUsed } from '../../selectedmedia';
 
 import { createMentionsReplacer, firstAttachmentImageUrl, firstImageUrl } from './fun.quote';
 
@@ -180,6 +181,7 @@ export interface PostResult {
   // the message shown inside the post (it came with text beside it)
   quoted: null | Structures.Message,
   replaceMentions: (text: string, bare?: boolean) => string,
+  selected: null | RestResponsesRaw.SelectedMedia,
   // the message that is the post (it came by itself)
   source: null | Structures.Message,
   time: moment.Moment,
@@ -193,14 +195,22 @@ export async function createPostOptions(
 ): Promise<PostResult | null> {
   const discordHandle = settings.discordHandle || ((username: string) => username);
   const text = (args.text || '').trim();
-  const message = args.message || null;
+  const quoteUrl = (args.quote || '').trim();
+  let message = args.message || null;
+  let selected: ReturnType<typeof getSelectedMessage> = null;
+  if (!message && !text && !args.image && !quoteUrl && !settings.allowEmpty && !firstImageUrl(context)) {
+    selected = getSelectedMessage(context);
+    if (selected) {
+      message = selected.message;
+      markSelectedMediaUsed(context, selected.selection);
+    }
+  }
   // a message with nothing typed beside it is the post itself
   const source = (message && !text) ? message : null;
   const quoted = (message && text) ? message : null;
 
   const content = (source) ? source.content : text;
   const imageUrl = args.image || ((source) ? firstAttachmentImageUrl(source) : firstImageUrl(context));
-  const quoteUrl = (args.quote || '').trim();
   if (quoteUrl && !realPostSite(quoteUrl)) {
     throw new UserError((await getTranslator(context)).translate('tools.postshot.unsupported'));
   }
@@ -265,7 +275,7 @@ export async function createPostOptions(
       timestamp: (settings.quoteTimestamp || quoteDate)(quotedTime),
     };
   }
-  return {from, options, quoted, replaceMentions, source, time, timeKnown};
+  return {from, options, quoted, replaceMentions, selected: (selected) ? selected.selection : null, source, time, timeKnown};
 }
 
 

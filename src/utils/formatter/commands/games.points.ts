@@ -29,12 +29,15 @@ export const GAME_NAMES: Record<GamePointsGames, TranslationKey> = {
   [GamePointsGames.SEA_BATTLE]: 'games_points.game.sea_battle',
   [GamePointsGames.POOL]: 'games_points.game.pool',
   [GamePointsGames.POKER]: 'games_points.game.poker',
+  [GamePointsGames.BLACKJACK]: 'games_points.game.blackjack',
   [GamePointsGames.DARTS]: 'games_points.game.darts',
   [GamePointsGames.ARCHERY]: 'games_points.game.archery',
   [GamePointsGames.BACKWATER]: 'games_points.game.backwater',
   [GamePointsGames.MAHJONG_HK]: 'games_points.game.mahjong_hk',
   [GamePointsGames.RIICHI]: 'games_points.game.riichi',
   [GamePointsGames.RUMMAGE]: 'games_points.game.rummage',
+  [GamePointsGames.WORD_DUEL]: 'games_points.game.word_duel',
+  [GamePointsGames.HANGMAN]: 'games_points.game.hangman',
   [GamePointsGames.STAR_CLUSTER_BALL]: 'games_points.game.star_cluster_ball',
 };
 
@@ -54,6 +57,7 @@ const FIXED_SCORE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.SEA_BATTLE,
   GamePointsGames.POOL,
   GamePointsGames.POKER,
+  GamePointsGames.BLACKJACK,
   GamePointsGames.DARTS,
   GamePointsGames.ARCHERY,
   GamePointsGames.BACKWATER,
@@ -76,6 +80,7 @@ const PLACE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.OKEY,
   GamePointsGames.DOTS_BOXES,
   GamePointsGames.POKER,
+  GamePointsGames.BLACKJACK,
   GamePointsGames.BACKWATER,
   GamePointsGames.MAHJONG_HK,
   GamePointsGames.RIICHI,
@@ -337,6 +342,16 @@ function displayGameStats(
         count('games_points.stats.poker_all_ins_won', stats.all_ins_won),
       );
     }; break;
+    case GamePointsGames.BLACKJACK: {
+      details.push(
+        count('games_points.stats.hands_won', stats.hands_won),
+        count('games_points.stats.blackjack_blackjacks', stats.blackjacks),
+        count('games_points.stats.blackjack_biggest_win', stats.biggest_win),
+        count('games_points.stats.blackjack_splits_won', stats.splits_won),
+        count('games_points.stats.blackjack_doubles_won', stats.doubles_won),
+        count('games_points.stats.blackjack_bonus_hits', stats.bonus_hits),
+      );
+    }; break;
     case GamePointsGames.ARCHERY: {
       details.push(
         count('games_points.stats.archery_arrows', stats.arrows),
@@ -404,6 +419,31 @@ function displayGameStats(
         details.push(displayDetail(translate('games_points.stats.rummage_best_scene'), translate('games_points.stats.seconds', {seconds})));
       }
     }; break;
+    case GamePointsGames.WORD_DUEL: {
+      details.push(
+        count('games_points.stats.word_duel_words_solved', stats.words_solved),
+        count('games_points.stats.word_duel_first_solves', stats.first_solves),
+        count('games_points.stats.word_duel_fewest_guesses', stats.fewest_guesses),
+        count('games_points.stats.word_duel_clean_rounds', stats.clean_rounds),
+      );
+      if (stats.fastest_solve_ms !== undefined) {
+        const seconds = (stats.fastest_solve_ms / 1000).toLocaleString(language, {
+          maximumFractionDigits: 1,
+          minimumFractionDigits: 1,
+        });
+        details.push(displayDetail(translate('games_points.stats.word_duel_fastest_solve'), translate('games_points.stats.seconds', {seconds})));
+      }
+    }; break;
+    case GamePointsGames.HANGMAN: {
+      details.push(
+        count('games_points.stats.hangman_words_solved', stats.words_solved),
+        count('games_points.stats.hangman_perfect_solves', stats.perfect_solves),
+        count('games_points.stats.hangman_bold_solves', stats.bold_solves),
+        count('games_points.stats.hangman_letters_hit', stats.letters_hit),
+        count('games_points.stats.hangman_best_streak', stats.best_streak),
+        count('games_points.stats.hangman_words_stumped', stats.words_stumped),
+      );
+    }; break;
     case GamePointsGames.STAR_CLUSTER_BALL: {
       details.push(
         count('games_points.stats.balls_potted', stats.balls_potted),
@@ -435,7 +475,7 @@ export async function createMessage(
   const games = (Object.keys(GAME_NAMES) as Array<GamePointsGames>).filter((game) => {
     return response.games[game] || response.stats[game].games;
   });
-  if (!response.total && !games.length) {
+  if (!response.total && !games.length && !response.tickets?.balance) {
     return displayReply(context, {
       description: translate('games_points.none', {user: `<@${user.id}>`}),
     });
@@ -447,6 +487,15 @@ export async function createMessage(
     description: displayDetails([
       displayDetail(translate('games_points.total'), Markup.bold(points(response.total))),
       displayDetail(translate('games_points.this_week'), points(response.week)),
+      (response.tickets !== undefined) ? displayDetail(
+        translate('games_points.tickets'),
+        (response.tickets.premium_mult > 1)
+          ? translate('games_points.tickets_premium', {
+            mult: String(response.tickets.premium_mult),
+            tickets: response.tickets.balance.toLocaleString(language),
+          })
+          : translate('games_points.tickets_value', {tickets: response.tickets.balance.toLocaleString(language)}),
+      ) : null,
       (response.rank.guild) ? displayDetail(translate('games_points.server_rank'), rank(response.rank.guild)) : null,
       (response.rank.global) ? displayDetail(translate('games_points.global_rank'), rank(response.rank.global)) : null,
       (games.length) ? `\n${Markup.bold(translate('games_points.by_game'))}` : null,

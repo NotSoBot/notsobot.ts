@@ -27,7 +27,7 @@ export class MediaIBsodCommand extends BaseInteractionCommandOption {
           description: 'The message (Default: the real one)',
           ...I18n.optionLocalizations('commands.media_i.fun.bsod.text'),
           maxLength: 1000,
-          value: Parameters.string({maxLength: 1000}),
+          value: Parameters.selectedText({maxLength: 1000, parseMentions: true}),
         },
         {
           name: 'os',

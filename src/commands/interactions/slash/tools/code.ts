@@ -25,7 +25,7 @@ export class ToolsCodeCommand extends BaseInteractionCommandOption {
   constructor() {
     super({
       options: [
-        {name: 'code', description: 'Code to execute (a codeblock language is also detected)', ...I18n.optionLocalizations('commands.tools.code.code'), required: true},
+        {name: 'code', description: 'Code to execute (a codeblock language is also detected)', ...I18n.optionLocalizations('commands.tools.code.code'), value: Parameters.targetText, required: true},
         {name: 'language', description: 'Language to run the code as', ...I18n.optionLocalizations('commands.tools.code.language')},
       ],
     });

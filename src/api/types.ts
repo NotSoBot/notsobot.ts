@@ -29,6 +29,8 @@ import {
   MediaNoiseColors,
   MediaSongSounds,
   MediaSSTVModes,
+  MediaFSKModes,
+  MediaFaxModes,
   MediaTextAlignments,
   MusicLoopModes,
   MusicStatsPeriods,
@@ -473,7 +475,9 @@ export namespace RestOptions {
     channelId: string,
     guildId?: string | null,
     items: Array<RestResponsesRaw.SelectedMediaItem>,
+    message?: Record<string, any> | null,
     messageId: string,
+    text?: string | null,
     url?: string | null,
   }
 
@@ -894,6 +898,12 @@ export namespace RestOptions {
     urls?: Array<string | {filename?: string, url: string}>,
   }
 
+  export interface MediaACreateFSK extends MediaUploadBaseOptions {
+    maxFileSize?: number,
+    mode?: MediaFSKModes,
+    text: string,
+  }
+
   export interface MediaACreateSong extends MediaUploadBaseOptions {
     bars?: number,
     bpm?: number,
@@ -1177,6 +1187,10 @@ export namespace RestOptions {
     allowedMimetypes?: Array<string>,
     mimetype?: string,
     waveform?: boolean,
+  }
+
+  export interface MediaAVToolsFSKDecode extends MediaBaseOptions {
+    mode?: MediaFSKModes,
   }
 
   export interface MediaAVToolsTranscribe extends MediaBaseOptions {
@@ -2521,6 +2535,10 @@ export namespace RestOptions {
     to?: GoogleLocales,
   }
 
+  export interface MediaIVToolsFax extends MediaBaseOptions {
+    mode?: MediaFaxModes,
+  }
+
   export interface MediaIVToolsSSTV extends MediaBaseOptions {
     mode?: MediaSSTVModes,
   }
@@ -3239,6 +3257,12 @@ export namespace RestResponsesRaw {
 
   export type MediaAVToolsIdentify = Array<MediaAVToolsIdentifySong>;
 
+  export interface MediaAVToolsFSKDecode {
+    duration: number,
+    mode: MediaFSKModes,
+    text: string,
+  }
+
   export interface MediaAVToolsTranscribe {
     chunks: Array<{
       language: string | null,
@@ -3618,6 +3642,11 @@ export namespace RestResponsesRaw {
       showdowns_won?: number,
       knockouts?: number,
       all_ins_won?: number,
+      // blackjack: natural blackjacks, biggest single-hand net chip win (`biggest_win` below), split hands won, doubled hands won, 21/side bonus hits
+      blackjacks?: number,
+      splits_won?: number,
+      doubles_won?: number,
+      bonus_hits?: number,
       // spill: the most cells one of their moves took
       biggest_grab?: number,
       // dominoes: blocked hands they won (the fewest pips left)
@@ -3736,6 +3765,17 @@ export namespace RestResponsesRaw {
       first_finds?: number,
       best_scene_ms?: number,
       no_hint_scenes?: number,
+      // word duel: words solved, first solves, fewest guesses, fastest solve (ms), clean rounds
+      words_solved?: number,
+      first_solves?: number,
+      fewest_guesses?: number,
+      fastest_solve_ms?: number,
+      clean_rounds?: number,
+      // hangman: words solved, zero-mistake solves, bold solves (>=2 hidden unique), letters hit, best streak (also used elsewhere), stumped words
+      perfect_solves?: number,
+      bold_solves?: number,
+      letters_hit?: number,
+      words_stumped?: number,
       // star cluster ball: 2x adjacent pots, 3x gap pots, best half (balls_potted/best_streak/best_match above)
       double_pots?: number,
       triple_pots?: number,
@@ -3782,10 +3822,22 @@ export namespace RestResponsesRaw {
   }
 
   export interface FetchGamePointsUser {
+    featured_game?: GamePointsGames | string | null,
     games: Partial<Record<GamePointsGames, number>>,
     rank: {global: null | number, guild: null | number},
     // every game is present, zeros without a recorded game
     stats: Record<GamePointsGames, GameStatsEntry>,
+    tickets?: {
+      balance: number,
+      daily_win_claimed: boolean,
+      lifetime_earned: number,
+      lifetime_spent: number,
+      premium_mult: number,
+      premium_tier?: 'max' | 'plus' | 'premium' | null,
+      solo_cap: number,
+      solo_today: number,
+      weekly_stipend: number,
+    },
     total: number,
     user_id: string,
     week: number,
@@ -3880,15 +3932,18 @@ export namespace RestResponsesRaw {
 
   export type PutSelectedMedia = SelectedMedia;
 
-  // Select Media: a user's media picked with the message context menu, used by their commands until `expires_at`
-  // (unix ms, fixed from selecting). `url` is the message's first url of any kind (a post link, for download/embed)
+  // Select Message: a user's message picked with the message context menu, used by their commands until `expires_at`
+  // (unix ms, fixed from selecting). `url` is the message's first url of any kind (a post link, for download/embed),
+  // `text` is extracted text, and `message` is a Discord-shaped snapshot for quote/fake-post commands
   export interface SelectedMedia {
     channel_id: string,
     created_at: number,
     expires_at: number,
     guild_id: null | string,
     items: Array<SelectedMediaItem>,
+    message?: null | Record<string, any>,
     message_id: string,
+    text?: null | string,
     url: null | string,
     user_id: string,
   }

@@ -1,6 +1,6 @@
 import { Interaction } from 'detritus-client';
 
-import { Formatter, I18n } from '../../../../utils';
+import { Formatter, I18n, Parameters } from '../../../../utils';
 
 import { BaseInteractionCommandOption } from '../../basecommand';
 
@@ -21,6 +21,7 @@ export class ToolsUnicodeCommand extends BaseInteractionCommandOption {
           name: 'text',
           description: 'Text to look up',
           ...I18n.optionLocalizations('commands.tools.unicode.text'),
+          value: Parameters.targetText,
           required: true,
         },
       ],

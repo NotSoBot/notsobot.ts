@@ -6,6 +6,7 @@ import 'moment-timezone';
 import { mediaICreateQuote } from '../../../api';
 import { RestOptions } from '../../../api/types';
 import { DefaultParameters, createTimestampMomentFromContext, displayReply, fetchMemberOrUserById, mediaReply } from '../../../utils';
+import { getSelectedMessage, markSelectedMediaUsed } from '../../selectedmedia';
 import { Translator, getTranslator } from '../../i18n';
 
 
@@ -87,6 +88,13 @@ export async function createMessage(
       return displayReply(context, {
         description: translate('fun.quote.no_recent_message', {count: RECENT_MESSAGES_LIMIT, user: args.user.mention}),
       });
+    }
+  }
+  if (!message && !text && !args.user && !args.image && !firstImageUrl(context)) {
+    const selected = getSelectedMessage(context);
+    if (selected) {
+      message = selected.message;
+      markSelectedMediaUsed(context, selected.selection);
     }
   }
 
