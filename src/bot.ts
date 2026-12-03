@@ -2,7 +2,7 @@ import './bootstrap';
 import * as Sentry from '@sentry/node';
 import { URL } from 'url';
 
-import { ClusterClient, ShardClient } from 'detritus-client';
+import { ApplicationCommandsSyncError, ClusterClient, ImportedCommandsError, ShardClient } from 'detritus-client';
 import { CommandRatelimiter } from 'detritus-client/lib/commandratelimit';
 import {
   ActivityTypes,
@@ -11,7 +11,6 @@ import {
   SocketGatewayCloseCodes,
   SocketStates,
 } from 'detritus-client/lib/constants';
-import { ApplicationCommandsSyncError, ImportedCommandsError } from 'detritus-client/lib/errors';
 
 import ApiEventsClient from './apievents';
 import { NotSoCommandClient } from './commandclient';

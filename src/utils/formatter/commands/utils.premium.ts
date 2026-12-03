@@ -7,7 +7,7 @@ import { Domains } from '../../../api/endpoints';
 import { RestResponsesRaw } from '../../../api/types';
 import { DisplayBlock, displayDetails, displayDetailsLine, displayReply, formatMemory } from '../../../utils';
 import { getTranslator, Languages, Translator } from '../../i18n';
-import { getPremiumSkuFromTier, getPremiumSkuName } from '../../premium';
+import { getPremiumSkuFromTier, getPremiumSkuName, formatPremiumBadge } from '../../premium';
 
 import { CREDITS_ROLLOVER_PREMIUM_MAX } from './credits';
 
@@ -37,9 +37,13 @@ function createLimitsBlock(
   const number = (value: number) => value.toLocaleString(language);
   let source: string;
   if (limits.source === 'user') {
-    source = translate('utils_premium.limits_yours', {tier: tierName(limits.tier) || 'NotSoPremium'});
+    const badge = formatPremiumBadge(limits.tier);
+    const label = translate('utils_premium.limits_yours', {tier: tierName(limits.tier) || 'NotSoPremium'});
+    source = (badge) ? `${badge} ${label}` : label;
   } else if (limits.source === 'server') {
-    source = translate('utils_premium.limits_from_server', {tier: tierName(limits.server_tier) || 'NotSoPremium Plus'});
+    const badge = formatPremiumBadge(limits.server_tier);
+    const label = translate('utils_premium.limits_from_server', {tier: tierName(limits.server_tier) || 'NotSoPremium Plus'});
+    source = (badge) ? `${badge} ${label}` : label;
   } else {
     source = translate('utils_premium.limits_free');
   }

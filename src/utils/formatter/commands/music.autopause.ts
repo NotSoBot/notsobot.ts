@@ -48,9 +48,9 @@ export async function createMessage(context: Command.Context | Interaction.Inter
     pauseAlone: (args.enabled === null) ? undefined : args.enabled,
     pauseTimeout,
   });
-  if (args.enabled !== null) {
-    // everyone might have left already, or it was paused alone and shouldn't stay that way
-    VoiceNode.handleListeners(guildId);
+  if (args.enabled !== null || args.leaveAfter !== null) {
+    // everyone might have left already, or it was paused alone / in dry clock and shouldn't stay that way
+    VoiceNode.recheckAlone(guildId);
   }
   return displayReply(context, {description: autopauseText(translate, language, music)});
 }

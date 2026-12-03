@@ -153,10 +153,14 @@ interface NodeTrack {
 
 // a guild's player on a node, what its player routes answer with
 export interface NodePlayer {
+  activeSfxIds?: Array<string>,
+  ambience?: Array<{id: string, title: string, url: string, volume: number}>,
   connected: boolean,
   // the live effects it plays with stacked (`MusicEffects`), in the order they were picked
   effects: Array<string>,
   guildId: string,
+  listeners?: boolean,
+  mode?: 'music' | 'tabletop',
   paused: boolean,
   // milliseconds, -1 before it has a voice connection
   ping: number,
@@ -165,6 +169,7 @@ export interface NodePlayer {
   queue: boolean,
   // how fast the effects and the tempo play it, 1 without either
   speed: number,
+  tabletopMusic?: null | {url: string, title: string, volume?: number, loop?: boolean},
   // percent of the track's own tempo (its pitch kept), 100 is the file as it is. Missing from a node older than it
   tempo?: number,
   track: null | {length: number, queueItemId: null | string, title: string, url: string},
@@ -262,6 +267,7 @@ class GuildVoice {
   tabletopAloneTimeout: null | Timer = null;
   tabletopAloneLeaveTimeout: null | Timer = null;
   tabletopPausedAlone = false;
+  dryAlone = false;
   // the node's tempo (percent, the pitch kept, 100 or none is the file as it is), kept like `volume`
   tempo?: number;
   token?: string;
@@ -476,6 +482,7 @@ function phaseFromSnapshot(phase: GuildPhaseSnapshot): GuildPhase {
 export type HandoverGuild = LegacyGuildFlags & {
   aloneTimeout: null,
   channelId?: string,
+  dryAlone?: boolean,
   effects?: Array<string>,
   endpoint?: string,
   idleTimeout: null,
@@ -491,6 +498,8 @@ export type HandoverGuild = LegacyGuildFlags & {
   shard: ShardClient,
   speed?: number,
   startQueue: boolean,
+  tabletopMode?: boolean,
+  tabletopPausedAlone?: boolean,
   tempo?: number,
   token?: string,
   volume?: number,
@@ -1514,8 +1523,13 @@ export class VoiceNodeClient extends EventSpewer {
       return;
     }
     guild.tabletopMode = (mode === 'tabletop');
+    guild.dryAlone = false;
     if (mode === 'tabletop') {
       this.dropSpeechTurn(guildId);
+      if (guild.phase.name === 'playing' && guild.phase.aloneTimeout) {
+        clearTimeout(guild.phase.aloneTimeout);
+        guild.phase.aloneTimeout = null;
+      }
       if (guild.phase.name === 'idle' && guild.phase.leaveTimeout) {
         clearTimeout(guild.phase.leaveTimeout);
         guild.phase.leaveTimeout = null;
@@ -1536,10 +1550,10 @@ export class VoiceNodeClient extends EventSpewer {
       if (this.guilds.get(guildId) !== guild) {
         return;
       }
-      await guild.node.updatePlayer(guildId, (mode === 'tabletop' && tabletop) ? {mode, tabletop} : {mode});
+      await guild.node.updatePlayer(guildId, (mode === 'tabletop' && tabletop) ? {listeners: true, mode, tabletop} : {listeners: true, mode});
       this.editSession(guildId, guild, (mode === 'music') ? {mode, paused: false} : {mode});
     });
-    if (mode === 'tabletop' && guild.channelId) {
+    if (guild.channelId) {
       this.handleListeners(guildId);
     }
   }
@@ -1593,14 +1607,23 @@ export class VoiceNodeClient extends EventSpewer {
       guild.tabletopPausedAlone = false;
       this.clearTabletopAloneTimers(guild);
     }
+    const wasDry = guild.dryAlone;
     await this.playerOp(guild, async () => {
       if (this.guilds.get(guildId) !== guild) {
         return;
       }
-      await guild.node.updatePlayer(guildId, {mode: 'tabletop', tabletop: nextTabletop});
+      await guild.node.updatePlayer(guildId, {
+        ...(wasDry ? {listeners: false} : {}),
+        mode: 'tabletop',
+        tabletop: nextTabletop,
+      });
     });
     if (guild.channelId) {
-      this.handleListeners(guildId);
+      if (guild.dryAlone) {
+        this.recheckAlone(guildId);
+      } else {
+        this.handleListeners(guildId);
+      }
     }
   }
 
@@ -1616,7 +1639,9 @@ export class VoiceNodeClient extends EventSpewer {
     }
     const phase = guild.phase;
     if (phase.name === 'idle') {
-      if (!stays && !phase.leaveTimeout) {
+      if (guild.tabletopMode) {
+        this.recheckAlone(guildId);
+      } else if (!stays && !phase.leaveTimeout) {
         this.leaveWhenIdle(guildId, guild);
       } else if (stays && phase.leaveTimeout) {
         clearTimeout(phase.leaveTimeout);
@@ -1629,6 +1654,7 @@ export class VoiceNodeClient extends EventSpewer {
           await guild.node.updatePlayer(guildId, {pauseTimeout: (stays) ? -1 : pauseTimeout});
         }
       }).catch((error) => log.warn(`voice node ${guild.node.info.name} pause timeout ${guildId}`, error));
+      this.recheckAlone(guildId);
     }
   }
 
@@ -1840,7 +1866,8 @@ export class VoiceNodeClient extends EventSpewer {
   }
 
   // someone joined, left, deafened or undeafened in a guild we're playing in (or we were moved): with `pause_alone` the
-  // track pauses once nobody else in our channel can hear it, and carries on when someone can again
+  // track/mixer pauses once nobody else in our channel can hear it, and carries on when someone can again; with
+  // `pause_alone` off (premium) the node enters dry-clock mode to keep timestamps advancing without encoding or UDP
   handleListeners(guildId: string) {
     const guild = this.guilds.get(guildId);
     if (!guild || !guild.channelId || this.detached) {
@@ -1849,15 +1876,21 @@ export class VoiceNodeClient extends EventSpewer {
     if (guild.tabletopMode) {
       if (this.hasListeners(guild.shard, guild.channelId, true)) {
         this.clearTabletopAloneTimers(guild);
-        if (guild.tabletopPausedAlone) {
-          guild.tabletopPausedAlone = false;
+        const wasDry = guild.dryAlone;
+        const wasPausedAlone = guild.tabletopPausedAlone;
+        guild.dryAlone = false;
+        guild.tabletopPausedAlone = false;
+        if (wasDry || wasPausedAlone) {
           this.playerOp(guild, async () => {
             if (this.guilds.get(guildId) === guild && guild.tabletopMode) {
-              await guild.node.updatePlayer(guildId, {tabletop: {muted: false}});
+              await guild.node.updatePlayer(guildId, {
+                ...(wasDry ? {listeners: true} : {}),
+                ...(wasPausedAlone ? {tabletop: {muted: false}} : {}),
+              });
             }
           }).catch((error) => log.warn(`voice node unmuting tabletop ${guildId} for a listener`, error));
         }
-      } else if (!guild.tabletopAloneTimeout && !guild.tabletopPausedAlone) {
+      } else if (!guild.tabletopAloneTimeout && !guild.tabletopPausedAlone && !guild.dryAlone) {
         guild.tabletopAloneTimeout = setTimeout(() => {
           guild.tabletopAloneTimeout = null;
           this.pauseTabletopAlone(guildId, guild).catch((error) => log.warn(`voice node pausing tabletop ${guildId} alone`, error));
@@ -1874,12 +1907,20 @@ export class VoiceNodeClient extends EventSpewer {
         clearTimeout(phase.aloneTimeout);
         phase.aloneTimeout = null;
       }
+      const wasDry = guild.dryAlone;
+      guild.dryAlone = false;
       if (phase.pause === 'alone') {
         this.setPaused(guildId, false).catch((error) => log.warn(`voice node resuming ${guildId} for a listener`, error));
+      } else if (wasDry) {
+        this.playerOp(guild, async () => {
+          if (this.guilds.get(guildId) === guild && !guild.tabletopMode) {
+            await guild.node.updatePlayer(guildId, {listeners: true});
+          }
+        }).catch((error) => log.warn(`voice node resuming dry audio ${guildId} for a listener`, error));
       }
       return;
     }
-    if (phase.aloneTimeout || phase.pause !== 'none') {
+    if (phase.aloneTimeout || phase.pause !== 'none' || guild.dryAlone) {
       return;
     }
     phase.aloneTimeout = setTimeout(() => {
@@ -1888,25 +1929,93 @@ export class VoiceNodeClient extends EventSpewer {
     }, ALONE_PAUSE_DELAY);
   }
 
-  // still nobody listening after `ALONE_PAUSE_DELAY`, it pauses if the server has `pause_alone` (on for everyone, only
-  // premium servers can turn it off, the api says). Without 24/7 the node's pause timeout then leaves with it held
+  // immediately re-evaluates empty-channel behavior (e.g. after `pause_alone`, `stay`, or `pause_timeout` changes)
+  recheckAlone(guildId: string) {
+    const guild = this.guilds.get(guildId);
+    if (!guild || !guild.channelId || this.detached) {
+      return;
+    }
+    if (this.hasListeners(guild.shard, guild.channelId, true)) {
+      this.handleListeners(guildId);
+      return;
+    }
+    if (guild.tabletopMode) {
+      if (guild.tabletopAloneTimeout) {
+        clearTimeout(guild.tabletopAloneTimeout);
+        guild.tabletopAloneTimeout = null;
+      }
+      this.pauseTabletopAlone(guildId, guild).catch((error) => log.warn(`voice node rechecking tabletop ${guildId} alone`, error));
+      return;
+    }
+    if (guild.phase.name === 'playing') {
+      if (guild.phase.aloneTimeout) {
+        clearTimeout(guild.phase.aloneTimeout);
+        guild.phase.aloneTimeout = null;
+      }
+      this.pauseAlone(guildId, guild).catch((error) => log.warn(`voice node rechecking ${guildId} alone`, error));
+    }
+  }
+
+  // still nobody listening after `ALONE_PAUSE_DELAY`: pauses when `pause_alone` is on (default / non-premium), or
+  // enters dry-clock mode when `pause_alone` is turned off (premium) so timestamps advance without CPU/UDP waste
   private async pauseAlone(guildId: string, guild: GuildVoice) {
     const stillAlone = () => {
-      return this.guilds.get(guildId) === guild && guild.phase.name === 'playing' && guild.phase.pause === 'none' &&
+      return this.guilds.get(guildId) === guild && !guild.tabletopMode && guild.phase.name === 'playing' &&
         !!guild.channelId && !this.hasListeners(guild.shard, guild.channelId, true);
     };
-    if (!stillAlone()) {
+    if (!stillAlone() || (guild.phase.name === 'playing' && guild.phase.pause === 'user')) {
       return;
     }
     const music = await fetchGuildMusic({client: guild.shard}, guildId).catch(() => null);
-    if (!music || !music.pause_alone || !stillAlone()) {
+    if (!stillAlone() || (guild.phase.name === 'playing' && guild.phase.pause === 'user')) {
       return;
     }
-    await this.setPaused(guildId, true, true);
+    const effectivePauseAlone = !music || Boolean(music.pause_alone) || !music.premium;
+    if (effectivePauseAlone) {
+      guild.dryAlone = false;
+      if (guild.phase.name === 'playing' && guild.phase.pause === 'none') {
+        await this.setPaused(guildId, true, true);
+      }
+      return;
+    }
+    const phase = guild.phase;
+    if (phase.name !== 'playing') {
+      return;
+    }
+    if (phase.pause === 'alone') {
+      guild.dryAlone = true;
+      phase.pause = 'none';
+      try {
+        await this.playerOp(guild, async () => {
+          if (this.guilds.get(guildId) !== guild || guild.phase !== phase) {
+            return;
+          }
+          const player = await guild.node.updatePlayer(guildId, {listeners: false, paused: false});
+          if (player) {
+            guild.position = {at: Date.now(), value: player.position || 0};
+          }
+          this.editSession(guildId, guild, {paused: false, pausedAlone: false, position: (guild.position) ? guild.position.value : undefined});
+        });
+      } catch(error) {
+        if (phase.pause === 'none') {
+          phase.pause = 'alone';
+        }
+        throw error;
+      }
+    } else if (phase.pause === 'none' && !guild.dryAlone) {
+      guild.dryAlone = true;
+      await this.playerOp(guild, async () => {
+        if (this.guilds.get(guildId) !== guild || guild.phase !== phase) {
+          return;
+        }
+        await guild.node.updatePlayer(guildId, {listeners: false});
+      });
+    }
   }
 
-  // closes the free 24/7 empty-VC loophole in tabletop mode: mutes mixer audio after ALONE_PAUSE_DELAY and
-  // disconnects after `pause_timeout` (default 180s) unless the server has premium 24/7 (`stay`) enabled
+  // tabletop empty-VC policy:
+  // - `pause_alone` on (default / non-premium): mutes mixer after `ALONE_PAUSE_DELAY` and holds/leaves after `pause_timeout` unless `stay` (`premium && stay`)
+  // - `pause_alone` off (premium): enters dry-clock mode (`listeners: false`) keeping internal clocks advancing without encoding or UDP; leaves after `IDLE_LEAVE_DELAY` if mixer is completely empty and `!stay`
   private async pauseTabletopAlone(guildId: string, guild: GuildVoice) {
     const stillAlone = () => {
       return this.guilds.get(guildId) === guild && guild.tabletopMode &&
@@ -1916,32 +2025,89 @@ export class VoiceNodeClient extends EventSpewer {
       return;
     }
     const music = await fetchGuildMusic({client: guild.shard}, guildId).catch(() => null);
-    if (!stillAlone() || (music && music.premium && music.stay)) {
-      return;
-    }
-    guild.tabletopPausedAlone = true;
-    await this.playerOp(guild, async () => {
-      if (this.guilds.get(guildId) === guild && guild.tabletopMode) {
-        await guild.node.updatePlayer(guildId, {tabletop: {muted: true}});
-      }
-    });
     if (!stillAlone()) {
       return;
     }
-    const timeoutMs = Math.max(
-      15_000,
-      ((music && typeof(music.pause_timeout) === 'number' && 0 < music.pause_timeout) ? music.pause_timeout : 180) * 1000,
-    );
-    guild.tabletopAloneLeaveTimeout = setTimeout(() => {
-      guild.tabletopAloneLeaveTimeout = null;
-      if (stillAlone()) {
-        guild.tabletopMode = false;
-        guild.tabletopPausedAlone = false;
-        this.clearTabletopAloneTimers(guild);
-        this.editSession(guildId, guild, {mode: 'music'});
-        this.hold(guildId);
+    const effectiveStay = Boolean(music && music.premium && music.stay);
+    const effectivePauseAlone = !music || Boolean(music.pause_alone) || !music.premium;
+    const timeoutSec = (music && typeof(music.pause_timeout) === 'number') ? music.pause_timeout : 180;
+
+    if (effectivePauseAlone) {
+      const wasDry = guild.dryAlone;
+      guild.dryAlone = false;
+      if (!guild.tabletopPausedAlone || wasDry) {
+        guild.tabletopPausedAlone = true;
+        await this.playerOp(guild, async () => {
+          if (this.guilds.get(guildId) === guild && guild.tabletopMode) {
+            await guild.node.updatePlayer(guildId, {listeners: true, tabletop: {muted: true}});
+          }
+        });
       }
-    }, timeoutMs);
+      if (!stillAlone()) {
+        return;
+      }
+      if (guild.tabletopAloneLeaveTimeout) {
+        clearTimeout(guild.tabletopAloneLeaveTimeout);
+        guild.tabletopAloneLeaveTimeout = null;
+      }
+      if (!effectiveStay && 0 <= timeoutSec) {
+        const timeoutMs = (timeoutSec === 0) ? 0 : Math.max(15_000, timeoutSec * 1000);
+        guild.tabletopAloneLeaveTimeout = setTimeout(() => {
+          guild.tabletopAloneLeaveTimeout = null;
+          if (stillAlone()) {
+            guild.tabletopMode = false;
+            guild.tabletopPausedAlone = false;
+            guild.dryAlone = false;
+            this.clearTabletopAloneTimers(guild);
+            this.editSession(guildId, guild, {mode: 'music'});
+            this.hold(guildId);
+          }
+        }, timeoutMs);
+      }
+      return;
+    }
+
+    if (guild.tabletopAloneLeaveTimeout) {
+      clearTimeout(guild.tabletopAloneLeaveTimeout);
+      guild.tabletopAloneLeaveTimeout = null;
+    }
+    const wasMuted = guild.tabletopPausedAlone;
+    const needDry = !guild.dryAlone;
+    guild.tabletopPausedAlone = false;
+    guild.dryAlone = true;
+    let player: NodePlayer | null = null;
+    if (wasMuted || needDry) {
+      player = await this.playerOp(guild, async () => {
+        if (this.guilds.get(guildId) !== guild || !guild.tabletopMode) {
+          return null;
+        }
+        return guild.node.updatePlayer(guildId, {
+          listeners: false,
+          ...(wasMuted ? {tabletop: {muted: false}} : {}),
+        });
+      });
+    } else if (!effectiveStay) {
+      player = await guild.node.getPlayer(guildId);
+    }
+    if (!stillAlone()) {
+      return;
+    }
+    const hasMixerActivity = Boolean(
+      player && (player.tabletopMusic || (player.ambience && player.ambience.length) || (player.activeSfxIds && player.activeSfxIds.length)),
+    );
+    if (!effectiveStay && !hasMixerActivity) {
+      guild.tabletopAloneLeaveTimeout = setTimeout(() => {
+        guild.tabletopAloneLeaveTimeout = null;
+        if (stillAlone()) {
+          guild.tabletopMode = false;
+          guild.tabletopPausedAlone = false;
+          guild.dryAlone = false;
+          this.clearTabletopAloneTimers(guild);
+          this.editSession(guildId, guild, {mode: 'music'});
+          this.hold(guildId);
+        }
+      }, IDLE_LEAVE_DELAY);
+    }
   }
 
   // pausing keeps the voice connection and the track's position, null when nothing's playing in the guild. `alone` is
@@ -1956,18 +2122,26 @@ export class VoiceNodeClient extends EventSpewer {
     const pause = pauseState(paused, alone);
     // right away: a listener coming back before the node answers resumes it (its resume goes after this)
     phase.pause = pause;
+    const clearDry = !paused || alone;
+    if (clearDry) {
+      guild.dryAlone = false;
+    }
     try {
-      return await this.playerOp(guild, async () => {
+      const result = await this.playerOp(guild, async () => {
         if (this.guilds.get(guildId) !== guild || guild.phase !== phase) {
           return null;
         }
-        const player = await guild.node.updatePlayer(guildId, {paused});
+        const player = await guild.node.updatePlayer(guildId, {paused, ...(clearDry ? {listeners: true} : {})});
         if (player) {
           guild.position = {at: Date.now(), value: player.position || 0};
         }
         this.editSession(guildId, guild, {paused, pausedAlone: pause === 'alone', position: (guild.position) ? guild.position.value : undefined});
         return (player && player.track) ? player : null;
       });
+      if (!paused && guild.channelId) {
+        this.handleListeners(guildId);
+      }
+      return result;
     } catch(error) {
       // what the node still has, unless something told it otherwise since
       if (phase.pause === pause) {
@@ -2377,6 +2551,8 @@ export class VoiceNodeClient extends EventSpewer {
       guild.joinTimeout = null;
     }
     this.endRejoin(guild);
+    guild.dryAlone = false;
+    guild.tabletopPausedAlone = false;
     // where it got to before it's paused, the node's answer is exact and replaces it
     const position = this.estimatePosition(guild, Date.now());
     const disconnected = this.setPhase(guild, {name: 'disconnected'});
@@ -2429,10 +2605,11 @@ export class VoiceNodeClient extends EventSpewer {
     if (phase.name === 'starting') {
       if (guild.tabletopMode) {
         body.mode = 'tabletop';
-        body.paused = true;
         if (guild.pendingTabletop) {
           body.tabletop = guild.pendingTabletop;
           guild.pendingTabletop = undefined;
+        } else {
+          body.paused = true;
         }
         this.setPhase(guild, {name: 'idle', leaveTimeout: null});
         this.editSession(guildId, guild, {mode: 'tabletop'});
@@ -2465,10 +2642,11 @@ export class VoiceNodeClient extends EventSpewer {
     } else if (phase.name === 'disconnected') {
       if (guild.tabletopMode) {
         body.mode = 'tabletop';
-        body.paused = true;
         if (guild.pendingTabletop) {
           body.tabletop = guild.pendingTabletop;
           guild.pendingTabletop = undefined;
+        } else {
+          body.paused = true;
         }
         this.setPhase(guild, {name: 'idle', leaveTimeout: null});
         this.editSession(guildId, guild, {mode: 'tabletop'});
@@ -2496,6 +2674,9 @@ export class VoiceNodeClient extends EventSpewer {
       // the recovered (or saved) effects and tempo play it at this
       if (player && this.guilds.get(guildId) === guild) {
         this.applyNodeSpeed(guildId, guild, player.speed || 1);
+        if (guild.channelId) {
+          this.handleListeners(guildId);
+        }
       }
     }, (error) => {
       log.warn(`voice node ${guild.node.info.name}`, error);
@@ -3156,7 +3337,7 @@ export class VoiceNodeClient extends EventSpewer {
     const voice = this.voiceOf(guild);
     const paused = guild.paused;
     try {
-      await to.updatePlayer(guildId, {...(voice) ? {voice} : {}, effects: guild.effects || [], paused, position, queue: true, queueCurrent: true, tempo: guild.tempo ?? 100, volume: guild.volume ?? 100});
+      await to.updatePlayer(guildId, {...(voice) ? {voice} : {}, effects: guild.effects || [], listeners: !guild.dryAlone, paused, position, queue: true, queueCurrent: true, tempo: guild.tempo ?? 100, volume: guild.volume ?? 100});
     } catch(error) {
       // nothing's playing it anymore, leave like a node that fails on join (the queue stays)
       log.warn(`voice node ${to.info.name} taking over ${guildId}`, error);
@@ -3213,12 +3394,13 @@ export class VoiceNodeClient extends EventSpewer {
       // a pending pause alone is checked again by the new instance's next voice state, the idle leave waits the whole
       // delay again
       this.clearGuildTimers(guild);
-      const { channelId, effects, endpoint, movedAt, node, position, sessionId, shard, speed, tempo, token, volume } = guild;
+      const { channelId, dryAlone, effects, endpoint, movedAt, node, position, sessionId, shard, speed, tabletopMode, tabletopPausedAlone, tempo, token, volume } = guild;
       // a copy, whatever this instance still has running (a command, a move) changes its own
       const handed: HandoverGuild = {
         ...flags,
         aloneTimeout: null,
         channelId,
+        dryAlone,
         effects,
         endpoint,
         idleTimeout: null,
@@ -3234,6 +3416,8 @@ export class VoiceNodeClient extends EventSpewer {
         shard,
         speed,
         startQueue: !!flags.startQueue,
+        tabletopMode,
+        tabletopPausedAlone,
         tempo,
         token,
         volume,
@@ -3304,8 +3488,8 @@ export class VoiceNodeClient extends EventSpewer {
       }
       const state = stateFromHandover({...old, idleLeaving: !!idleLeaving, rejoinPending: !!rejoinPending}, now);
       const guild = new GuildVoice(old.shard, node, phaseFromSnapshot(state.phase));
-      const { channelId, effects, endpoint, movedAt, position, sessionId, speed, tempo, token, volume } = old;
-      Object.assign(guild, {channelId, effects, endpoint, movedAt, position, sessionId, speed, tempo, token, volume});
+      const { channelId, dryAlone, effects, endpoint, movedAt, position, sessionId, speed, tabletopMode, tabletopPausedAlone, tempo, token, volume } = old;
+      Object.assign(guild, {channelId, dryAlone: !!dryAlone, effects, endpoint, movedAt, position, sessionId, speed, tabletopMode, tabletopPausedAlone: !!tabletopPausedAlone, tempo, token, volume});
       let rejoin = state.rejoin;
       if (rejoin && rejoin.stage === 'awaitingVoice' && this.voiceOf(guild) && rejoin.left) {
         // its voice is all in, the rejoin's over (the stage just wasn't moved on before the handover)

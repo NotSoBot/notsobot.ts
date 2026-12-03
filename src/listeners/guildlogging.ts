@@ -159,7 +159,6 @@ class GuildLoggingListener extends Listener {
     shard: ShardClient,
     logger: GuildSettingsLogger,
     options: RequestTypes.ExecuteWebhook | string = {},
-    compatibleType?: string,
   ) {
     if (!logger.webhookId || !logger.webhookToken) {
       throw new Error('Webhook ID or Webhook Token missing');
@@ -169,11 +168,11 @@ class GuildLoggingListener extends Listener {
       username: 'NotSoBot',
     }, options);
     // discord ignores webhook components unless `with_components=true` is in the query (even for webhooks we own)
-    if (typeof(options) === 'object' && options.components && !compatibleType) {
+    if (typeof(options) === 'object' && options.components) {
       options.withComponents = true;
     }
     try {
-      return await shard.rest.executeWebhook(logger.webhookId, logger.webhookToken, options, compatibleType);
+      return await shard.rest.executeWebhook(logger.webhookId, logger.webhookToken, options, logger.guildId);
     } catch(error) {
       switch (error.code) {
         case DiscordAbortCodes.INVALID_WEBHOOK_TOKEN:

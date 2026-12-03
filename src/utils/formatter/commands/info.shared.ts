@@ -8,10 +8,9 @@ import {
   displayDetail,
   displayDetailsLine,
   displayTimestamp,
+  formatPremiumTierLink,
   getMemberJoinPosition,
-  getPremiumSkuFromType,
-  getPremiumSkuName,
-  getPremiumStoreUrl,
+  getPremiumTierFromType,
   toTitleCase,
 } from '../../../utils';
 
@@ -36,16 +35,18 @@ export function createUserMentionLine(user: Structures.User): string {
 }
 
 // what they are on NotSoBot: their premium tier (a link to its store page) and whether they're staff. Empty when
-// they're neither, most people
+// they're neither, or when they hid their public badge and someone else is looking
 export function createNotSoBotLine(
   context: {applicationId: string},
   translator: Translator,
   user: UserFull,
+  viewerId?: string,
 ): string {
   const { translate } = translator;
-  const skuId = getPremiumSkuFromType(user.premiumType);
+  const showTier = !user.premiumBadgeHidden || viewerId === user.id;
+  const tier = (showTier) ? getPremiumTierFromType(user.premiumType, user.flags) : null;
   const details = displayDetailsLine([
-    (skuId) && Markup.url(getPremiumSkuName(skuId), `<${getPremiumStoreUrl(context, skuId)}>`),
+    (tier) && formatPremiumTierLink(context, tier),
     (user.hasOwner()) && translate('common.owner'),
     (user.hasFlag(UserFlags.MODERATOR)) && translate('common.moderator'),
   ]);

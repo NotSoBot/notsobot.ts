@@ -8,6 +8,7 @@ import {
   GuildExplicitContentFilterTypeTexts,
   VerificationLevelTexts,
 } from '../../../constants';
+import PremiumServersStore from '../../../stores/premiumservers';
 import { TranslationKey, getTranslator } from '../../i18n';
 import {
   DisplayPayload,
@@ -19,6 +20,8 @@ import {
   displayReply,
   displayTimestamp,
   formatMemory,
+  formatPremiumTierLink,
+  getServerPremiumTier,
   toTitleCase,
 } from '../../../utils';
 
@@ -97,9 +100,12 @@ export async function createMessage(
   }
 
   const isThisGuild = (guild.id === context.guildId);
+  const premiumUsers = await PremiumServersStore.getUsers(context, guild.id);
+  const serverPremiumTier = getServerPremiumTier(premiumUsers);
   lines.push(displayDetailsLine([
     displayDetail(translate('common.owner'), (isThisGuild) ? `<@!${guild.ownerId}>` : String(owner)),
     displayDetail(translate('common.created'), displayTimestamp(guild.createdAtUnix)),
+    (serverPremiumTier) && displayDetail('NotSoPremium', formatPremiumTierLink(context, serverPremiumTier)),
     displayDetail(translate('info.guild.nitro_tier'), ((guild.premiumTier) ? translate('info.guild.nitro_level', {level: guild.premiumTier}) : translate('common.none')) + displayCounts(language, [
       [translate('counts.boosts'), guild.premiumSubscriptionCount],
     ])),

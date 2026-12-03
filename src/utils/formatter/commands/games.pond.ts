@@ -2,7 +2,7 @@ import { Command, Interaction, Structures } from 'detritus-client';
 import { Markup } from 'detritus-client/lib/utils';
 
 import { fetchGamePondUser } from '../../../api';
-import { displayDetail, displayDetails, displayReply } from '../../../utils';
+import { displayDetail, displayDetails, displayReply, formatPremiumTierLink } from '../../../utils';
 import { getTranslator, TranslationKey } from '../../i18n';
 
 
@@ -69,6 +69,7 @@ export async function createMessage(
   const week = response.week;
   return displayReply(context, {
     description: displayDetails([
+      (response.premium_tier) ? displayDetail('NotSoPremium', formatPremiumTierLink(context, response.premium_tier)) : null,
       displayDetail(translate('games_pond.years'), Markup.bold(count(pond.years))),
       displayDetail(translate('games_pond.silt'), formatPondNumber(pond.silt, language)),
       displayDetail(translate('games_pond.bloom'), formatPondNumber(pond.life_bloom, language)),

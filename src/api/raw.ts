@@ -2388,6 +2388,62 @@ export async function fetchGamePondUser(
 }
 
 
+export async function postSrdRoll(
+  context: RequestContext,
+  options: RestOptions.PostSrdRoll,
+): Promise<RestResponsesRaw.SrdDiceRollResult> {
+  return request(context, {
+    body: {
+      expression: options.expression,
+      mode: options.mode || 'normal',
+      crit: Boolean(options.crit),
+      label: options.label || undefined,
+    },
+    route: {
+      method: HTTPMethods.POST,
+      path: Api.SRD5E_ROLL,
+    },
+  });
+}
+
+
+export async function fetchBotUserCharacters(
+  context: RequestContext,
+  userId: string,
+): Promise<RestResponsesRaw.FetchBotUserCharacters> {
+  return request(context, {
+    route: {
+      method: HTTPMethods.GET,
+      path: Api.GAMES_CHARACTERS_USER,
+      params: {userId},
+    },
+  });
+}
+
+
+export async function postBotUserCharacterRoll(
+  context: RequestContext,
+  userId: string,
+  characterId: string,
+  options: RestOptions.PostBotCharacterRoll,
+): Promise<RestResponsesRaw.PostBotCharacterRoll> {
+  return request(context, {
+    body: {
+      action_type: options.action_type,
+      target_id: options.target_id || undefined,
+      mode: options.mode || 'normal',
+      slot_level: options.slot_level || undefined,
+      crit: Boolean(options.crit),
+    },
+    route: {
+      method: HTTPMethods.POST,
+      path: Api.GAMES_CHARACTER_USER_ROLL,
+      params: {characterId, userId},
+    },
+  });
+}
+
+
 // the saved quote's png, `UNKNOWN_GUILD_REPORT` when the report has none
 export async function fetchGuildReportQuote(
   context: RequestContext,

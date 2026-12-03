@@ -123,7 +123,7 @@ export async function createMessage(
         lines.push(...createMemberLines(context, translator, member));
       }
       if (notsoUser) {
-        lines.push(createNotSoBotLine(context, translator, notsoUser));
+        lines.push(createNotSoBotLine(context, translator, notsoUser, context.userId));
       }
 
       lines.push(createPresenceLine(translator, presence || null));

@@ -535,6 +535,12 @@ export const DiscordEmojis = Object.freeze({
     x: '<:x_:1571256000563126413>',
     youtube: '<:youtube:1571256001695326278>',
   } as Record<string, string>,
+  // NotSoPremium tier Polaris star badges (`notsoart/premium-icons/badge-notsopremium{,-plus,-max}.png`).
+  NOTSOPREMIUM: {
+    MAX: '<:badge_notsopremium_max:1578156692888096919>',
+    PLUS: '<:badge_notsopremium_plus:1578156694704361613>',
+    PREMIUM: '<:badge_notsopremium:1578156696969154600>',
+  },
   TYPING: '<a:typingdown:1561506806667149412>',
 });
 
@@ -1472,6 +1478,10 @@ export enum GamePointsGames {
   RUMMAGE = 'rummage',
   WORD_DUEL = 'word_duel',
   HANGMAN = 'hangman',
+  TIC_TAC_TOE = 'tic_tac_toe',
+  REVERSI = 'reversi',
+  MARTIAL_GRID = 'martial_grid',
+  WALL_MAZE = 'wall_maze',
   STAR_CLUSTER_BALL = 'star_cluster_ball',
 }
 
@@ -3441,6 +3451,7 @@ export const NotSoApiKeys = Object.freeze({
   PREFIX: 'prefix',
   PREFIX_COMMAND_PERMISSIONS: 'prefix_command_permissions',
   PREFIXES: 'prefixes',
+  PREMIUM_BADGE_HIDDEN: 'premium_badge_hidden',
   PREMIUM_TYPE: 'premium_type',
   PRICE: 'price',
   PRODUCT: 'product',
@@ -3544,6 +3555,7 @@ export const NotSoBotKeys = Object.freeze({
   [NotSoApiKeys.PREFIX]: 'prefix',
   [NotSoApiKeys.PREFIX_COMMAND_PERMISSIONS]: 'prefixCommandPermissions',
   [NotSoApiKeys.PREFIXES]: 'prefixes',
+  [NotSoApiKeys.PREMIUM_BADGE_HIDDEN]: 'premiumBadgeHidden',
   [NotSoApiKeys.PREMIUM_TYPE]: 'premiumType',
   [NotSoApiKeys.PRICE]: 'price',
   [NotSoApiKeys.PRODUCT]: 'product',

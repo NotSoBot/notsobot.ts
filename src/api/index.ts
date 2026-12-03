@@ -1103,6 +1103,32 @@ export async function fetchGamePondUser(
 }
 
 
+export async function postSrdRoll(
+  context: RequestContext,
+  options: RestOptions.PostSrdRoll,
+) {
+  return raw.postSrdRoll(context, options);
+}
+
+
+export async function fetchBotUserCharacters(
+  context: RequestContext,
+  userId: string,
+) {
+  return raw.fetchBotUserCharacters(context, userId);
+}
+
+
+export async function postBotUserCharacterRoll(
+  context: RequestContext,
+  userId: string,
+  characterId: string,
+  options: RestOptions.PostBotCharacterRoll,
+) {
+  return raw.postBotUserCharacterRoll(context, userId, characterId, options);
+}
+
+
 export async function fetchGuildReportQuote(
   context: RequestContext,
   guildId: string,

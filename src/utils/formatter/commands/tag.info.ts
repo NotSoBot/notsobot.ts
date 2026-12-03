@@ -14,6 +14,7 @@ import {
   createUserString,
   displayReply,
   fetchMemberOrUserById,
+  formatPremiumBadge,
 } from '../../../utils';
 
 
@@ -96,8 +97,10 @@ export async function createMessage(
   let details: string;
   {
     const owner = await fetchMemberOrUserById(context, tag.user.id);
+    const ownerBadge = formatPremiumBadge(tag.user.premium_tier);
+    const ownerDisplay = createUserString(tag.user.id, owner, translate('tag.deleted_user'));
     const first = [
-      translate('tag_info.owner', {user: createUserString(tag.user.id, owner, translate('tag.deleted_user'))}),
+      translate('tag_info.owner', {user: (ownerBadge) ? `${ownerDisplay} ${ownerBadge}` : ownerDisplay}),
       translate('tag_info.uses', {uses: tag.uses.toLocaleString(language)}),
     ];
     if (tag.nsfw) {

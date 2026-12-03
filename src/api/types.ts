@@ -395,6 +395,7 @@ export namespace RestOptions {
     mlLLMPersonality?: null | string,
     // `PostGalleryTypes`, null follows the server's
     postGallery?: null | PostGalleryTypes,
+    premiumBadgeHidden?: boolean | null,
     responseDisplay?: null | UserSettingsResponseDisplayTypes,
     searchProviderImages?: null | UserSettingsSearchProviders,
     searchProviderWeb?: null | UserSettingsSearchProviders,
@@ -691,6 +692,21 @@ export namespace RestOptions {
   export interface FetchGamePondUser {
     // this server's wetland too
     guildId?: null | string,
+  }
+
+  export interface PostSrdRoll {
+    expression: string,
+    mode?: 'normal' | 'adv' | 'dis',
+    crit?: boolean,
+    label?: string,
+  }
+
+  export interface PostBotCharacterRoll {
+    action_type: 'initiative' | 'ability' | 'save' | 'skill' | 'weapon' | 'spell',
+    target_id?: string,
+    mode?: 'normal' | 'adv' | 'dis',
+    slot_level?: number,
+    crit?: boolean,
   }
 
   export interface FetchGuildMusicStats {
@@ -3611,7 +3627,14 @@ export namespace RestResponsesRaw {
 
   export interface FetchGamePointsLeaderboard {
     game: GamePointsGames | null,
-    items: Array<{avatar_url: null | string, points: number, rank: number, user_id: string, username: string}>,
+    items: Array<{
+      avatar_url: null | string,
+      points: number,
+      premium_tier?: 'max' | 'plus' | 'premium' | null,
+      rank: number,
+      user_id: string,
+      username: string,
+    }>,
     period: GamePointsPeriods,
     scope: 'global' | 'guild',
   }
@@ -3799,6 +3822,21 @@ export namespace RestResponsesRaw {
       bold_solves?: number,
       letters_hit?: number,
       words_stumped?: number,
+      // tic-tac-toe: swallows, mini-boards won (moves/fastest_win above)
+      swallows?: number,
+      mini_boards_won?: number,
+      // reversi: discs flipped, biggest single flip, corners taken, shutouts (best_margin/moves/fastest_win above)
+      discs_flipped?: number,
+      biggest_flip?: number,
+      corners_taken?: number,
+      shutouts?: number,
+      // martial grid: shrine wins, master captures (captures/moves/fastest_win above)
+      shrine_wins?: number,
+      master_kos?: number,
+      // wall maze: walls placed, jumps, walls left on win (moves/fastest_win above)
+      walls_placed?: number,
+      jumps?: number,
+      walls_left_on_win?: number,
       // star cluster ball: 2x adjacent pots, 3x gap pots, best half (balls_potted/best_streak/best_match above)
       double_pots?: number,
       triple_pots?: number,
@@ -3832,6 +3870,7 @@ export namespace RestResponsesRaw {
       // false for a pond that came in from signed-out play: it never scores
       ranked: boolean,
     },
+    premium_tier?: 'max' | 'plus' | 'premium' | null,
     // their place on everyone's board this week, in their league
     week: null | {league: string, rank: null | number, silt: string, to_next: null | string},
     wetland: null | {
@@ -3847,6 +3886,7 @@ export namespace RestResponsesRaw {
   export interface FetchGamePointsUser {
     featured_game?: GamePointsGames | string | null,
     games: Partial<Record<GamePointsGames, number>>,
+    premium_tier?: 'max' | 'plus' | 'premium' | null,
     rank: {global: null | number, guild: null | number},
     // every game is present, zeros without a recorded game
     stats: Record<GamePointsGames, GameStatsEntry>,
@@ -3864,6 +3904,81 @@ export namespace RestResponsesRaw {
     total: number,
     user_id: string,
     week: number,
+  }
+
+  export interface SrdDiceRollResult {
+    expression: string,
+    mode: 'normal' | 'adv' | 'dis',
+    crit: boolean,
+    total: number,
+    is_nat20: boolean,
+    is_nat1: boolean,
+    breakdown: Array<{
+      kind: 'dice' | 'const',
+      notation?: string,
+      sides?: number,
+      kept?: Array<number>,
+      dropped?: Array<number>,
+      rerolled?: Array<number>,
+      subtotal?: number,
+      value?: number,
+      tag: null | string,
+    }>,
+    by_damage_type: Record<string, number>,
+    summary_text: string,
+    label?: string,
+  }
+
+  export interface BotCharacterRecord {
+    id: string,
+    name: string,
+    level: number,
+    class_id: string,
+    ancestry_id: string,
+    dice_theme: string,
+    is_public: boolean,
+    derived: {
+      level: number,
+      proficiency_bonus: number,
+      armor_class: number,
+      ac_source: string,
+      hp_max: number,
+      hp_current: number,
+      temp_hp: number,
+      speed_label: string,
+      initiative_bonus: number,
+      passive_perception: number,
+      passive_insight: number,
+      passive_investigation: number,
+      active_weapons: Array<{
+        id: string,
+        name: string,
+        attack_bonus: number,
+        damage_expr: string,
+        damage_type: string,
+        range: string,
+      }>,
+    },
+  }
+
+  export interface FetchBotUserCharacters {
+    items: Array<BotCharacterRecord>,
+  }
+
+  export interface PostBotCharacterRoll {
+    character: BotCharacterRecord,
+    result: {
+      label: string,
+      kind: string,
+      roll?: SrdDiceRollResult,
+      attack?: SrdDiceRollResult,
+      damage?: SrdDiceRollResult,
+      heal?: SrdDiceRollResult,
+      crit?: boolean,
+      ammo_remaining?: null | number,
+      save_dc?: null | number,
+      save_ability?: null | string,
+    },
   }
 
   export interface FetchGuildMusicStats {
@@ -5775,6 +5890,8 @@ export namespace RestResponsesRaw {
     discriminator: string,
     flags: number,
     id: string,
+    premium_badge_hidden?: boolean,
+    premium_tier?: 'max' | 'plus' | 'premium' | null,
     premium_type?: number,
     username: string,
   }
@@ -5800,6 +5917,7 @@ export namespace RestResponsesRaw {
     ml_llm_model: string | null,
     ml_llm_personality: string | null,
     post_gallery: number | null,
+    premium_badge_hidden?: boolean,
     response_display: number | null,
     search_provider_images: number | null,
     search_provider_web: number | null,

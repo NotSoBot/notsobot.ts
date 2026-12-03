@@ -4,7 +4,7 @@ import { Markup } from 'detritus-client/lib/utils';
 import { fetchGamePointsLeaderboard, fetchGamePointsUser } from '../../../api';
 import { RestResponsesRaw } from '../../../api/types';
 import { GamePointsPeriods, GamePointsScopes } from '../../../constants';
-import { displayDetail, displayDetails, displayDetailsLine, displayReply } from '../../../utils';
+import { displayDetail, displayDetails, displayDetailsLine, displayReply, formatPremiumBadge } from '../../../utils';
 import { getTranslator } from '../../i18n';
 
 
@@ -46,7 +46,9 @@ export async function createMessage(
   const rank = (value: number) => `#${value.toLocaleString(language)}`;
   // a server's board mentions its members, the global one names people who mostly aren't in this server
   const name = (item: RestResponsesRaw.FetchGamePointsLeaderboard['items'][number]) => {
-    return (server || !item.username) ? `<@${item.user_id}>` : Markup.escape.all(item.username);
+    const base = (server || !item.username) ? `<@${item.user_id}>` : Markup.escape.all(item.username);
+    const badge = formatPremiumBadge(item.premium_tier);
+    return (badge) ? `${base} ${badge}` : base;
   };
 
   const shown = board.items.slice(0, PLACES_SHOWN);

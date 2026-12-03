@@ -37,6 +37,7 @@ import * as FunZalgo from './fun.zalgo';
 import * as GameFlag from './game.flag';
 import * as GameImagine from './game.imagine';
 import * as GamesLeaderboard from './games.leaderboard';
+import * as GamesCharacter from './games.character';
 import * as GamesPoints from './games.points';
 import * as GamesPond from './games.pond';
 
@@ -856,6 +857,7 @@ import * as ToolsMLReimagine from './tools.ml.reimagine';
 import * as ToolsOCR from './tools.ocr';
 import * as ToolsOCRTranslate from './tools.ocr.translate';
 import * as ToolsQrCreate from './tools.qr.create';
+import * as ToolsRoll from './tools.roll';
 import * as ToolsQrScan from './tools.qr.scan';
 import * as ToolsSafetyLabels from './tools.safety.labels';
 import * as ToolsPostshot from './tools.postshot';
@@ -927,6 +929,7 @@ export {
   GameFlag,
   GameImagine,
   GamesLeaderboard,
+  GamesCharacter,
   GamesPoints,
   GamesPond,
 
@@ -1746,6 +1749,7 @@ export {
   ToolsOCR,
   ToolsOCRTranslate,
   ToolsQrCreate,
+  ToolsRoll,
   ToolsQrScan,
   ToolsSafetyLabels,
   ToolsPostshot,

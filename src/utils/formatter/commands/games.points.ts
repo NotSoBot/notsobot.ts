@@ -4,7 +4,7 @@ import { Markup } from 'detritus-client/lib/utils';
 import { fetchGamePointsUser } from '../../../api';
 import { RestResponsesRaw } from '../../../api/types';
 import { GAME_POINTS_DAILY_CAP, GamePointsGames } from '../../../constants';
-import { displayDetail, displayDetails, displayDetailsLine, displayReply } from '../../../utils';
+import { displayDetail, displayDetails, displayDetailsLine, displayReply, formatPremiumBadge, formatPremiumTierLink } from '../../../utils';
 import { getTranslator, TranslationKey, Translator } from '../../i18n';
 
 
@@ -38,6 +38,10 @@ export const GAME_NAMES: Record<GamePointsGames, TranslationKey> = {
   [GamePointsGames.RUMMAGE]: 'games_points.game.rummage',
   [GamePointsGames.WORD_DUEL]: 'games_points.game.word_duel',
   [GamePointsGames.HANGMAN]: 'games_points.game.hangman',
+  [GamePointsGames.TIC_TAC_TOE]: 'games_points.game.tic_tac_toe',
+  [GamePointsGames.REVERSI]: 'games_points.game.reversi',
+  [GamePointsGames.MARTIAL_GRID]: 'games_points.game.martial_grid',
+  [GamePointsGames.WALL_MAZE]: 'games_points.game.wall_maze',
   [GamePointsGames.STAR_CLUSTER_BALL]: 'games_points.game.star_cluster_ball',
 };
 
@@ -64,6 +68,10 @@ const FIXED_SCORE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.MAHJONG_HK,
   GamePointsGames.RIICHI,
   GamePointsGames.STAR_CLUSTER_BALL,
+  GamePointsGames.TIC_TAC_TOE,
+  GamePointsGames.REVERSI,
+  GamePointsGames.MARTIAL_GRID,
+  GamePointsGames.WALL_MAZE,
 ];
 
 export interface CommandArgs {
@@ -85,6 +93,10 @@ const PLACE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.MAHJONG_HK,
   GamePointsGames.RIICHI,
   GamePointsGames.STAR_CLUSTER_BALL,
+  GamePointsGames.TIC_TAC_TOE,
+  GamePointsGames.REVERSI,
+  GamePointsGames.MARTIAL_GRID,
+  GamePointsGames.WALL_MAZE,
 ];
 const PLACE_KEYS: Array<TranslationKey> = [
   'games_points.record.place_1',
@@ -444,6 +456,43 @@ function displayGameStats(
         count('games_points.stats.hangman_words_stumped', stats.words_stumped),
       );
     }; break;
+    case GamePointsGames.TIC_TAC_TOE: {
+      details.push(
+        count('games_points.stats.moves', stats.moves),
+        count('games_points.stats.fastest_win', stats.fastest_win),
+        count('games_points.stats.tic_tac_toe_swallows', stats.swallows),
+        count('games_points.stats.tic_tac_toe_mini_boards_won', stats.mini_boards_won),
+      );
+    }; break;
+    case GamePointsGames.REVERSI: {
+      details.push(
+        count('games_points.stats.moves', stats.moves),
+        count('games_points.stats.fastest_win', stats.fastest_win),
+        count('games_points.stats.reversi_discs_flipped', stats.discs_flipped),
+        count('games_points.stats.reversi_biggest_flip', stats.biggest_flip),
+        count('games_points.stats.reversi_corners_taken', stats.corners_taken),
+        count('games_points.stats.best_margin', stats.best_margin),
+        count('games_points.stats.reversi_shutouts', stats.shutouts),
+      );
+    }; break;
+    case GamePointsGames.MARTIAL_GRID: {
+      details.push(
+        count('games_points.stats.moves', stats.moves),
+        count('games_points.stats.fastest_win', stats.fastest_win),
+        count('games_points.stats.captures', stats.captures),
+        count('games_points.stats.martial_grid_shrine_wins', stats.shrine_wins),
+        count('games_points.stats.martial_grid_master_kos', stats.master_kos),
+      );
+    }; break;
+    case GamePointsGames.WALL_MAZE: {
+      details.push(
+        count('games_points.stats.moves', stats.moves),
+        count('games_points.stats.fastest_win', stats.fastest_win),
+        count('games_points.stats.wall_maze_walls_placed', stats.walls_placed),
+        count('games_points.stats.wall_maze_jumps', stats.jumps),
+        count('games_points.stats.wall_maze_walls_left_on_win', stats.walls_left_on_win),
+      );
+    }; break;
     case GamePointsGames.STAR_CLUSTER_BALL: {
       details.push(
         count('games_points.stats.balls_potted', stats.balls_potted),
@@ -483,18 +532,25 @@ export async function createMessage(
 
   const points = (value: number) => translate('games_points.points', {points: value.toLocaleString(language)});
   const rank = (value: number) => `#${value.toLocaleString(language)}`;
+  const ticketsBadge = formatPremiumBadge(response.tickets?.premium_tier);
+  const ticketsText = (response.tickets !== undefined)
+    ? (
+      (response.tickets.premium_mult > 1)
+        ? translate('games_points.tickets_premium', {
+          mult: String(response.tickets.premium_mult),
+          tickets: response.tickets.balance.toLocaleString(language),
+        })
+        : translate('games_points.tickets_value', {tickets: response.tickets.balance.toLocaleString(language)})
+    )
+    : '';
   return displayReply(context, {
     description: displayDetails([
+      (response.premium_tier) ? displayDetail('NotSoPremium', formatPremiumTierLink(context, response.premium_tier)) : null,
       displayDetail(translate('games_points.total'), Markup.bold(points(response.total))),
       displayDetail(translate('games_points.this_week'), points(response.week)),
       (response.tickets !== undefined) ? displayDetail(
         translate('games_points.tickets'),
-        (response.tickets.premium_mult > 1)
-          ? translate('games_points.tickets_premium', {
-            mult: String(response.tickets.premium_mult),
-            tickets: response.tickets.balance.toLocaleString(language),
-          })
-          : translate('games_points.tickets_value', {tickets: response.tickets.balance.toLocaleString(language)}),
+        (ticketsBadge) ? `${ticketsBadge} ${ticketsText}` : ticketsText,
       ) : null,
       (response.rank.guild) ? displayDetail(translate('games_points.server_rank'), rank(response.rank.guild)) : null,
       (response.rank.global) ? displayDetail(translate('games_points.global_rank'), rank(response.rank.global)) : null,

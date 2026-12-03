@@ -20,6 +20,7 @@ import { Timers } from 'detritus-utils';
 import { utilitiesMLImagine } from '../../../api';
 import { RestResponsesRaw } from '../../../api/types';
 import { EmbedColors, StatusEmojis } from '../../../constants';
+import { checkComponentAccess } from '../../componentchecks';
 import { getTranslator, randomThinkingText, TranslationKey, Translator } from '../../i18n';
 import {
   DisplayPayload,
@@ -41,6 +42,7 @@ export const COMMAND_ID = 'fun.game.imagine';
 export const MAX_PLAYERS = 9;
 export const MIN_PLAYERS = 2;
 export const MAX_PROMPT_LENGTH = 300;
+export const MAX_TRY_AGAIN = 2;
 
 // a slash command's token can only edit its response for 15 minutes, the lobby, a slow secret image (up to the job
 // wait time), the round and the vote all fit in that
@@ -82,6 +84,7 @@ interface GamePlayer {
   // filled into the prompt form when they try again
   lastPrompt: string,
   submission: GameImage | null,
+  tryAgainCount: number,
   userId: string,
 }
 
@@ -115,7 +118,7 @@ interface Game {
 }
 
 // one game per channel, so their buttons and messages don't get mixed up
-const activeGames = new Map<string, Game>();
+const activeGames: Map<string, Game> = (globalThis as any).notsobotImagineGames = (globalThis as any).notsobotImagineGames || new Map();
 
 
 export async function createMessage(
@@ -175,7 +178,12 @@ export async function createMessage(
 
 
 function createPlayer(userId: string): GamePlayer {
-  return {draft: null, draftId: 0, lastPrompt: '', submission: null, userId};
+  return {draft: null, draftId: 0, lastPrompt: '', submission: null, tryAgainCount: 0, userId};
+}
+
+function refusedPress(ctx: ComponentContext): string | null {
+  const access = checkComponentAccess(ctx, COMMAND_ID);
+  return access.blocked || access.rule;
 }
 
 
@@ -379,6 +387,10 @@ function createLobbyComponents(game: Game, translator: Translator): Components {
       if (game.phase !== GamePhases.LOBBY && game.phase !== GamePhases.STARTING) {
         return ctx.respond(InteractionCallbackTypes.DEFERRED_UPDATE_MESSAGE);
       }
+      const refusal = refusedPress(ctx);
+      if (refusal) {
+        return respondEphemeral(ctx, refusal);
+      }
       const { translate } = await getTranslator(ctx);
       if (game.players.has(ctx.userId)) {
         return respondEphemeral(ctx, translate('game.imagine.already_joined'));
@@ -401,6 +413,10 @@ function createLobbyComponents(game: Game, translator: Translator): Components {
     run: async (ctx: ComponentContext) => {
       if (game.phase !== GamePhases.LOBBY && game.phase !== GamePhases.STARTING) {
         return ctx.respond(InteractionCallbackTypes.DEFERRED_UPDATE_MESSAGE);
+      }
+      const refusal = refusedPress(ctx);
+      if (refusal) {
+        return respondEphemeral(ctx, refusal);
       }
       if (!game.players.has(ctx.userId)) {
         const { translate } = await getTranslator(ctx);
@@ -605,6 +621,10 @@ function createRoundComponents(game: Game, translator: Translator): Components {
       if (game.phase !== GamePhases.ROUND) {
         return ctx.respond(InteractionCallbackTypes.DEFERRED_UPDATE_MESSAGE);
       }
+      const refusal = refusedPress(ctx);
+      if (refusal) {
+        return respondEphemeral(ctx, refusal);
+      }
       const playerTranslator = await getTranslator(ctx);
       const player = game.players.get(ctx.userId);
       if (!player) {
@@ -691,6 +711,12 @@ async function submitPrompt(
     const key = (player.submission) ? 'game.imagine.already_submitted' : 'game.imagine.round_over';
     return modalContext.respond(type, await renderPlayerMessage(ctx, {description: translate(key)}, !inPlace));
   }
+  if (inPlace) {
+    if (player.tryAgainCount >= MAX_TRY_AGAIN) {
+      return modalContext.respond(type, await renderPlayerMessage(ctx, {description: translate('game.imagine.round_over')}, !inPlace));
+    }
+    player.tryAgainCount++;
+  }
 
   const draftId = ++player.draftId;
   player.lastPrompt = prompt;
@@ -766,17 +792,19 @@ function createPreviewComponents(
     });
   }
 
-  components.createButton({
-    label: translate('game.imagine.try_again'),
-    style: (canUse) ? MessageComponentButtonStyles.SECONDARY : MessageComponentButtonStyles.PRIMARY,
-    run: async (ctx: ComponentContext) => {
-      if (game.phase !== GamePhases.ROUND || player.submission) {
-        const key = (player.submission) ? 'game.imagine.already_submitted' : 'game.imagine.round_over';
-        return editOrReply(ctx, await renderPlayerMessage(ctx, {description: translate(key)}, false));
-      }
-      return ctx.respond(createPromptModal(game, player, ctx, await getTranslator(ctx), true));
-    },
-  });
+  if (player.tryAgainCount < MAX_TRY_AGAIN) {
+    components.createButton({
+      label: translate('game.imagine.try_again'),
+      style: (canUse) ? MessageComponentButtonStyles.SECONDARY : MessageComponentButtonStyles.PRIMARY,
+      run: async (ctx: ComponentContext) => {
+        if (game.phase !== GamePhases.ROUND || player.submission || player.tryAgainCount >= MAX_TRY_AGAIN) {
+          const key = (player.submission) ? 'game.imagine.already_submitted' : 'game.imagine.round_over';
+          return editOrReply(ctx, await renderPlayerMessage(ctx, {description: translate(key)}, false));
+        }
+        return ctx.respond(createPromptModal(game, player, ctx, await getTranslator(ctx), true));
+      },
+    });
+  }
 
   return components;
 }
@@ -868,14 +896,20 @@ function createVotePayload(game: Game, translator: Translator): DisplayPayload {
         if (game.phase !== GamePhases.VOTING) {
           return ctx.respond(InteractionCallbackTypes.DEFERRED_UPDATE_MESSAGE);
         }
+        const refusal = refusedPress(ctx);
+        if (refusal) {
+          return respondEphemeral(ctx, refusal);
+        }
         const { translate } = await getTranslator(ctx);
+        if (!game.players.has(ctx.userId) && ctx.userId !== game.hostId) {
+          return respondEphemeral(ctx, translate('game.imagine.not_joined'));
+        }
         if (entry.userId === ctx.userId) {
           return respondEphemeral(ctx, translate('game.imagine.cannot_vote_self'));
         }
-        // anyone watching can vote too, it only ends early once everyone in the game has
         game.votes.set(ctx.userId, index);
         await respondEphemeral(ctx, translate('game.imagine.voted', {number: index + 1}));
-        const voters = new Set([game.hostId, ...game.players.keys()]);
+        const voters = new Set([game.hostId, ...game.entries.map((item) => item.userId)]);
         if (Array.from(voters).every((userId) => game.votes.has(userId))) {
           await finishGame(game);
         }

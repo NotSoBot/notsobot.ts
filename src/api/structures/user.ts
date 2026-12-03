@@ -85,6 +85,7 @@ const keysUserFull = new Collections.BaseSet<string>([
   NotSoApiKeys.DISCRIMINATOR,
   NotSoApiKeys.FLAGS,
   NotSoApiKeys.ID,
+  NotSoApiKeys.PREMIUM_BADGE_HIDDEN,
   NotSoApiKeys.PREMIUM_TYPE,
   NotSoApiKeys.USERNAME,
   NotSoApiKeys.WARNINGS_PENDING,
@@ -102,6 +103,7 @@ export class UserFull extends User {
   discriminator: string = '0000';
   flags: number = 0;
   id: string = '';
+  premiumBadgeHidden: boolean = false;
   premiumType: UserPremiumTypes = UserPremiumTypes.NONE;
   // warnings from NotSoBot staff they haven't seen yet, shown in place of their next command
   warningsPending: Array<UserWarningPending> = [];

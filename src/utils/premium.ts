@@ -1,9 +1,13 @@
 import { Command, Interaction } from 'detritus-client';
 import { Endpoints } from 'detritus-client-rest';
+import { Markup } from 'detritus-client/lib/utils';
 
 import { UserFull } from '../api/structures/user';
 import UserStore from '../stores/users';
-import { DiscordSkuIds, UserPremiumTypes } from '../constants';
+import { DiscordEmojis, DiscordSkuIds, UserFlags, UserPremiumTypes } from '../constants';
+
+
+export type PremiumTier = 'max' | 'plus' | 'premium';
 
 
 // upsells for when a free (or lower tier) user hits something premium raises: the tier's name in the text becomes a link
@@ -22,6 +26,8 @@ export function getPremiumSkuName(skuId: DiscordSkuIds): string {
 
 // the api names tiers like this in error metadata (`premium_tier`, a PREMIUM_REQUIRED's `tier`)
 const PREMIUM_TIER_SKUS: Record<string, DiscordSkuIds> = Object.freeze({
+  max: DiscordSkuIds.USER_NOTSOPREMIUM_MAX,
+  plus: DiscordSkuIds.USER_NOTSOPREMIUM_PLUS,
   premium: DiscordSkuIds.USER_NOTSOPREMIUM,
   premium_plus: DiscordSkuIds.USER_NOTSOPREMIUM_PLUS,
   premium_max: DiscordSkuIds.USER_NOTSOPREMIUM_MAX,
@@ -31,6 +37,74 @@ const PREMIUM_TIER_SKUS: Record<string, DiscordSkuIds> = Object.freeze({
 
 export function getPremiumSkuFromTier(tier: unknown): DiscordSkuIds | null {
   return (typeof(tier) === 'string' && Object.prototype.hasOwnProperty.call(PREMIUM_TIER_SKUS, tier)) ? PREMIUM_TIER_SKUS[tier] : null;
+}
+
+export function getPremiumTierFromType(premiumType: UserPremiumTypes, flags: number = 0): PremiumTier | null {
+  if (
+    ((flags & UserFlags.OWNER) === UserFlags.OWNER) ||
+    (premiumType === UserPremiumTypes.PREMIUM_FREE) ||
+    (premiumType === UserPremiumTypes.PREMIUM_MAX)
+  ) {
+    return 'max';
+  }
+  if (premiumType === UserPremiumTypes.PREMIUM_PLUS) {
+    return 'plus';
+  }
+  if (premiumType === UserPremiumTypes.PREMIUM) {
+    return 'premium';
+  }
+  return null;
+}
+
+export function normalizePremiumTier(tier: unknown): PremiumTier | null {
+  switch (tier) {
+    case 'max':
+    case 'premium_max':
+    case 'premium_plus_ai':
+      return 'max';
+    case 'plus':
+    case 'premium_plus':
+      return 'plus';
+    case 'premium':
+      return 'premium';
+  }
+  return null;
+}
+
+export function getPremiumEmojiFromTier(tier: unknown): string {
+  switch (normalizePremiumTier(tier)) {
+    case 'max': return DiscordEmojis.NOTSOPREMIUM.MAX;
+    case 'plus': return DiscordEmojis.NOTSOPREMIUM.PLUS;
+    case 'premium': return DiscordEmojis.NOTSOPREMIUM.PREMIUM;
+  }
+  return '';
+}
+
+export function formatPremiumBadge(tier: unknown): string {
+  return getPremiumEmojiFromTier(tier);
+}
+
+export function formatPremiumTierLink(context: {applicationId: string}, tier: unknown): string {
+  const skuId = getPremiumSkuFromTier(tier);
+  if (!skuId) {
+    return '';
+  }
+  const emoji = getPremiumEmojiFromTier(tier);
+  const link = Markup.url(getPremiumSkuName(skuId), `<${getPremiumStoreUrl(context, skuId)}>`);
+  return (emoji) ? `${emoji} ${link}` : link;
+}
+
+export function getServerPremiumTier(users: Array<UserFull>): 'max' | 'plus' | null {
+  let hasPlus = false;
+  for (let user of users) {
+    if (user.isPremiumMax) {
+      return 'max';
+    }
+    if (user.isPremiumPlus) {
+      hasPlus = true;
+    }
+  }
+  return (hasPlus) ? 'plus' : null;
 }
 
 // the tier a user's premium type is sold as, null without any. PREMIUM_FREE is given by hand and has every perk, so it's

@@ -1,6 +1,7 @@
 import { Command, Interaction, Structures } from 'detritus-client';
 import { Markup } from 'detritus-client/lib/utils';
 
+import UserStore from '../../../stores/users';
 import { PresenceStatusColors, StatusEmojis } from '../../../constants';
 import { getTranslator } from '../../i18n';
 import {
@@ -15,6 +16,7 @@ import {
 import {
   createActivityLines,
   createMemberLines,
+  createNotSoBotLine,
   createPresenceLine,
   createUserJoinedLine,
   createUserMentionLine,
@@ -105,6 +107,10 @@ export async function createMessage(
       lines.push(createUserJoinedLine(translator, user, (isMember) ? member : null));
       if (isMember) {
         lines.push(...createMemberLines(context, translator, member));
+      }
+      const notsoUser = UserStore.get(user.id);
+      if (notsoUser) {
+        lines.push(createNotSoBotLine(context, translator, notsoUser, context.userId));
       }
 
       const presence = user.presence;

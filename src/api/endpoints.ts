@@ -52,6 +52,12 @@ export const Api = Object.freeze({
   // someone's Pip's Pond, their place this week and a server's wetland (`pond-game-plan.md` phase 5b)
   GAMES_POND_USER:
     '/games/pond/users/:userId',
+  GAMES_CHARACTERS_USER:
+    '/games/characters/users/:userId',
+  GAMES_CHARACTER_USER_ROLL:
+    '/games/characters/users/:userId/:characterId/roll',
+  SRD5E_ROLL:
+    '/srd5e/roll',
 
   GUILD:
     '/guilds/:guildId',

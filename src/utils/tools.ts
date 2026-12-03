@@ -39,8 +39,7 @@ import {
   isValidAttachmentUrl,
   regex as discordRegex,
 } from 'detritus-client/lib/utils';
-import { Endpoints as DiscordEndpoints, RequestTypes } from 'detritus-client-rest';
-import { DiscordHTTPError } from 'detritus-client-rest/lib/errors';
+import { DiscordHTTPError, Endpoints as DiscordEndpoints, RequestTypes } from 'detritus-client-rest';
 import { replacePathParameters } from 'detritus-rest';
 import { Snowflake, Timers } from 'detritus-utils';
 

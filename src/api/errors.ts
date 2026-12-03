@@ -1,5 +1,5 @@
 import { RefusalReasons } from 'detritus-client-rest/lib/constants';
-import { RequestRefusedError } from 'detritus-client-rest/lib/errors';
+import { RequestRefusedError } from 'detritus-client-rest';
 
 import { ApiErrorCodes } from '../constants';
 

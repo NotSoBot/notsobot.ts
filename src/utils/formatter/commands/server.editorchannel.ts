@@ -1,6 +1,6 @@
 import { Interaction, Structures } from 'detritus-client';
 import { AppChannelUnsupportedReasons, ChannelTypes, DiscordAbortCodes } from 'detritus-client/lib/constants';
-import { DiscordHTTPError } from 'detritus-client-rest/lib/errors';
+import { DiscordHTTPError } from 'detritus-client-rest';
 
 import { StatusEmojis } from '../../../constants';
 import { getGuildTranslator, getTranslator } from '../../i18n';

@@ -19,6 +19,7 @@ import { awardGamePoints, fetchGameFlag } from '../../../api';
 import { EmbedColors, GameFlagDifficulties, GamePointsGames, MessageComponentCustomIds, StatusEmojis } from '../../../constants';
 import { log } from '../../../log';
 import UserSettingsStore from '../../../stores/usersettings';
+import UserStore from '../../../stores/users';
 import { captureError } from '../../../sentry';
 import {
   Countries,
@@ -101,6 +102,7 @@ enum RoundOutcomes {
 // carried from one flag to the next through Play Again, running the command again starts a new one
 interface GameSession {
   difficulty: GameFlagDifficulties,
+  participants: Set<string>,
   // the latest flags shown, so they don't come right back
   recent: Array<string>,
   scores: Map<string, number>,
@@ -212,6 +214,7 @@ export async function createMessage(
 ) {
   const session: GameSession = {
     difficulty: args.difficulty || GameFlagDifficulties.EASY,
+    participants: new Set([context.userId]),
     recent: [],
     scores: new Map(),
     streak: null,
@@ -237,9 +240,12 @@ function getActiveGame(context: GameContext): Game | undefined {
 }
 
 
-async function startGame(context: GameContext, session: GameSession): Promise<void> {
+async function startGame(context: GameContext, session: GameSession, claimedChannel: boolean = false): Promise<void> {
   const channelId = getChannelId(context);
-  if (getActiveGame(context) || startingChannels.has(channelId)) {
+  if (getActiveGame(context) || (!claimedChannel && startingChannels.has(channelId))) {
+    if (claimedChannel) {
+      startingChannels.delete(channelId);
+    }
     const { translate } = await getTranslator(context);
     return replyWarning(context, translate('game.flag.already_running'));
   }
@@ -622,15 +628,23 @@ function createPlayAgainComponents(game: Game): Components {
       if (refusal) {
         return respondEphemeral(ctx, refusal);
       }
-      if (getActiveGame(ctx) || startingChannels.has(getChannelId(ctx))) {
+      const channelId = getChannelId(ctx);
+      if (getActiveGame(ctx) || startingChannels.has(channelId)) {
         const { translate } = await getTranslator(ctx);
         return respondEphemeral(ctx, `${StatusEmojis.WARNING} ${translate('game.flag.already_running')}`);
       }
+      startingChannels.add(channelId);
       // the flag can take a moment to download, the deferred reply turns into the next flag's message
-      await ctx.respond(InteractionCallbackTypes.DEFERRED_CHANNEL_MESSAGE_WITH_SOURCE);
       try {
-        await startGame(ctx, game.session);
+        await ctx.respond(InteractionCallbackTypes.DEFERRED_CHANNEL_MESSAGE_WITH_SOURCE);
       } catch(error) {
+        startingChannels.delete(channelId);
+        throw error;
+      }
+      try {
+        await startGame(ctx, game.session, true);
+      } catch(error) {
+        startingChannels.delete(channelId);
         // the flag didn't download or post: the deferred reply would say "thinking" for good
         captureError(error, {tags: {source: 'game.flag.play_again'}});
         await ctx.deleteResponse().catch(() => {});
@@ -716,6 +730,10 @@ async function onChatMessage(game: Game, message: Structures.Message): Promise<v
   if (message.channelId !== game.channelId || message.fromBot || game.finished || game.carrying) {
     return;
   }
+  const memberUser = UserStore.get(message.author.id);
+  if (memberUser && memberUser.isBlocked) {
+    return;
+  }
   const content = message.content;
   // only short messages are guesses
   if (!content || MAX_GUESS_LENGTH < content.length) {
@@ -785,7 +803,7 @@ function awardPoints(game: Game, user: Structures.User, points: number): void {
 // go on. null when it's over or another press holds it. Hints and the timer keep going meanwhile, a flag that runs out
 // while held ends as timed out and a later settle changes nothing
 function holdForActivity(game: Game, user: Structures.User): ((moved: boolean) => void) | null {
-  if (game.finished || game.aborted || game.carrying) {
+  if (user.id !== game.hostId || game.finished || game.aborted || game.carrying) {
     return null;
   }
   game.carrying = true;
@@ -816,8 +834,10 @@ async function endGame(game: Game, outcome: RoundOutcomes, scorer: Structures.Us
   switch (outcome) {
     case RoundOutcomes.CORRECT: {
       const user = scorer!.id;
+      session.participants.add(user);
+      const streakEligible = Boolean(game.context.guildId) && session.participants.size >= 2;
       session.streak = (session.streak && session.streak.userId === user) ? {count: session.streak.count + 1, userId: user} : {count: 1, userId: user};
-      const bonus = (STREAK_BONUS_AT <= session.streak.count) ? 1 : 0;
+      const bonus = (streakEligible && STREAK_BONUS_AT <= session.streak.count) ? 1 : 0;
       const points = roundPoints(game) + bonus;
       session.scores.set(user, (session.scores.get(user) || 0) + points);
       awardPoints(game, scorer!, points);
