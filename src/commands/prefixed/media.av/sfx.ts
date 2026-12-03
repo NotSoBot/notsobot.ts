@@ -8,6 +8,8 @@ import { BaseCommand } from '../basecommand';
 
 export interface CommandArgsBefore {
   duration?: number,
+  loop?: boolean,
+  platform?: null | Formatter.Commands.MediaACreateSFX.SFXPlatforms,
   prompt: string,
   seed?: number,
   steps?: number,
@@ -23,8 +25,18 @@ export default class SFXCommand extends BaseCommand {
       aliases: ['soundeffect', 'gensfx', 'genaudio'],
       args: [
         {name: 'duration', aliases: ['d', 'length', 'l', 'seconds', 's'], type: 'float', metadata: {description: 'length in seconds, 1 to 30 (default: 5)'}},
-        {name: 'seed', type: Number, metadata: {description: 'optional seed for reproducible output'}},
-        {name: 'steps', type: Number, metadata: {description: 'diffusion steps, 4 to 12 (default: 8)'}},
+        {
+          name: 'platform',
+          aliases: ['model', 'provider'],
+          metadata: {description: 'stable_audio (free, the default) or elevenlabs (uses NotSoCredits)'},
+          type: Parameters.oneOf({
+            choices: Formatter.Commands.MediaACreateSFX.SFXPlatforms,
+            descriptions: Formatter.Commands.MediaACreateSFX.SFXPlatformsToText,
+          }),
+        },
+        {name: 'loop', type: Boolean, metadata: {description: 'seamless loop (elevenlabs only)'}},
+        {name: 'seed', type: Number, metadata: {description: 'optional seed for reproducible output (stable_audio only)'}},
+        {name: 'steps', type: Number, metadata: {description: 'diffusion steps, 4 to 12 (default: 8, stable_audio only)'}},
       ],
       label: 'prompt',
       metadata: {
@@ -33,10 +45,10 @@ export default class SFXCommand extends BaseCommand {
         examples: [
           `${COMMAND_NAME} dramatic thunderclap in heavy rain`,
           `${COMMAND_NAME} crackling medieval tavern fireplace -duration 15`,
-          `${COMMAND_NAME} metallic sword unsheathe -duration 3 -seed 42`,
+          `${COMMAND_NAME} metallic sword unsheathe -duration 3 -platform elevenlabs`,
         ],
         id: Formatter.Commands.MediaACreateSFX.COMMAND_ID,
-        usage: '<prompt> (-duration <seconds:float>) (-seed <number>) (-steps <number>)',
+        usage: '<prompt> (-duration <seconds:float>) (-platform <SFXPlatforms>) (-loop) (-seed <number>) (-steps <number>)',
       },
       type: Parameters.targetText,
     });

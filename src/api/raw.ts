@@ -1311,6 +1311,7 @@ export async function editUserSettings(
     file_upload_type: options.fileUploadType,
     locale: options.locale,
     media_font: options.mediaFont,
+    ml_audio_elevenlabs: options.mlAudioElevenlabs,
     ml_diffusion_model: options.mlDiffusionModel,
     ml_llm_memory_disabled: options.mlLLMMemoryDisabled,
     ml_llm_model: options.mlLLMModel,
@@ -3385,8 +3386,11 @@ export async function mediaACreateSFX(
   const maxFileSize = getDefaultMaxFileSize(context, options);
   const body = {
     duration: options.duration,
+    loop: options.loop,
     max_file_size: maxFileSize,
+    platform: options.platform,
     prompt: options.prompt,
+    prompt_influence: options.promptInfluence,
     safe: options.safe,
     seed: options.seed,
     steps: options.steps,
@@ -3411,7 +3415,9 @@ export async function mediaACreateMusic(
   const maxFileSize = getDefaultMaxFileSize(context, options);
   const body = {
     duration: options.duration,
+    instrumental: options.instrumental,
     max_file_size: maxFileSize,
+    platform: options.platform,
     prompt: options.prompt,
     safe: options.safe,
     seed: options.seed,

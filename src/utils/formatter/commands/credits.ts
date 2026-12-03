@@ -12,9 +12,11 @@ import { DisplayPayload, displayDetailsLine, displayReply, displayTimestamp } fr
 
 export const COMMAND_ID = 'credits';
 
-// the api's `CREDITS_AI_MESSAGE` and `CREDITS_PER_TTS_BYTE`, what one NotSoAI message and a letter of cloned speech cost
+// the api's `CREDITS_AI_MESSAGE`, `CREDITS_PER_TTS_BYTE`, `CREDITS_PER_SFX_SECOND` and `CREDITS_PER_MUSIC_SECOND`
 export const CREDITS_AI_MESSAGE = 75;
 export const CREDITS_PER_TTS_BYTE = 4;
+export const CREDITS_PER_SFX_SECOND = 600;
+export const CREDITS_PER_MUSIC_SECOND = 225;
 // the most Max's unused weeks bank (the api's `CREDITS_ROLLOVER_WEEKS_PREMIUM_MAX` of its weekly 60,000)
 export const CREDITS_ROLLOVER_PREMIUM_MAX = 120_000;
 
@@ -78,7 +80,12 @@ export async function createPayload(
     color: EmbedColors.DEFAULT,
     description: description.join('\n'),
     ephemeral: true,
-    footer: translate('credits.footer', {cost: CREDITS_AI_MESSAGE.toLocaleString(language), tts: CREDITS_PER_TTS_BYTE.toLocaleString(language)}),
+    footer: translate('credits.footer', {
+      cost: CREDITS_AI_MESSAGE.toLocaleString(language),
+      music: CREDITS_PER_MUSIC_SECOND.toLocaleString(language),
+      sfx: CREDITS_PER_SFX_SECOND.toLocaleString(language),
+      tts: CREDITS_PER_TTS_BYTE.toLocaleString(language),
+    }),
     title: translate('credits.title'),
   };
 }

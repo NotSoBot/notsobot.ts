@@ -46,15 +46,25 @@ export default class SFXCommand extends BaseSlashCommand {
           type: 'number',
         },
         {
+          name: 'platform',
+          description: 'Where it\'s generated, Stable Audio (free) by default',
+          choices: Formatter.Commands.MediaACreateSFX.SFX_PLATFORM_CHOICES,
+        },
+        {
+          name: 'loop',
+          description: 'Create a seamless loop (ElevenLabs only)',
+          type: Boolean,
+        },
+        {
           name: 'seed',
-          description: 'Optional seed for reproducible output',
+          description: 'Optional seed for reproducible output (Stable Audio only)',
           maxValue: 2147483647,
           minValue: 0,
           type: Number,
         },
         {
           name: 'steps',
-          description: 'Diffusion steps, 4 to 12 (Default: 8)',
+          description: 'Diffusion steps, 4 to 12 (Default: 8, Stable Audio only)',
           maxValue: 12,
           minValue: 4,
           type: Number,

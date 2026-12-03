@@ -91,7 +91,7 @@ class VoiceNodeListener extends Listener {
         }
         if (payload.action === 'mode') {
           if (payload.mode === 'music' || payload.mode === 'tabletop') {
-            VoiceNode.setMode(payload.guild_id, payload.mode, payload.channel_id)
+            VoiceNode.setMode(payload.guild_id, payload.mode, payload.channel_id, payload.tabletop)
               .catch((error) => log.warn(`voice node dashboard mode ${payload.guild_id}`, error));
           }
           return;

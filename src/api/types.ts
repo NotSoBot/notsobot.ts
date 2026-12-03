@@ -388,6 +388,7 @@ export namespace RestOptions {
     fileUploadType?: null | UserSettingsUploadTypes,
     locale?: null | string,
     mediaFont?: null | string,
+    mlAudioElevenlabs?: boolean | null,
     mlDiffusionModel?: null | string,
     mlLLMMemoryDisabled?: boolean,
     mlLLMModel?: null | string,
@@ -916,15 +917,20 @@ export namespace RestOptions {
 
   export interface MediaACreateSFX extends MediaUploadBaseOptions {
     duration?: number,
+    loop?: boolean,
     maxFileSize?: number,
+    platform?: 'stable_audio' | 'elevenlabs',
     prompt: string,
+    promptInfluence?: number,
     seed?: number,
     steps?: number,
   }
 
   export interface MediaACreateMusic extends MediaUploadBaseOptions {
     duration?: number,
+    instrumental?: boolean,
     maxFileSize?: number,
+    platform?: 'stable_audio' | 'elevenlabs',
     prompt: string,
     seed?: number,
     steps?: number,
@@ -5788,6 +5794,7 @@ export namespace RestResponsesRaw {
     file_upload_vanity: string | null,
     locale: string | null,
     media_font: string | null,
+    ml_audio_elevenlabs?: boolean | null,
     ml_diffusion_model: string | null,
     ml_llm_memory_disabled: boolean,
     ml_llm_model: string | null,

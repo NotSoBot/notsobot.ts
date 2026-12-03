@@ -1487,7 +1487,7 @@ export class VoiceNodeClient extends EventSpewer {
   }
 
   // switches between `'music'` and `'tabletop'` (D&D mixer) mode, joining `channelId` in tabletop mode if provided
-  async setMode(guildId: string, mode: 'music' | 'tabletop', channelId?: string): Promise<void> {
+  async setMode(guildId: string, mode: 'music' | 'tabletop', channelId?: string, tabletop?: Record<string, unknown>): Promise<void> {
     if (this.detached) {
       return;
     }
@@ -1507,6 +1507,9 @@ export class VoiceNodeClient extends EventSpewer {
       const joined = this.join(shard, guildId, channelId, node, {name: 'starting', resumeAt: null});
       if (joined) {
         joined.tabletopMode = true;
+        if (tabletop) {
+          joined.pendingTabletop = tabletop;
+        }
       }
       return;
     }
@@ -1533,7 +1536,7 @@ export class VoiceNodeClient extends EventSpewer {
       if (this.guilds.get(guildId) !== guild) {
         return;
       }
-      await guild.node.updatePlayer(guildId, {mode});
+      await guild.node.updatePlayer(guildId, (mode === 'tabletop' && tabletop) ? {mode, tabletop} : {mode});
       this.editSession(guildId, guild, (mode === 'music') ? {mode, paused: false} : {mode});
     });
     if (mode === 'tabletop' && guild.channelId) {
