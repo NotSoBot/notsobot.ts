@@ -74,6 +74,40 @@ class VoiceNodeListener extends Listener {
         if (!payload || MUSIC_CONTROL_MAX_AGE < Date.now() - payload.created) {
           return;
         }
+        // Activity/tabletop actions that may summon the bot into the caller's VC when not yet connected
+        if (payload.action === 'join') {
+          if (payload.channel_id) {
+            VoiceNode.joinFromActivity(payload.guild_id, payload.channel_id, false)
+              .catch((error) => log.warn(`voice node dashboard join ${payload.guild_id}`, error));
+          }
+          return;
+        }
+        if (payload.action === 'queue_start') {
+          if (payload.channel_id) {
+            VoiceNode.joinFromActivity(payload.guild_id, payload.channel_id, true)
+              .catch((error) => log.warn(`voice node dashboard queue_start ${payload.guild_id}`, error));
+          }
+          return;
+        }
+        if (payload.action === 'mode') {
+          if (payload.mode === 'music' || payload.mode === 'tabletop') {
+            VoiceNode.setMode(payload.guild_id, payload.mode, payload.channel_id)
+              .catch((error) => log.warn(`voice node dashboard mode ${payload.guild_id}`, error));
+          }
+          return;
+        }
+        if (
+          payload.action === 'tabletop_music' ||
+          payload.action === 'tabletop_ambience' ||
+          payload.action === 'tabletop_sfx' ||
+          payload.action === 'tabletop_scene'
+        ) {
+          if (payload.tabletop) {
+            VoiceNode.updateTabletop(payload.guild_id, payload.tabletop, payload.channel_id)
+              .catch((error) => log.warn(`voice node dashboard ${payload.action} ${payload.guild_id}`, error));
+          }
+          return;
+        }
         if (!VoiceNode.guilds.has(payload.guild_id)) {
           // a 24/7 server waiting to rejoin (a node out of reach) leaves for good, it rejoined later otherwise
           if (payload.action === 'leave') {

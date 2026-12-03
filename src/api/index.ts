@@ -1470,6 +1470,22 @@ export async function mediaACreateSong(
 }
 
 
+export async function mediaACreateSFX(
+  context: RequestContext,
+  options: RestOptions.MediaACreateSFX,
+) {
+  return raw.mediaACreateSFX(context, options);
+}
+
+
+export async function mediaACreateMusic(
+  context: RequestContext,
+  options: RestOptions.MediaACreateMusic,
+) {
+  return raw.mediaACreateMusic(context, options);
+}
+
+
 export async function mediaAIVManipulationADHD(
   context: RequestContext,
   options: RestOptions.MediaAIVManipulationADHD,

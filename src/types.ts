@@ -75,7 +75,25 @@ export namespace RedisPayloads {
   // replayed after reconnecting so old ones are ignored
   // `stay` is 24/7 or the pause timeout changed (anywhere, our own `music 247` too)
   export interface MusicControl {
-    action: 'effect_add' | 'effect_clear' | 'effect_remove' | 'leave' | 'pause' | 'resume' | 'skip' | 'speed' | 'stay' | 'volume',
+    action:
+      | 'effect_add'
+      | 'effect_clear'
+      | 'effect_remove'
+      | 'join'
+      | 'leave'
+      | 'mode'
+      | 'pause'
+      | 'queue_start'
+      | 'resume'
+      | 'skip'
+      | 'speed'
+      | 'stay'
+      | 'tabletop_ambience'
+      | 'tabletop_music'
+      | 'tabletop_scene'
+      | 'tabletop_sfx'
+      | 'volume',
+    channel_id?: string,
     created: number,
     // `effect_add` and `effect_remove`, a `MusicEffects` value (the api only checks it looks like one)
     effect?: string,
@@ -85,10 +103,12 @@ export namespace RedisPayloads {
     // `skip`, the track the dashboard saw playing: a second skip (a double click, two people) for one that already ended is
     // dropped instead of skipping the next one too. Not sent by the api yet, a skip without it skips whatever's playing
     item_id?: string,
+    mode?: 'music' | 'tabletop',
     // `stay`, the server's seconds paused before leaving (without 24/7)
     pause_timeout?: number,
     // `stay`, whether 24/7 keeps us in voice (on and premium)
     stays?: boolean,
+    tabletop?: Record<string, unknown>,
     // not on `stay`
     user_id?: string,
     // `speed` (the tempo) and `volume`, percent. The api saved it for the server already (and checked premium)

@@ -70,6 +70,9 @@ const PENDING_RESPONSES_MAX = 100;
 const PENDING_RESPONSE_MAX_AGE = 15 * 1000;
 // every cluster reconnects on its own, so only report a connection problem to sentry this often while it lasts
 const SENTRY_REPORT_INTERVAL = 10 * 60 * 1000;
+// every cached store and resyncing listener subscribes to `resync` (more than node's default 10), kept finite so a
+// real listener leak on `.refresh` still warns
+const MAX_LISTENERS = 50;
 
 
 export interface ApiGatewayPayload {
@@ -123,6 +126,7 @@ export class ApiEventsSpewer extends EventSpewer {
 
   constructor(url: string) {
     super();
+    this.setMaxListeners(MAX_LISTENERS);
     this.url = url;
     this.heartbeatInterval.unref();
     this.reconnectTimeout.unref();

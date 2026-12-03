@@ -1,10 +1,17 @@
 import { Command, CommandClient } from 'detritus-client';
 
-import { CommandCategories, MediaSongSounds, MediaSongSoundsToText } from '../../../constants';
-import { Formatter, Parameters } from '../../../utils';
+import { CommandCategories, StatusEmojis } from '../../../constants';
+import { Formatter, I18n, Parameters, displayReply } from '../../../utils';
 
 import { BaseCommand } from '../basecommand';
 
+
+export interface CommandArgsBefore {
+  duration?: number,
+  prompt: string,
+  seed?: number,
+  steps?: number,
+}
 
 export const COMMAND_NAME = 'song';
 
@@ -13,29 +20,38 @@ export default class SongCommand extends BaseCommand {
     super(client, {
       name: COMMAND_NAME,
 
+      aliases: ['aimusic', 'genmusic'],
       args: [
-        {name: 'bars', aliases: ['b'], type: Number, metadata: {description: 'how many bars, one chord a bar (default: the chords twice, at most 60 seconds)'}},
-        {name: 'bpm', type: Number, metadata: {description: '40 to 240 (default: 120)'}},
-        {name: 'nodrums', aliases: ['nd'], type: Boolean, metadata: {description: 'leave the drums out'}},
-        {name: 'sound', aliases: ['s'], type: Parameters.oneOf({choices: MediaSongSounds, descriptions: MediaSongSoundsToText}), metadata: {description: 'what the chords are played on (default: Pluck)'}},
+        {name: 'duration', aliases: ['d', 'length', 'l', 'seconds', 's'], type: 'float', metadata: {description: 'length in seconds, 5 to 45 (default: 15)'}},
+        {name: 'seed', type: Number, metadata: {description: 'optional seed for reproducible output'}},
+        {name: 'steps', type: Number, metadata: {description: 'diffusion steps, 4 to 12 (default: 8)'}},
       ],
-      label: 'chords',
+      label: 'prompt',
       metadata: {
         category: CommandCategories.AUDIO,
-        description: 'Make a song out of chords, with a bass and drums',
+        description: 'Generate an AI music track or loop from a text prompt',
         examples: [
-          COMMAND_NAME,
-          `${COMMAND_NAME} Am F C G -bpm 90`,
-          `${COMMAND_NAME} F#m7 Dmaj7 A E -sound pad -nodrums`,
-          `${COMMAND_NAME} C G Am F -sound chiptune -bars 16`,
+          `${COMMAND_NAME} cozy medieval tavern lute and wooden flute`,
+          `${COMMAND_NAME} upbeat chiptune boss battle theme -duration 30`,
+          `${COMMAND_NAME} lo-fi rainy night electric piano -duration 20 -seed 7`,
         ],
-        id: Formatter.Commands.MediaACreateSong.COMMAND_ID,
-        usage: '?<...chords> (-bars <number>) (-bpm <number>) (-nodrums) (-sound <MediaSongSounds>)',
+        id: Formatter.Commands.MediaACreateMusic.COMMAND_ID,
+        usage: '<prompt> (-duration <seconds:float>) (-seed <number>) (-steps <number>)',
       },
+      type: Parameters.targetText,
     });
   }
 
-  async run(context: Command.Context, args: Formatter.Commands.MediaACreateSong.CommandArgs) {
-    return Formatter.Commands.MediaACreateSong.createMessage(context, args);
+  onBeforeRun(context: Command.Context, args: CommandArgsBefore) {
+    return !!args.prompt;
+  }
+
+  async onCancelRun(context: Command.Context, _args: CommandArgsBefore) {
+    const { translate } = await I18n.getTranslator(context);
+    return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('errors.needs_text')}`});
+  }
+
+  async run(context: Command.Context, args: Formatter.Commands.MediaACreateMusic.CommandArgs) {
+    return Formatter.Commands.MediaACreateMusic.createMessage(context, args);
   }
 }

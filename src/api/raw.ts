@@ -1899,6 +1899,7 @@ export async function editGuildMusicSession(
   const body = {
     channel_id: options.channelId,
     effects: options.effects,
+    mode: options.mode,
     node_id: options.nodeId,
     paused: options.paused,
     paused_alone: options.pausedAlone,
@@ -3372,6 +3373,58 @@ export async function mediaACreateSong(
     route: {
       method: HTTPMethods.POST,
       path: Api.MEDIA_A_CREATE_SONG,
+    },
+  });
+}
+
+
+export async function mediaACreateSFX(
+  context: RequestContext,
+  options: RestOptions.MediaACreateSFX,
+): Promise<RestResponsesRaw.FileResponse> {
+  const maxFileSize = getDefaultMaxFileSize(context, options);
+  const body = {
+    duration: options.duration,
+    max_file_size: maxFileSize,
+    prompt: options.prompt,
+    safe: options.safe,
+    seed: options.seed,
+    steps: options.steps,
+    upload: options.upload,
+    upload_expires_in: options.uploadExpiresIn,
+    upload_temporary: options.uploadTemporary,
+  };
+  return request(context, {
+    body,
+    route: {
+      method: HTTPMethods.POST,
+      path: Api.MEDIA_A_CREATE_SFX,
+    },
+  });
+}
+
+
+export async function mediaACreateMusic(
+  context: RequestContext,
+  options: RestOptions.MediaACreateMusic,
+): Promise<RestResponsesRaw.FileResponse> {
+  const maxFileSize = getDefaultMaxFileSize(context, options);
+  const body = {
+    duration: options.duration,
+    max_file_size: maxFileSize,
+    prompt: options.prompt,
+    safe: options.safe,
+    seed: options.seed,
+    steps: options.steps,
+    upload: options.upload,
+    upload_expires_in: options.uploadExpiresIn,
+    upload_temporary: options.uploadTemporary,
+  };
+  return request(context, {
+    body,
+    route: {
+      method: HTTPMethods.POST,
+      path: Api.MEDIA_A_CREATE_MUSIC,
     },
   });
 }

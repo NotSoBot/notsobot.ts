@@ -596,6 +596,7 @@ export namespace RestOptions {
     channelId?: string,
     // the node's stacked live effects, kept for a restart
     effects?: Array<string>,
+    mode?: 'music' | 'tabletop',
     nodeId?: null | string,
     paused?: boolean,
     // with `paused`, `pause_alone` paused it (the dashboard can't resume it then). Left out is anyone else's pause
@@ -911,6 +912,22 @@ export namespace RestOptions {
     drums?: boolean,
     maxFileSize?: number,
     sound?: MediaSongSounds,
+  }
+
+  export interface MediaACreateSFX extends MediaUploadBaseOptions {
+    duration?: number,
+    maxFileSize?: number,
+    prompt: string,
+    seed?: number,
+    steps?: number,
+  }
+
+  export interface MediaACreateMusic extends MediaUploadBaseOptions {
+    duration?: number,
+    maxFileSize?: number,
+    prompt: string,
+    seed?: number,
+    steps?: number,
   }
 
   export interface MediaAIVManipulationADHD extends MediaBaseOptions {

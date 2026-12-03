@@ -96,8 +96,12 @@ export const Api = Object.freeze({
     '/media/aiv/manipulation/repeat',
   MEDIA_A_CREATE_FSK:
     '/media/a/create/fsk',
+  MEDIA_A_CREATE_MUSIC:
+    '/media/a/create/music',
   MEDIA_A_CREATE_NOISE:
     '/media/a/create/noise',
+  MEDIA_A_CREATE_SFX:
+    '/media/a/create/sfx',
   MEDIA_A_CREATE_SONG:
     '/media/a/create/song',
   MEDIA_AIV_MANIPULATION_ADHD:

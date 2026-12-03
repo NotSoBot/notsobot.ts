@@ -56,6 +56,8 @@ export enum MusicControls {
   // pause and resume never toggle, an out of date button does what it shows (an old play button only resumes)
   PAUSE = 'pause',
   RESUME = 'resume',
+  // leave D&D / Tabletop mixer mode and resume normal queue playback
+  EXIT_DND = 'exit_dnd',
 }
 
 export interface MusicControlsOptions {
@@ -70,6 +72,8 @@ export interface MusicControlsOptions {
   queued?: boolean,
   // the pages have it beside their queue line instead (`musicControlId`)
   refresh?: boolean,
+  // whether D&D / Tabletop mode is currently suppressing queue playback
+  tabletop?: boolean,
 }
 
 // `music-controls.{control}`, with the track a page was about after it
@@ -126,6 +130,14 @@ export function createMusicControls(translate: Translator['translate'], guildId:
       customId: customId(MusicControls.REFRESH),
       label: translate('music_controls.refresh'),
       style: MessageComponentButtonStyles.SECONDARY,
+    });
+  }
+  if (options.tabletop) {
+    components.createButton({
+      customId: customId(MusicControls.EXIT_DND),
+      emoji: '🎲',
+      label: 'Exit Tabletop Mode & Play',
+      style: MessageComponentButtonStyles.PRIMARY,
     });
   }
   return components;
@@ -231,6 +243,14 @@ export async function createMusicPage(
     ]);
   }
 
+  const isTabletop = VoiceNode.isTabletop(guildId);
+  if (isTabletop) {
+    description = displayDetails([
+      '🎲 **Tabletop / D&D Mode is active** — normal music queue is paused. Click **Exit Tabletop Mode & Play** below or run `/music dnd off` to resume.',
+      description,
+    ]);
+  }
+
   const components = createMusicControls(translate, guildId, {
     itemId: item.id,
     paused,
@@ -238,6 +258,7 @@ export async function createMusicPage(
     playNow: !playing && !!music.current,
     queued: !playing,
     refresh: false,
+    tabletop: isTabletop,
   });
 
   let header: null | string = null;
@@ -323,6 +344,17 @@ export async function onMusicControl(
     if (refusal) {
       return reply(refusal);
     }
+  }
+
+  if (control === MusicControls.EXIT_DND) {
+    if (!channel || (guild?.channelId && channel.id !== guild.channelId)) {
+      return reply((guild?.channelId)
+        ? translate('music_controls.join_my_channel', {channel: `<#${guild.channelId}>`})
+        : translate('music_play.go_join_a_voice_channel'));
+    }
+    await context.respond(InteractionCallbackTypes.DEFERRED_UPDATE_MESSAGE);
+    await VoiceNode.setMode(guildId, 'music', channel.id);
+    return showMusicControlsMessage(context, translator, guildId, itemId, false, rerender);
   }
 
   // back to the start, playing or paused as it was (`music replay` does the same)

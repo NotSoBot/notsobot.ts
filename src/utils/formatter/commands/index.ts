@@ -54,7 +54,9 @@ import * as InfoUser from './info.user';
 import * as InfoUsers from './info.users';
 
 import * as MediaACreateFSK from './media.a.create.fsk';
+import * as MediaACreateMusic from './media.a.create.music';
 import * as MediaACreateNoise from './media.a.create.noise';
+import * as MediaACreateSFX from './media.a.create.sfx';
 import * as MediaACreateSong from './media.a.create.song';
 import * as MediaAIVManipulationADHD from './media.aiv.manipulation.adhd';
 import * as MediaAIVManipulationAndroid from './media.aiv.manipulation.android';
@@ -689,6 +691,7 @@ import * as MusicAutopause from './music.autopause';
 import * as MusicEffect from './music.effect';
 import * as MusicCrossfade from './music.crossfade';
 import * as MusicDj from './music.dj';
+import * as MusicDnd from './music.dnd';
 import * as MusicFair from './music.fair';
 import * as MusicHistory from './music.history';
 import * as MusicInfo from './music.info';
@@ -941,7 +944,9 @@ export {
   InfoUsers,
 
   MediaACreateFSK,
+  MediaACreateMusic,
   MediaACreateNoise,
+  MediaACreateSFX,
   MediaACreateSong,
   MediaAIVManipulationADHD,
   MediaAIVManipulationAndroid,
@@ -1576,6 +1581,7 @@ export {
   MusicEffect,
   MusicCrossfade,
   MusicDj,
+  MusicDnd,
   MusicFair,
   MusicHistory,
   MusicInfo,

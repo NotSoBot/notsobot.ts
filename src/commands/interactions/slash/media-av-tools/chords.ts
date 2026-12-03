@@ -6,16 +6,15 @@ import { Formatter, I18n, Parameters } from '../../../../utils';
 import { BaseInteractionCommandOption } from '../../basecommand';
 
 
-export const COMMAND_NAME = 'song';
+export const COMMAND_NAME = 'chords';
 
-export class MediaAVSongCommand extends BaseInteractionCommandOption {
+export class MediaAVChordsCommand extends BaseInteractionCommandOption {
   description = 'Make a song out of chords, with a bass and drums';
   descriptionLocalizations = I18n.localizations('commands.media_av.song.description');
   metadata = {
     id: Formatter.Commands.MediaACreateSong.COMMAND_ID,
   };
   name = COMMAND_NAME;
-  nameLocalizations = I18n.localizations('commands.media_av.song.name');
 
   constructor() {
     super({

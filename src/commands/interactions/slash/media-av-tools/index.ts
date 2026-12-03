@@ -19,7 +19,7 @@ import { MediaAVAudioChannelsCombineCommand } from './channels-combine';
 import { MediaAVAudioChannelsInvertCommand } from './channels-invert';
 import { MediaAVAudioDelayCommand } from './delay';
 import { MediaAVAudioVolumeCommand } from './volume';
-import { MediaAVSongCommand } from './song';
+import { MediaAVChordsCommand } from './chords';
 import { MediaAVWaveformCommand } from './waveform';
 
 
@@ -51,7 +51,7 @@ export default class MediaAVToolsGroupCommand extends BaseSlashCommand {
         new MediaAVAudioChannelsCombineCommand(),
         new MediaAVAudioChannelsInvertCommand(),
         new MediaAVAudioDelayCommand(),
-        new MediaAVSongCommand(),
+        new MediaAVChordsCommand(),
         new MediaAVAudioVolumeCommand(),
         new MediaAVWaveformCommand(),
       ],

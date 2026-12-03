@@ -183,7 +183,12 @@ export async function createMessage(
     const failed = trackFailed(item);
     // we just joined a 24/7 server: we'll stay, said once a join
     const stays = joined && musicStays(await fetchGuildMusic(context, guildId).catch(() => null));
-    const note = displayDetails([resumedNote(resumed), (stays) ? musicStayNote(translate) : null]) || null;
+    const inTabletop = VoiceNode.isTabletop(guildId);
+    const note = displayDetails([
+      (inTabletop) ? '🎲 Queued while **Tabletop / D&D Mode** is active.' : null,
+      resumedNote(resumed),
+      (stays) ? musicStayNote(translate) : null,
+    ]) || null;
     return {failed, item, note, started};
   };
 
@@ -257,6 +262,7 @@ export async function createMessage(
     }
     // `Album • Added 12 of 50 tracks • 45:00`
     const note = displayDetails([
+      (VoiceNode.isTabletop(guildId)) ? '🎲 Queued while **Tabletop / D&D Mode** is active.' : null,
       displayDetailsLine([
         `**${Markup.escape.all(name || translate('music_play.collection'))}**`,
         (added.length < total) ?
