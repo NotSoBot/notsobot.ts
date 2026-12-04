@@ -246,7 +246,7 @@ export async function createMusicPage(
   const isTabletop = VoiceNode.isTabletop(guildId);
   if (isTabletop) {
     description = displayDetails([
-      '🎲 **Tabletop / D&D Mode is active** — normal music queue is paused. Click **Exit Tabletop Mode & Play** below or run `/music dnd off` to resume.',
+      '🎲 **Tabletop Mode is active** — normal music queue is paused. Click **Exit Tabletop Mode & Play** below or run `/music tabletop off` to resume.',
       description,
     ]);
   }

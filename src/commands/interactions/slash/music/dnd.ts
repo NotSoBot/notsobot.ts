@@ -6,18 +6,18 @@ import { BaseInteractionCommandOption } from '../../basecommand';
 
 
 export class MusicDndCommand extends BaseInteractionCommandOption {
-  description = 'Toggle D&D / Tabletop audio mode (pauses normal music & TTS)';
+  description = 'Toggle Tabletop audio mode (pauses normal music & TTS)';
   metadata = {
     id: Formatter.Commands.MusicDnd.COMMAND_ID,
   };
-  name = 'dnd';
+  name = 'tabletop';
 
   constructor() {
     super({
       options: [
         {
           name: 'mode',
-          description: 'Turn D&D mode on or off (toggles by default)',
+          description: 'Turn Tabletop mode on or off (toggles by default)',
           choices: [
             {name: 'on', value: 'on'},
             {name: 'off', value: 'off'},

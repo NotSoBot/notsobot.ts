@@ -27,8 +27,8 @@ export async function createMessage(context: Command.Context | Interaction.Inter
     return displayReply(context, {
       description: displayDetails([
         active
-          ? '**Tabletop / D&D Mode is active.** Normal music queue and NotSoAI TTS are paused.'
-          : 'Tabletop / D&D Mode is off (normal music mode).',
+          ? '**Tabletop Mode is active.** Normal music queue and NotSoAI TTS are paused.'
+          : 'Tabletop Mode is off (normal music mode).',
         '-# Open the NotSoBot Activity → **Tabletop Mixer** to layer music, ambience, scenes, and sound effects together.',
       ]),
     });
@@ -42,7 +42,7 @@ export async function createMessage(context: Command.Context | Interaction.Inter
     return displayReply(context, {
       description: botChannelId
         ? translate('music_controls.join_my_channel', {channel: `<#${botChannelId}>`})
-        : 'Join a voice channel first to toggle Tabletop / D&D Mode.',
+        : 'Join a voice channel first to toggle Tabletop Mode.',
     });
   }
   if (botChannelId && channel.id !== botChannelId) {
@@ -56,7 +56,7 @@ export async function createMessage(context: Command.Context | Interaction.Inter
   if (enable) {
     return displayReply(context, {
       description: displayDetails([
-        `Enabled **Tabletop / D&D Mode** in <#${channel.id}>.`,
+        `Enabled **Tabletop Mode** in <#${channel.id}>.`,
         '-# Normal music and NotSoAI TTS are paused while active. Open the NotSoBot Activity → **Tabletop Mixer** to blend music, ambience, and sound effects with your party.',
       ]),
     });
@@ -64,7 +64,7 @@ export async function createMessage(context: Command.Context | Interaction.Inter
 
   return displayReply(context, {
     description: displayDetails([
-      'Disabled **Tabletop / D&D Mode** and returned to normal music mode.',
+      'Disabled **Tabletop Mode** and returned to normal music mode.',
       '-# Any paused or queued tracks will resume automatically.',
     ]),
   });

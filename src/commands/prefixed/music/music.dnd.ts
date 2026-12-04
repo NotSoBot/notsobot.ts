@@ -6,7 +6,7 @@ import { Formatter } from '../../../utils';
 import { BaseCommand } from '../basecommand';
 
 
-export const COMMAND_NAME = 'music dnd';
+export const COMMAND_NAME = 'music tabletop';
 
 function parseDndMode(value: string): Formatter.Commands.MusicDnd.DndModeArg | undefined {
   const normalized = value.trim().toLowerCase();
@@ -27,11 +27,10 @@ export default class MusicDndCommand extends BaseCommand {
     super(client, {
       name: COMMAND_NAME,
 
-      aliases: ['music tabletop'],
       disableDm: true,
       label: 'mode',
       metadata: {
-        description: 'Toggle D&D / Tabletop audio mode (pauses normal music & NotSoAI TTS)',
+        description: 'Toggle Tabletop audio mode (pauses normal music & NotSoAI TTS)',
         examples: [
           COMMAND_NAME,
           `${COMMAND_NAME} on`,
