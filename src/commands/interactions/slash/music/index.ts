@@ -6,7 +6,6 @@ import { MusicAutopauseCommand } from './autopause';
 import { MusicEffectGroupCommand } from './effect';
 import { MusicCrossfadeCommand } from './crossfade';
 import { MusicDjGroupCommand } from './dj';
-import { MusicDndCommand } from './dnd';
 import { MusicFairCommand } from './fair';
 import { MusicHistoryCommand } from './history';
 import { MusicIdentifyCommand } from './identify';
@@ -52,7 +51,6 @@ export default class MusicCommand extends BaseSlashCommand {
         new MusicEffectGroupCommand(),
         new MusicCrossfadeCommand(),
         new MusicDjGroupCommand(),
-        new MusicDndCommand(),
         new MusicFairCommand(),
         new MusicHistoryCommand(),
         new MusicIdentifyCommand(),

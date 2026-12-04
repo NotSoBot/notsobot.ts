@@ -1,16 +1,25 @@
 import { Interaction } from 'detritus-client';
+import { ApplicationIntegrationTypes, InteractionContextTypes } from 'detritus-client/lib/constants';
 
-import { Formatter } from '../../../../utils';
+import { Formatter } from '../../../utils';
 
-import { BaseInteractionCommandOption } from '../../basecommand';
+import { BaseSlashCommand } from '../basecommand';
 
 
-export class MusicDndCommand extends BaseInteractionCommandOption {
+// split out of /music, which is at Discord's 25 subcommand cap, the id stays `music.dnd`
+export default class MusicTabletopCommand extends BaseSlashCommand {
   description = 'Toggle Tabletop audio mode (pauses normal music & TTS)';
   metadata = {
     id: Formatter.Commands.MusicDnd.COMMAND_ID,
   };
-  name = 'tabletop';
+  name = 'music-tabletop';
+
+  contexts = [
+    InteractionContextTypes.GUILD,
+  ];
+  integrationTypes = [
+    ApplicationIntegrationTypes.GUILD_INSTALL,
+  ];
 
   constructor() {
     super({
