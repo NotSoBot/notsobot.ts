@@ -5197,7 +5197,7 @@ export const German: Translations = Object.freeze({
   'editor_activity.open_web': 'Im Web öffnen',
   'editor_activity.channel_turned_off': 'NotSoBot ist in diesem Kanal deaktiviert, daher kann der Editor hier nicht geöffnet werden.',
   'editor_activity.bad_url': 'Das ist kein Link, füge einen ein, der mit https:// beginnt',
-  'editor_activity.bad_template': 'Das ist keine Editor-Vorlage, füge ihren Link ein (notsobot.com/editor/template/…)',
+  'editor_activity.bad_template': 'Das ist keine Editor-Vorlage, füge ihren Link ein (notsostudio.com/editor/template/…)',
   'editor_activity.already_open': 'Der Editor ist in diesem Kanal bereits geöffnet.',
   'commands.games.description': 'Spiele für alle, im Chat oder in der NotSoBot-Aktivität',
   'commands.games.play.description': 'Spielt gemeinsam in der NotSoBot-Aktivität',

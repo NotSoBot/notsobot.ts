@@ -4,13 +4,72 @@ import { Tools } from 'detritus-utils';
 export enum Domains {
   CDN = 'https://cdn.nsb.gg',
   BETA = 'https://beta.notsobot.com',
+  GAMES = 'https://notsogames.com',
+  GAMES_BETA = 'https://beta.notsogames.com',
   LOCALHOST = 'http://localhost',
   STABLE = 'https://notsobot.com',
+  STUDIO = 'https://notsostudio.com',
+  STUDIO_BETA = 'https://beta.notsostudio.com',
+}
+
+
+// The api is one codebase served as surfaces, each on its own host (`domain-split-plan.md`): the bot's routes on
+// notsobot.com, media/editor/files/fonts/jobs on notsostudio.com, the games on notsogames.com. A route asked on a host
+// whose surface doesn't serve it 404s, so every request picks its host from its path with `apiSurface`
+export enum ApiSurfaces {
+  BOT = 'bot',
+  GAMES = 'games',
+  STUDIO = 'studio',
+}
+
+// `URL` is where requests go (`Domains.LOCALHOST` in development, sent with `URL_PUBLIC`'s host), `URL_PUBLIC` is the
+// address for links people see. The beta hosts are `Domains.*_BETA`
+export const ApiHosts: Readonly<Record<ApiSurfaces, Readonly<{URL: string, URL_PUBLIC: string}>>> = Object.freeze({
+  [ApiSurfaces.BOT]: Object.freeze({URL: Domains.STABLE, URL_PUBLIC: Domains.STABLE}),
+  [ApiSurfaces.GAMES]: Object.freeze({URL: Domains.GAMES, URL_PUBLIC: Domains.GAMES}),
+  [ApiSurfaces.STUDIO]: Object.freeze({URL: Domains.STUDIO, URL_PUBLIC: Domains.STUDIO}),
+});
+
+// The path prefixes (whole segments) the api mounts only on the studio or the games surface (notsoapi's
+// `api/surfaces.py`). Everything else is on the bot's surface, and so are the routes it shares with another surface.
+// A new endpoint under one of these goes to that host by itself, one anywhere else stays on notsobot.com: check a new
+// prefix against the api's route tables before adding it here
+const API_SURFACE_PREFIXES: ReadonlyArray<[string, ApiSurfaces]> = [
+  ['/activity/games', ApiSurfaces.GAMES],
+  ['/games', ApiSurfaces.GAMES],
+
+  ['/editor', ApiSurfaces.STUDIO],
+  ['/files', ApiSurfaces.STUDIO],
+  ['/fonts', ApiSurfaces.STUDIO],
+  ['/fun', ApiSurfaces.STUDIO],
+  ['/image', ApiSurfaces.STUDIO],
+  ['/jobs', ApiSurfaces.STUDIO],
+  ['/media', ApiSurfaces.STUDIO],
+  ['/mediascript', ApiSurfaces.STUDIO],
+  ['/proxy', ApiSurfaces.STUDIO],
+  // `/utilities` is split: these are the media/ML ones, the rest (`code/run`, `weather`, `fetch/text`, `ml/tone`,
+  // `google`...) are the bot's
+  ['/utilities/fetch/media', ApiSurfaces.STUDIO],
+  ['/utilities/ml/edit', ApiSurfaces.STUDIO],
+  ['/utilities/ml/imagine', ApiSurfaces.STUDIO],
+  ['/utilities/ml/interrogate', ApiSurfaces.STUDIO],
+  ['/utilities/ml/mashup', ApiSurfaces.STUDIO],
+  ['/utilities/ml/pixelart', ApiSurfaces.STUDIO],
+  ['/utilities/qr', ApiSurfaces.STUDIO],
+  ['/utilities/screenshot', ApiSurfaces.STUDIO],
+];
+
+// the surface serving a route, from its path (an `Api.*` value, before its params are filled in)
+export function apiSurface(path: string): ApiSurfaces {
+  for (const [prefix, surface] of API_SURFACE_PREFIXES) {
+    if (path === prefix || path.startsWith(prefix + '/')) {
+      return surface;
+    }
+  }
+  return ApiSurfaces.BOT;
 }
 
 export const Api = Object.freeze({
-  URL: Domains.STABLE,
-  URL_PUBLIC: Domains.STABLE,
   PATH: '/api',
 
 
@@ -1516,10 +1575,10 @@ export const Api = Object.freeze({
 
   // the media editor activity's launch context, from the bot right after it launched it
   EDITOR_ACTIVITY_LAUNCH:
-    '/editor/activity/:instanceId/launch',
+    '/activity/instances/:instanceId/launch',
   // a server ban: the rooms the banned person made in its activity are deleted
   EDITOR_GUILD_USER_ROOMS:
-    '/editor/guilds/:guildId/users/:userId/rooms',
+    '/activity/guilds/:guildId/users/:userId/rooms',
 
   UTILITIES_CODE_RUN:
     '/utilities/code/run',
@@ -1540,7 +1599,7 @@ export const Api = Object.freeze({
   UTILITIES_LOCATIONS:
     '/utilities/locations',
   UTILITIES_MEDIASCRIPT:
-    '/utilities/mediascript',
+    '/mediascript',
   UTILITIES_ML_EDIT:
     '/utilities/ml/edit',
   UTILITIES_ML_IMAGINE:

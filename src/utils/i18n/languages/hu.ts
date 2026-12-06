@@ -5197,7 +5197,7 @@ export const Hungarian: Translations = Object.freeze({
   'editor_activity.open_web': 'Megnyitás a weben',
   'editor_activity.channel_turned_off': 'A NotSoBot ki van kapcsolva ebben a csatornában, ezért a szerkesztő itt nem nyitható meg.',
   'editor_activity.bad_url': 'Ez nem link, illessz be egy https:// kezdetű linket',
-  'editor_activity.bad_template': 'Ez nem szerkesztősablon, illeszd be a linkjét (notsobot.com/editor/template/…)',
+  'editor_activity.bad_template': 'Ez nem szerkesztősablon, illeszd be a linkjét (notsostudio.com/editor/template/…)',
   'editor_activity.already_open': 'A szerkesztő már nyitva van ebben a csatornában.',
   'commands.games.description': 'Játékok mindenkinek, a csetben vagy a NotSoBot tevékenységben',
   'commands.games.play.description': 'Játsszatok együtt a NotSoBot tevékenységben',

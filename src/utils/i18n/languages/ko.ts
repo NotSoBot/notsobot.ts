@@ -5197,7 +5197,7 @@ export const Korean: Translations = Object.freeze({
   'editor_activity.open_web': '웹에서 열기',
   'editor_activity.channel_turned_off': '이 채널에서는 NotSoBot이 꺼져 있어 여기서 편집기를 열 수 없습니다.',
   'editor_activity.bad_url': '링크가 아니에요. https://로 시작하는 링크를 붙여 넣어 주세요',
-  'editor_activity.bad_template': '에디터 템플릿이 아닙니다. 템플릿 링크를 붙여넣으세요 (notsobot.com/editor/template/…)',
+  'editor_activity.bad_template': '에디터 템플릿이 아닙니다. 템플릿 링크를 붙여넣으세요 (notsostudio.com/editor/template/…)',
   'editor_activity.already_open': '이 채널에는 이미 편집기가 열려 있어요.',
   'commands.games.description': '모두 함께하는 게임, 채팅에서 또는 NotSoBot 활동에서',
   'commands.games.play.description': 'NotSoBot 활동에서 함께 게임하기',

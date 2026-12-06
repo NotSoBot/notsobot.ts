@@ -5197,7 +5197,7 @@ export const Greek: Translations = Object.freeze({
   'editor_activity.open_web': 'Άνοιγμα στο web',
   'editor_activity.channel_turned_off': 'Το NotSoBot είναι απενεργοποιημένο σε αυτό το κανάλι, οπότε ο επεξεργαστής δεν μπορεί να ανοίξει εδώ.',
   'editor_activity.bad_url': 'Αυτό δεν είναι σύνδεσμος, επικόλλησε έναν που ξεκινά με https://',
-  'editor_activity.bad_template': 'Αυτό δεν είναι πρότυπο επεξεργαστή, επικόλλησε τον σύνδεσμό του (notsobot.com/editor/template/…)',
+  'editor_activity.bad_template': 'Αυτό δεν είναι πρότυπο επεξεργαστή, επικόλλησε τον σύνδεσμό του (notsostudio.com/editor/template/…)',
   'editor_activity.already_open': 'Ο επεξεργαστής είναι ήδη ανοιχτός σε αυτό το κανάλι.',
   'commands.games.description': 'Παιχνίδια για όλους, στη συνομιλία ή στη Δραστηριότητα του NotSoBot',
   'commands.games.play.description': 'Παίξτε μαζί στη Δραστηριότητα του NotSoBot',

@@ -5197,7 +5197,7 @@ export const Romanian: Translations = Object.freeze({
   'editor_activity.open_web': 'Deschide pe web',
   'editor_activity.channel_turned_off': 'NotSoBot este dezactivat în acest canal, așa că editorul nu se poate deschide aici.',
   'editor_activity.bad_url': 'Acela nu e un link, lipește unul care începe cu https://',
-  'editor_activity.bad_template': 'Acesta nu este un șablon de editor, lipește linkul lui (notsobot.com/editor/template/…)',
+  'editor_activity.bad_template': 'Acesta nu este un șablon de editor, lipește linkul lui (notsostudio.com/editor/template/…)',
   'editor_activity.already_open': 'Editorul este deja deschis în acest canal.',
   'commands.games.description': 'Jocuri pentru toți, în chat sau în Activitatea NotSoBot',
   'commands.games.play.description': 'Jucați împreună în Activitatea NotSoBot',

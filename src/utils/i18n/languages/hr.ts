@@ -5197,7 +5197,7 @@ export const Croatian: Translations = Object.freeze({
   'editor_activity.open_web': 'Otvori na webu',
   'editor_activity.channel_turned_off': 'NotSoBot je isključen u ovom kanalu, pa se uređivač ovdje ne može otvoriti.',
   'editor_activity.bad_url': 'To nije poveznica, zalijepi onu koja počinje s https://',
-  'editor_activity.bad_template': 'To nije predložak uređivača, zalijepi njegovu poveznicu (notsobot.com/editor/template/…)',
+  'editor_activity.bad_template': 'To nije predložak uređivača, zalijepi njegovu poveznicu (notsostudio.com/editor/template/…)',
   'editor_activity.already_open': 'Uređivač je već otvoren u ovom kanalu.',
   'commands.games.description': 'Igre za sve, u chatu ili u NotSoBot aktivnosti',
   'commands.games.play.description': 'Igrajte zajedno u NotSoBot aktivnosti',

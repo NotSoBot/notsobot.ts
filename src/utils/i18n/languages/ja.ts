@@ -5197,7 +5197,7 @@ export const Japanese: Translations = Object.freeze({
   'editor_activity.open_web': 'ウェブで開く',
   'editor_activity.channel_turned_off': 'このチャンネルではNotSoBotがオフになっているため、ここではエディターを開けません。',
   'editor_activity.bad_url': 'それはリンクではありません。https://で始まるリンクを貼り付けてください',
-  'editor_activity.bad_template': 'エディターテンプレートではありません。リンクを貼り付けてください (notsobot.com/editor/template/…)',
+  'editor_activity.bad_template': 'エディターテンプレートではありません。リンクを貼り付けてください (notsostudio.com/editor/template/…)',
   'editor_activity.already_open': 'このチャンネルではすでにエディターが開いています。',
   'commands.games.description': 'みんなで遊べるゲーム、チャットでもNotSoBotのアクティビティでも',
   'commands.games.play.description': 'NotSoBotのアクティビティでみんなでゲームを遊ぶ',

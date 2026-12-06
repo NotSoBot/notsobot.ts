@@ -5197,7 +5197,7 @@ export const Hindi: Translations = Object.freeze({
   'editor_activity.open_web': 'वेब पर खोलें',
   'editor_activity.channel_turned_off': 'इस चैनल में NotSoBot बंद है, इसलिए एडिटर यहाँ नहीं खुल सकता।',
   'editor_activity.bad_url': 'यह लिंक नहीं है, https:// से शुरू होने वाला लिंक पेस्ट करें',
-  'editor_activity.bad_template': 'यह एडिटर टेम्पलेट नहीं है, उसका लिंक पेस्ट करें (notsobot.com/editor/template/…)',
+  'editor_activity.bad_template': 'यह एडिटर टेम्पलेट नहीं है, उसका लिंक पेस्ट करें (notsostudio.com/editor/template/…)',
   'editor_activity.already_open': 'एडिटर इस चैनल में पहले से खुला है।',
   'commands.games.description': 'सबके साथ खेलने के गेम, चैट में या NotSoBot एक्टिविटी में',
   'commands.games.play.description': 'NotSoBot एक्टिविटी में साथ मिलकर गेम खेलें',

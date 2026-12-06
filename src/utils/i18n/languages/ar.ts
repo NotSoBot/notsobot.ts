@@ -5197,7 +5197,7 @@ export const Arabic: Translations = Object.freeze({
   'editor_activity.open_web': 'افتح على الويب',
   'editor_activity.channel_turned_off': 'تم إيقاف NotSoBot في هذه القناة، لذا لا يمكن فتح المحرر هنا.',
   'editor_activity.bad_url': 'هذا ليس رابطًا، الصق رابطًا يبدأ بـ https://',
-  'editor_activity.bad_template': 'هذا ليس قالب محرر، الصق رابطه (notsobot.com/editor/template/…)',
+  'editor_activity.bad_template': 'هذا ليس قالب محرر، الصق رابطه (notsostudio.com/editor/template/…)',
   'editor_activity.already_open': 'المحرر مفتوح بالفعل في هذه القناة.',
   'commands.games.description': 'ألعاب تلعبونها معًا، في الدردشة أو في نشاط NotSoBot',
   'commands.games.play.description': 'العبوا معًا في نشاط NotSoBot',

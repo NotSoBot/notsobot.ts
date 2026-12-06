@@ -5197,7 +5197,7 @@ export const Dutch: Translations = Object.freeze({
   'editor_activity.open_web': 'Openen op het web',
   'editor_activity.channel_turned_off': 'NotSoBot staat uit in dit kanaal, dus de editor kan hier niet openen.',
   'editor_activity.bad_url': 'Dat is geen link, plak er een die begint met https://',
-  'editor_activity.bad_template': 'Dat is geen editorsjabloon, plak de link ervan (notsobot.com/editor/template/…)',
+  'editor_activity.bad_template': 'Dat is geen editorsjabloon, plak de link ervan (notsostudio.com/editor/template/…)',
   'editor_activity.already_open': 'De editor is al open in dit kanaal.',
   'commands.games.description': 'Games voor iedereen, in de chat of in de NotSoBot-activiteit',
   'commands.games.play.description': 'Speel samen games in de NotSoBot-activiteit',

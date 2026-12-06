@@ -5197,7 +5197,7 @@ export const Norwegian: Translations = Object.freeze({
   'editor_activity.open_web': 'Åpne på nettet',
   'editor_activity.channel_turned_off': 'NotSoBot er slått av i denne kanalen, så editoren kan ikke åpnes her.',
   'editor_activity.bad_url': 'Det er ikke en lenke, lim inn en som starter med https://',
-  'editor_activity.bad_template': 'Det er ikke en redigeringsmal, lim inn lenken (notsobot.com/editor/template/…)',
+  'editor_activity.bad_template': 'Det er ikke en redigeringsmal, lim inn lenken (notsostudio.com/editor/template/…)',
   'editor_activity.already_open': 'Editoren er allerede åpen i denne kanalen.',
   'commands.games.description': 'Spill for alle, i chatten eller i NotSoBot-aktiviteten',
   'commands.games.play.description': 'Spill sammen i NotSoBot-aktiviteten',

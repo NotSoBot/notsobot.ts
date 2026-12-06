@@ -39,7 +39,7 @@ import { renderEphemeralDisplay, slashCommandId, slashCommandMention } from './t
 
 // The media editor's Discord Activity: launching it from the "Launch" entry point or Edit Media's "Open editor", and
 // telling the api what it was launched on. The activity reads that back once it knows its instance id
-// (`GET /editor/activity/<instance_id>`), it can't read the channel's messages itself
+// (`GET /activity/instances/<instance_id>`), it can't read the channel's messages itself
 //
 // How a launch goes, the same for every way in (the commands and the buttons):
 //   1. the gate (`launchRefusal`, from memory only): refused with a private answer, or
@@ -52,7 +52,7 @@ import { renderEphemeralDisplay, slashCommandId, slashCommandMention } from './t
 // `getCachedTranslator` and `replyPrivately` renders from what's in memory
 
 
-export const EDITOR_WEB_URL = 'https://notsobot.com/editor';
+export const EDITOR_WEB_URL = 'https://notsostudio.com/editor';
 
 export type EditorLaunchSurface = RestOptions.StoreEditorActivityLaunch['surface'];
 
@@ -183,10 +183,14 @@ export function editorWebUrl(mediaUrl?: string | null): string {
 }
 
 
-// a template's code from its share link (`notsobot.com/editor/template/<code>`, `/es/` and `/pt/` too), its page on the
-// hub (`notsobot.com/editor/hub/<code>`, the same code) or the bare code: its id in letters (A-Z then a-z, at most 12
-// for a bigint), the api's `shortcode.py`
+// a template's code from its share link (`notsostudio.com/editor/template/<code>`, `/es/` and `/pt/` too), its page on
+// the hub (`notsostudio.com/editor/hub/<code>`, the same code) or the bare code: its id in letters (A-Z then a-z, at
+// most 12 for a bigint), the api's `shortcode.py`
 const TEMPLATE_CODE = /^[A-Za-z]{1,12}$/;
+// the studio's host and its short domain (`notso.studio` redirects keeping the path), and notsobot.com: the editor's
+// old home, whose `/editor/*` links 301 to notsostudio.com (`domain-split-plan.md` decision 2). Drop notsobot.com when
+// that redirect window closes
+const TEMPLATE_LINK_HOSTS = ['notsostudio.com', 'notso.studio', 'notsobot.com'];
 
 export function editorTemplateCodeOf(value: string): string | null {
   const text = value.trim().replace(/^<(.*)>$/, '$1');
@@ -197,7 +201,7 @@ export function editorTemplateCodeOf(value: string): string | null {
     const url = new URL(text);
     const host = url.hostname.replace(/^www\./, '');
     const match = url.pathname.match(/^(?:\/[a-z]{2})?\/editor\/(?:template|hub)\/([A-Za-z]{1,12})\/?$/);
-    return (host === 'notsobot.com' && match) ? match[1] : null;
+    return (TEMPLATE_LINK_HOSTS.includes(host) && match) ? match[1] : null;
   } catch {
     return null;
   }

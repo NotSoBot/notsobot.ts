@@ -802,15 +802,17 @@ function awardPoints(game: Game, user: Structures.User, points: number): void {
 }
 
 
-// An Open in Activity press taking this flag into a room: held out of the chat round while the launch is tried, then
-// `settle` ends it as moved (the message says who took it, its answer stays hidden: it's still being played) or lets it
-// go on. null when it's over or another press holds it. Hints and the timer keep going meanwhile, a flag that runs out
-// while held ends as timed out and a later settle changes nothing
+// An Open in Activity press taking this flag into a room: pauses hints and the round timer while the launch is tried, then
+// `settle` ends it as moved (the message says who took it, its answer stays hidden: it's still being played) or resumes
+// the paused timers if the launch was cancelled. null when it's over or another press holds it.
 function holdForActivity(game: Game, user: Structures.User): ((moved: boolean) => void) | null {
   if (user.id !== game.hostId || game.finished || game.aborted || game.carrying) {
     return null;
   }
   game.carrying = true;
+  const heldAt = Date.now();
+  game.timer.stop();
+  game.hintTimer.stop();
   let settled = false;
   return (moved: boolean) => {
     if (settled) {
@@ -820,6 +822,16 @@ function holdForActivity(game: Game, user: Structures.User): ((moved: boolean) =
     game.carrying = false;
     if (moved) {
       endGame(game, RoundOutcomes.MOVED, user).catch(() => {});
+      return;
+    }
+    if (!game.finished && !game.aborted) {
+      const pausedMs = Math.max(0, Date.now() - heldAt);
+      game.startedAt += pausedMs;
+      game.deadline = Math.max(Date.now() + 1000, game.deadline + pausedMs);
+      scheduleHint(game);
+      game.timer.start(Math.max(game.deadline - Date.now(), 0), () => {
+        endGame(game, RoundOutcomes.TIMED_OUT, null).catch(() => {});
+      });
     }
   };
 }

@@ -5197,7 +5197,7 @@ export const Finnish: Translations = Object.freeze({
   'editor_activity.open_web': 'Avaa verkossa',
   'editor_activity.channel_turned_off': 'NotSoBot on poistettu käytöstä tällä kanavalla, joten editoria ei voi avata täällä.',
   'editor_activity.bad_url': 'Tuo ei ole linkki, liitä sellainen, joka alkaa https://',
-  'editor_activity.bad_template': 'Tämä ei ole editorimalli, liitä sen linkki (notsobot.com/editor/template/…)',
+  'editor_activity.bad_template': 'Tämä ei ole editorimalli, liitä sen linkki (notsostudio.com/editor/template/…)',
   'editor_activity.already_open': 'Editori on jo auki tällä kanavalla.',
   'commands.games.description': 'Pelejä kaikille, chatissa tai NotSoBot-aktiviteetissa',
   'commands.games.play.description': 'Pelatkaa yhdessä NotSoBot-aktiviteetissa',

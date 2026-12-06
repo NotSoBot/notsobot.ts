@@ -5197,7 +5197,7 @@ export const Ukrainian: Translations = Object.freeze({
   'editor_activity.open_web': 'Відкрити в браузері',
   'editor_activity.channel_turned_off': 'NotSoBot вимкнено в цьому каналі, тому редактор тут відкрити не можна.',
   'editor_activity.bad_url': 'Це не посилання, встав посилання, що починається з https://',
-  'editor_activity.bad_template': 'Це не шаблон редактора, встав його посилання (notsobot.com/editor/template/…)',
+  'editor_activity.bad_template': 'Це не шаблон редактора, встав його посилання (notsostudio.com/editor/template/…)',
   'editor_activity.already_open': 'Редактор уже відкритий у цьому каналі.',
   'commands.games.description': 'Ігри для всіх, у чаті або в активності NotSoBot',
   'commands.games.play.description': 'Грайте разом в активності NotSoBot',

@@ -5197,7 +5197,7 @@ export const Hebrew: Translations = Object.freeze({
   'editor_activity.open_web': 'פתיחה באתר',
   'editor_activity.channel_turned_off': 'NotSoBot כבוי בערוץ הזה, ולכן לא ניתן לפתוח כאן את העורך.',
   'editor_activity.bad_url': 'זה לא קישור, הדבק קישור שמתחיל ב-https://',
-  'editor_activity.bad_template': 'זו לא תבנית עורך, הדבק את הקישור שלה (notsobot.com/editor/template/…)',
+  'editor_activity.bad_template': 'זו לא תבנית עורך, הדבק את הקישור שלה (notsostudio.com/editor/template/…)',
   'editor_activity.already_open': 'העורך כבר פתוח בערוץ הזה.',
   'commands.games.description': 'משחקים לכולם, בערוץ או בפעילות של NotSoBot',
   'commands.games.play.description': 'שחקו יחד בפעילות של NotSoBot',

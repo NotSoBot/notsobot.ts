@@ -7,7 +7,7 @@ import { HTTPMethods } from 'detritus-rest/lib/constants';
 import { Timers } from 'detritus-utils';
 import { Readable } from 'stream';
 
-import { Api, Domains } from './endpoints';
+import { Api, ApiHosts, Domains, apiSurface } from './endpoints';
 import { IS_NOTSOBOT_API_ERROR, isConnectionDropError } from './errors';
 import { recordApiRequest } from '../metrics';
 import { RestOptions, RestResponsesRaw, RestResponses } from './types';
@@ -40,19 +40,19 @@ export interface RequestOptions extends RequestTypes.Options {
 }
 
 
-const HOST = Api.URL_PUBLIC.split('/').pop()!;
-
 export async function request(
   context: RequestContext | Interaction.InteractionContext | Command.Context,
   options: RequestOptions,
 ): Promise<any> {
   // shallow copy so the caller's options object can be reused/retried safely
   options = Object.assign({}, options);
-  options.url = Api.URL + Api.PATH;
+  // the host whose api surface serves this route (`apiSurface`)
+  const host = ApiHosts[apiSurface((options.route && options.route.path) || '')];
+  options.url = host.URL + Api.PATH;
   options.headers = createHeaders(options.headers);
 
-  if ((Api.URL as string) === (Domains.LOCALHOST as string)) {
-    options.headers.set('host', HOST);
+  if (host.URL === (Domains.LOCALHOST as string)) {
+    options.headers.set('host', new URL(host.URL_PUBLIC).host);
   }
 
   const token = process.env.NOTSOBOT_API_TOKEN;
@@ -176,7 +176,7 @@ function isRetryableMethodPath(method: string, path: string): boolean {
 // take 10s+ (and our own connection-drop retry around it doubled that). For our api only: writes aren't resent at all,
 // reads and media renders only on a 502 (beta.38's behaviour), drops are `request`'s own single retry. Neither is an
 // option, both are set on the `RestRequest` its `request` event hands out before sending
-const API_HOST = new URL(Api.URL).host;
+const API_HOSTS = new Set(Object.values(ApiHosts).map((host) => new URL(host.URL).host));
 const API_PATH_PREFIX = Api.PATH;
 // the listener a shard's rest client has, on the client itself: an owner `.refresh` reloads this file, a set of the
 // clients kept here started empty again and every refresh added one more listener (each holding on to its copy of this
@@ -197,7 +197,7 @@ function preventApiWriteRetries(client: ShardClient) {
 
 function limitApiRetries({ request, restRequest }: {request: any, restRequest: any}): void {
   const url: URL = request.parsedUrl;
-  if (url.host !== API_HOST) {
+  if (!API_HOSTS.has(url.host)) {
     return;
   }
   const path = (url.pathname.startsWith(API_PATH_PREFIX)) ? url.pathname.slice(API_PATH_PREFIX.length) : url.pathname;

@@ -5197,7 +5197,7 @@ export const Lithuanian: Translations = Object.freeze({
   'editor_activity.open_web': 'Atidaryti žiniatinklyje',
   'editor_activity.channel_turned_off': 'Šiame kanale NotSoBot išjungtas, todėl redaktoriaus čia atidaryti negalima.',
   'editor_activity.bad_url': 'Tai ne nuoroda, įklijuok tokią, kuri prasideda https://',
-  'editor_activity.bad_template': 'Tai ne redaktoriaus šablonas, įklijuok jo nuorodą (notsobot.com/editor/template/…)',
+  'editor_activity.bad_template': 'Tai ne redaktoriaus šablonas, įklijuok jo nuorodą (notsostudio.com/editor/template/…)',
   'editor_activity.already_open': 'Redaktorius šiame kanale jau atidarytas.',
   'commands.games.description': 'Žaidimai visiems, pokalbyje arba NotSoBot veikloje',
   'commands.games.play.description': 'Žaiskite kartu NotSoBot veikloje',

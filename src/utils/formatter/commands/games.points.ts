@@ -43,6 +43,11 @@ export const GAME_NAMES: Record<GamePointsGames, TranslationKey> = {
   [GamePointsGames.MARTIAL_GRID]: 'games_points.game.martial_grid',
   [GamePointsGames.WALL_MAZE]: 'games_points.game.wall_maze',
   [GamePointsGames.STAR_CLUSTER_BALL]: 'games_points.game.star_cluster_ball',
+  [GamePointsGames.BOWLING]: 'games_points.game.bowling',
+  [GamePointsGames.CORNHOLE]: 'games_points.game.cornhole',
+  [GamePointsGames.BINGO]: 'games_points.game.bingo',
+  [GamePointsGames.PIP_POND]: 'games_points.game.pip_pond',
+  [GamePointsGames.REALM_TABLE]: 'games_points.game.realm_table',
 };
 
 // the table games score by result (a win, tie or loss, or a place), so their best score says nothing
@@ -72,6 +77,10 @@ const FIXED_SCORE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.REVERSI,
   GamePointsGames.MARTIAL_GRID,
   GamePointsGames.WALL_MAZE,
+  GamePointsGames.CORNHOLE,
+  GamePointsGames.BINGO,
+  GamePointsGames.PIP_POND,
+  GamePointsGames.REALM_TABLE,
 ];
 
 export interface CommandArgs {
@@ -92,11 +101,6 @@ const PLACE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.BACKWATER,
   GamePointsGames.MAHJONG_HK,
   GamePointsGames.RIICHI,
-  GamePointsGames.STAR_CLUSTER_BALL,
-  GamePointsGames.TIC_TAC_TOE,
-  GamePointsGames.REVERSI,
-  GamePointsGames.MARTIAL_GRID,
-  GamePointsGames.WALL_MAZE,
 ];
 const PLACE_KEYS: Array<TranslationKey> = [
   'games_points.record.place_1',

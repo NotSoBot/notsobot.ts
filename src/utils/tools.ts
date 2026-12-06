@@ -170,7 +170,8 @@ export async function checkNSFW(
 
 export function createColorUrl(color: number, width: number = 2, height: number = 2): string {
   return replacePathParameters(
-    Endpoints.Api.URL_PUBLIC + Endpoints.Api.PATH + Endpoints.Api.IMAGE_CREATE_COLOR_HEX, {
+    Endpoints.ApiHosts[Endpoints.apiSurface(Endpoints.Api.IMAGE_CREATE_COLOR_HEX)].URL_PUBLIC +
+    Endpoints.Api.PATH + Endpoints.Api.IMAGE_CREATE_COLOR_HEX, {
     format: 'png',
     height: height,
     hex: intToHex(color),

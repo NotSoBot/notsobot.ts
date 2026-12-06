@@ -7,7 +7,8 @@ import { captureApiDown, captureError, isApiRestarting, markApiReachable, markAp
 import { RedisPayloads } from './types';
 
 
-export const API_EVENTS_URL_DEFAULT = 'wss://gateway.nsb.gg/events';
+// the gateway's root: the api tells the bot's socket from the Activity's and the games' by its `Authorization` header
+export const API_EVENTS_URL_DEFAULT = 'wss://gateway.nsb.gg';
 
 // shaped like discord's, see the api's `GatewayOpcodes`
 export enum ApiGatewayOpcodes {

@@ -1483,6 +1483,11 @@ export enum GamePointsGames {
   MARTIAL_GRID = 'martial_grid',
   WALL_MAZE = 'wall_maze',
   STAR_CLUSTER_BALL = 'star_cluster_ball',
+  BOWLING = 'bowling',
+  CORNHOLE = 'cornhole',
+  BINGO = 'bingo',
+  PIP_POND = 'pip_pond',
+  REALM_TABLE = 'realm_table',
 }
 
 // the api's `DAILY_POINTS_CAP`, the most points a user gets from one game in a utc day

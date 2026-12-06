@@ -1,6 +1,6 @@
 import { ClusterManager } from 'detritus-client';
 
-import { Api } from './api/endpoints';
+import { Api, ApiHosts, ApiSurfaces } from './api/endpoints';
 import { log } from './log';
 import { captureError, initSentry } from './sentry';
 import { clearTempDirectory } from './tempfiles';
@@ -48,7 +48,8 @@ const manager = new ClusterManager('./bot', NOTSOBOT_DISCORD_TOKEN, {
 // api's containers still coming up)
 const API_WAIT_INTERVAL = 5000;
 async function waitForApi(): Promise<void> {
-  const url = Api.URL + Api.PATH + '/_healthcheck';
+  // the bot surface's host: most of what the shards need at start (commands, settings) is there
+  const url = ApiHosts[ApiSurfaces.BOT].URL + Api.PATH + '/_healthcheck';
   for (let attempt = 1; ; attempt++) {
     let reason: string;
     try {

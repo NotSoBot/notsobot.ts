@@ -5197,7 +5197,7 @@ export const Indonesian: Translations = Object.freeze({
   'editor_activity.open_web': 'Buka di web',
   'editor_activity.channel_turned_off': 'NotSoBot dinonaktifkan di channel ini, jadi editor tidak bisa dibuka di sini.',
   'editor_activity.bad_url': 'Itu bukan tautan, tempel tautan yang diawali https://',
-  'editor_activity.bad_template': 'Itu bukan template editor, tempel tautannya (notsobot.com/editor/template/…)',
+  'editor_activity.bad_template': 'Itu bukan template editor, tempel tautannya (notsostudio.com/editor/template/…)',
   'editor_activity.already_open': 'Editor sudah terbuka di kanal ini.',
   'commands.games.description': 'Game untuk dimainkan bersama, di chat atau di Aktivitas NotSoBot',
   'commands.games.play.description': 'Main game bersama di Aktivitas NotSoBot',

@@ -5197,7 +5197,7 @@ export const Vietnamese: Translations = Object.freeze({
   'editor_activity.open_web': 'Mở trên web',
   'editor_activity.channel_turned_off': 'NotSoBot đã bị tắt trong kênh này, nên không thể mở trình chỉnh sửa ở đây.',
   'editor_activity.bad_url': 'Đó không phải là link, hãy dán link bắt đầu bằng https://',
-  'editor_activity.bad_template': 'Đó không phải mẫu trình chỉnh sửa, hãy dán liên kết của nó (notsobot.com/editor/template/…)',
+  'editor_activity.bad_template': 'Đó không phải mẫu trình chỉnh sửa, hãy dán liên kết của nó (notsostudio.com/editor/template/…)',
   'editor_activity.already_open': 'Trình chỉnh sửa đã mở trong kênh này rồi.',
   'commands.games.description': 'Trò chơi cho mọi người, trong chat hoặc trong Hoạt động NotSoBot',
   'commands.games.play.description': 'Cùng chơi game trong Hoạt động NotSoBot',

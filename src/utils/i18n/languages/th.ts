@@ -5197,7 +5197,7 @@ export const Thai: Translations = Object.freeze({
   'editor_activity.open_web': 'เปิดบนเว็บ',
   'editor_activity.channel_turned_off': 'NotSoBot ถูกปิดในช่องนี้ จึงไม่สามารถเปิดตัวแก้ไขที่นี่ได้',
   'editor_activity.bad_url': 'นั่นไม่ใช่ลิงก์ วางลิงก์ที่ขึ้นต้นด้วย https://',
-  'editor_activity.bad_template': 'นี่ไม่ใช่เทมเพลตตัวแก้ไข วางลิงก์ของเทมเพลต (notsobot.com/editor/template/…)',
+  'editor_activity.bad_template': 'นี่ไม่ใช่เทมเพลตตัวแก้ไข วางลิงก์ของเทมเพลต (notsostudio.com/editor/template/…)',
   'editor_activity.already_open': 'เอดิเตอร์เปิดอยู่ในช่องนี้แล้ว',
   'commands.games.description': 'เกมเล่นกับทุกคน ในแชทหรือในกิจกรรม NotSoBot',
   'commands.games.play.description': 'เล่นเกมด้วยกันในกิจกรรม NotSoBot',

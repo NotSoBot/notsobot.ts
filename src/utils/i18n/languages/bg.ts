@@ -5197,7 +5197,7 @@ export const Bulgarian: Translations = Object.freeze({
   'editor_activity.open_web': 'Отвори в уеб',
   'editor_activity.channel_turned_off': 'NotSoBot е изключен в този канал, затова редакторът не може да се отвори тук.',
   'editor_activity.bad_url': 'Това не е линк, постави такъв, който започва с https://',
-  'editor_activity.bad_template': 'Това не е шаблон на редактора, постави връзката му (notsobot.com/editor/template/…)',
+  'editor_activity.bad_template': 'Това не е шаблон на редактора, постави връзката му (notsostudio.com/editor/template/…)',
   'editor_activity.already_open': 'Редакторът вече е отворен в този канал.',
   'commands.games.description': 'Игри за всички, в чата или в активността на NotSoBot',
   'commands.games.play.description': 'Играйте заедно в активността на NotSoBot',

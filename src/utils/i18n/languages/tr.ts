@@ -5197,7 +5197,7 @@ export const Turkish: Translations = Object.freeze({
   'editor_activity.open_web': 'Webde aç',
   'editor_activity.channel_turned_off': 'NotSoBot bu kanalda kapalı, bu yüzden düzenleyici burada açılamaz.',
   'editor_activity.bad_url': 'Bu bir bağlantı değil, https:// ile başlayan bir bağlantı yapıştır',
-  'editor_activity.bad_template': 'Bu bir düzenleyici şablonu değil, bağlantısını yapıştır (notsobot.com/editor/template/…)',
+  'editor_activity.bad_template': 'Bu bir düzenleyici şablonu değil, bağlantısını yapıştır (notsostudio.com/editor/template/…)',
   'editor_activity.already_open': 'Editör bu kanalda zaten açık.',
   'commands.games.description': 'Herkesle oynanacak oyunlar, sohbette ya da NotSoBot Etkinliğinde',
   'commands.games.play.description': 'NotSoBot Etkinliğinde birlikte oyun oynayın',

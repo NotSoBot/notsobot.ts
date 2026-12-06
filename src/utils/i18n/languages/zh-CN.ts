@@ -5197,7 +5197,7 @@ export const ChineseSimplified: Translations = Object.freeze({
   'editor_activity.open_web': '在网页打开',
   'editor_activity.channel_turned_off': '此频道已关闭 NotSoBot，因此无法在这里打开编辑器。',
   'editor_activity.bad_url': '这不是链接，请粘贴以 https:// 开头的链接',
-  'editor_activity.bad_template': '这不是编辑器模板，请粘贴它的链接 (notsobot.com/editor/template/…)',
+  'editor_activity.bad_template': '这不是编辑器模板，请粘贴它的链接 (notsostudio.com/editor/template/…)',
   'editor_activity.already_open': '编辑器已在此频道中打开。',
   'commands.games.description': '和大家一起玩的游戏，在聊天里或 NotSoBot 活动中',
   'commands.games.play.description': '在 NotSoBot 活动中一起玩游戏',
