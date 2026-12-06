@@ -46,8 +46,8 @@ import {
   recordExpiredResponse,
   startEarlyDefer,
 } from './utils/interactiondeadline';
+import { GuildTagSlashCommand } from './utils/guildtagslashcommand';
 import {
-  GuildTagSlashCommand,
   MAX_APPLICATION_COMMAND_SIZE,
   getApplicationCommandSize,
 } from './utils/tagslashcommands';
