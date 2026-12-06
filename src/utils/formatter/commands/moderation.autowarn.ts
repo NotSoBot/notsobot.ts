@@ -713,6 +713,7 @@ export async function runAutoWarn(
     response = await putGuildWarnings(context, guild.id, {
       moderatorId: moderator.id,
       reason: options.reason,
+      source: rule.trigger,
       userIds: [member.id],
       weight: rule.warnings,
     });

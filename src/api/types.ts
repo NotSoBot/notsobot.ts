@@ -317,8 +317,17 @@ export namespace RestOptions {
     reason: string,
   }
 
-  // the games a result can be posted of (notsobot.api `SharedGame`): Share in Hold the Line, its post's Play
-  export type SharedGame = 'hold_line';
+  // the games a result can be posted of (notsobot.api `SharedGame`), its post's Play
+  export type SharedGame =
+    | 'hold_line'
+    | 'loose_ends'
+    | 'lily_pads'
+    | 'mahjong_solitaire'
+    | 'pecking_order'
+    | 'pull_through'
+    | 'head_count'
+    | 'pond_patrol'
+    | 'chute_sort';
 
   export interface StoreEditorActivityLaunch {
     channelId?: string | null,
@@ -505,6 +514,8 @@ export namespace RestOptions {
   export interface PutGuildWarnings {
     moderatorId: string,
     reason?: string | null,
+    // what made them, only for the api's stats: `manual` (`warn`) or the auto-warn rule's trigger
+    source: 'manual' | GuildWarningAutoTriggers,
     userIds: Array<string>,
     // how many warnings each one counts as (1 by default)
     weight?: number,
@@ -567,6 +578,8 @@ export namespace RestOptions {
     effects?: Array<string>,
     // paused too long, we left (`paused` and `position` are where it stopped), joining again clears it
     held?: boolean,
+    // people (not bots) in the channel right now, the api keeps the session's most at once
+    listeners?: number,
     nodeId?: null | string,
     paused?: boolean,
     // milliseconds, where the track is right now
@@ -598,6 +611,8 @@ export namespace RestOptions {
     channelId?: string,
     // the node's stacked live effects, kept for a restart
     effects?: Array<string>,
+    // people (not bots) in the channel, sent when it's more than we said before (the api keeps the most at once)
+    listeners?: number,
     mode?: 'music' | 'tabletop',
     nodeId?: null | string,
     paused?: boolean,
@@ -2662,6 +2677,13 @@ export namespace RestOptions {
 
   export interface PutInfoMetrics {
     clusterId: number,
+    // the cluster's `usageevents.ts` counts since its last report
+    events?: Array<{
+      count: number,
+      detail: string,
+      kind: string,
+      name: string,
+    }>,
     histograms: Array<{
       counts: Array<number>,
       labels: Record<string, string>,
@@ -3884,8 +3906,19 @@ export namespace RestResponsesRaw {
   }
 
   export interface FetchGamePointsUser {
+    achievements?: Array<{id: string, tier: number, source?: string, unlocked_at?: null | string}>,
+    cosmetics?: Array<string>,
     featured_game?: GamePointsGames | string | null,
     games: Partial<Record<GamePointsGames, number>>,
+    loadout?: {
+      card_back?: null | string,
+      table_theme?: null | string,
+      seat_ink?: null | string,
+      player_icon?: null | string,
+      title?: null | string,
+      showcase_pins?: Array<string>,
+      game_overrides?: Record<string, Record<string, null | string>>,
+    },
     premium_tier?: 'max' | 'plus' | 'premium' | null,
     rank: {global: null | number, guild: null | number},
     // every game is present, zeros without a recorded game
@@ -3903,6 +3936,7 @@ export namespace RestResponsesRaw {
     },
     total: number,
     user_id: string,
+    vault_cosmetics?: Array<string>,
     week: number,
   }
 

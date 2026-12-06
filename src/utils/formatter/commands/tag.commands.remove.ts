@@ -4,6 +4,7 @@ import { Markup } from 'detritus-client/lib/utils';
 import { editTag } from '../../../api';
 import { getTranslator } from '../../i18n';
 import { RestResponsesRaw } from '../../../api/types';
+import TagCustomSlashListener from '../../../listeners/tagcustomslash';
 import TagCustomCommandsStore from '../../../stores/tagcustomcommands';
 import { displayReply } from '../../../utils';
 
@@ -28,6 +29,9 @@ export async function createMessage(
   const payloadId = context.guildId || context.userId;
   if (TagCustomCommandsStore.has(payloadId)) {
     TagCustomCommandsStore.get(payloadId)!.delete(tag.id);
+  }
+  if (context.guildId) {
+    TagCustomSlashListener.onTagRemoved(context, context.guildId);
   }
 
   return displayReply(context, {description: translate('tag_commands_remove.successfully_removed_the_tag_from_the_custom', {name: Markup.codestring(tag.name)})});

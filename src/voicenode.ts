@@ -273,6 +273,8 @@ class GuildVoice {
   token?: string;
   // the node's volume (percent, 100 or none is the file as it is), kept like `effects`
   volume?: number;
+  // the most people (not bots) we've counted in our channel since this join, the api keeps the session's most at once
+  peakListeners = 0;
 
   constructor(shard: ShardClient, node: NodeConnection, phase: GuildPhase) {
     this.node = node;
@@ -1245,7 +1247,9 @@ export class VoiceNodeClient extends EventSpewer {
     const volume = (joined.volume !== undefined && joined.volume !== 100) ? joined.volume : undefined;
     const tempo = (joined.tempo !== undefined && joined.tempo !== 100) ? joined.tempo : undefined;
     const speed = (joined.speed && joined.speed !== 1) ? joined.speed : undefined;
-    putGuildMusicSession({client: shard}, guildId, {channelId, effects, nodeId: node.id, speed, tempo, volume})
+    // who's in there already, more joining later are sent as they come (`reportListeners`)
+    const listeners = joined.peakListeners = this.countListeners(shard, channelId);
+    putGuildMusicSession({client: shard}, guildId, {channelId, effects, listeners, nodeId: node.id, speed, tempo, volume})
       .then((session) => this.applySavedSound(guildId, joined, session))
       .catch((error) => log.warn(`voice node session ${guildId}`, error));
     return joined;
@@ -1865,6 +1869,36 @@ export class VoiceNodeClient extends EventSpewer {
     });
   }
 
+  // people (not bots) in `channelId`, deafened ones too. 0 for a channel that isn't cached
+  private countListeners(shard: ShardClient, channelId: string): number {
+    const channel = shard.channels.get(channelId);
+    if (!channel || !(channel.isGuildVoice || channel.isGuildStageVoice)) {
+      return 0;
+    }
+    return channel.voiceStates.filter((state) => {
+      if (state.userId === shard.userId) {
+        return false;
+      }
+      const member = state.member || shard.members.get(channel.guildId, state.userId);
+      const user = (member) ? member.user : shard.users.get(state.userId);
+      return !(user && user.bot);
+    }).length;
+  }
+
+  // the session's most listeners at once (the api's music session stats): only a new most is sent, the api keeps the
+  // highest it was told
+  private reportListeners(guildId: string, guild: GuildVoice) {
+    if (!guild.channelId || guild.phase.name === 'disconnected') {
+      return;
+    }
+    const listeners = this.countListeners(guild.shard, guild.channelId);
+    if (listeners <= guild.peakListeners) {
+      return;
+    }
+    guild.peakListeners = listeners;
+    this.editSession(guildId, guild, {listeners});
+  }
+
   // someone joined, left, deafened or undeafened in a guild we're playing in (or we were moved): with `pause_alone` the
   // track/mixer pauses once nobody else in our channel can hear it, and carries on when someone can again; with
   // `pause_alone` off (premium) the node enters dry-clock mode to keep timestamps advancing without encoding or UDP
@@ -1873,6 +1907,7 @@ export class VoiceNodeClient extends EventSpewer {
     if (!guild || !guild.channelId || this.detached) {
       return;
     }
+    this.reportListeners(guildId, guild);
     if (guild.tabletopMode) {
       if (this.hasListeners(guild.shard, guild.channelId, true)) {
         this.clearTabletopAloneTimers(guild);

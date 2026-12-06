@@ -9,6 +9,7 @@ import GuildSettingsStore from '../../../stores/guildsettings';
 import PremiumServersStore from '../../../stores/premiumservers';
 import TagCustomCommandsStore from '../../../stores/tagcustomcommands';
 import UserStore from '../../../stores/users';
+import TagCustomSlashListener from '../../../listeners/tagcustomslash';
 import { displayReply } from '../../../utils';
 
 
@@ -64,5 +65,13 @@ export async function createMessage(
   const payloadId = context.guildId || context.userId;
   TagCustomCommandsStore.insertSingle(payloadId, tag);
 
-  return displayReply(context, {description: translate('tag_commands_add.successfully_made_a_custom_command', {name: Markup.codestring(tag.name)})});
+  let description = translate('tag_commands_add.successfully_made_a_custom_command', {name: Markup.codestring(tag.name)});
+  if (context.guildId) {
+    const synced = await TagCustomSlashListener.syncTagAdded(context, context.guildId, tag);
+    if (synced) {
+      description = `${description} (</${synced.name}:${synced.id}>)`;
+    }
+  }
+
+  return displayReply(context, {description});
 }

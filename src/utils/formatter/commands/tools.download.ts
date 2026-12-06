@@ -42,6 +42,7 @@ import { Page, Paginator } from '../../paginator';
 import { Translator, getCachedTranslator, getTranslator } from '../../i18n';
 
 import { realPostSite } from './fun.tweet';
+import { UpsellFeatures, recordUpsell } from '../../../usageevents';
 
 
 export const COMMAND_ID = 'tools.download';
@@ -142,11 +143,17 @@ async function createMediaMessage(
 
   const translator = await getTranslator(context);
   const { translate } = translator;
-  // the api only says when the cap picked the quality, so they don't have the tier that gets `best` (1440p is plus)
+  // the api only says when the cap picked the quality, so they don't have the tier that gets `best` (1440p is plus).
+  // its link counts once a download, the pages and the gallery describe it again
+  let qualityUpsellShown = false;
   const describeQuality = (response: RestResponsesRaw.FileResponse): string | undefined => {
     const quality = response.items[0].download_quality;
     if (!quality) {
       return undefined;
+    }
+    if (!qualityUpsellShown) {
+      qualityUpsellShown = true;
+      recordUpsell(context, UpsellFeatures.DOWNLOAD_QUALITY);
     }
     const { best, capped, tier } = quality;
     if (tier === 'premium_plus') {
@@ -432,17 +439,11 @@ export async function replyPageError(
   error: any,
 ): Promise<void> {
   // required here, commands/errors imports utils (and this file with it) back
-  const { createRunErrorPayload, warning }: typeof import('../../../commands/errors') = require('../../../commands/errors');
+  const { createRunErrorPayload, formatErrorDescription, warning }: typeof import('../../../commands/errors') = require('../../../commands/errors');
   try {
     const payload = await createRunErrorPayload(context, warning(translator.translate('errors.prefix_run_title')), error, translator);
     // the upsell like `replyError` has it
-    const { upsell } = payload;
-    let description = payload.description;
-    if (upsell) {
-      description = (upsell.text) ?
-        `${description}\n-# ${linkPremiumSkuName(context, upsell.text, upsell.skuId)}` :
-        linkPremiumSkuName(context, description, upsell.skuId);
-    }
+    const description = formatErrorDescription(context, payload);
     await ctx.createMessage(renderEphemeralDisplay(ctx, translator, {color: EmbedColors.ERROR, description, title: payload.title}));
   } catch(error) {
 

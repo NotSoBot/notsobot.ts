@@ -9,6 +9,7 @@ import { getSlashCommandIds } from './commands/interactions/basecommand';
 import { replyWarning } from './commands/errors';
 import { CommandMetadata } from './commands/prefixed/basecommand';
 import { runWithCommandContext } from './sentry';
+import { getUnknownCommandWord, recordUnknownPrefixCommand } from './usageevents';
 
 import CommandResponsesStore from './stores/commandresponses';
 import DecoyStore from './stores/decoys';
@@ -314,10 +315,24 @@ export class NotSoCommandClient extends CommandClient {
         return null;
       }
     }
+    // typed with the prefix and no command has that name: its first word is counted (`usageevents.ts`), a typo or a
+    // command people expect us to have. once, not again for an edit, and not once prefix commands went silent
+    const unknownWord = (
+      context && !command && attributes.prefix && !this.prefixes.mention.has(attributes.prefix) &&
+      !(context.metadata && context.metadata.edited) && getPrefixCommandsPhase() !== PrefixCommandsPhases.SILENT
+    ) ? getUnknownCommandWord(attributes.content) : '';
     // the custom command fallback, only when there could be a custom command to find. every prefixed message that
     // matched nothing (`...`, `.-.`) used to go through the whole command check (looking up the user, their settings)
     if (!command && attributes.content && (!context || await this.mightHaveCustomCommand(context))) {
       command = this.commands.find((x) => !x.name) || null;
+    }
+    if (unknownWord) {
+      if (command) {
+        // the fallback's `onFinally` counts it when it didn't find a custom command by that name
+        context!.metadata = Object.assign(context!.metadata || {}, {unknownCommandWord: unknownWord});
+      } else {
+        recordUnknownPrefixCommand(unknownWord);
+      }
     }
     return command;
   }

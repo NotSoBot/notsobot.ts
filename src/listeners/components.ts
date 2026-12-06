@@ -20,6 +20,7 @@ import { MessageComponentCustomIds, RedisChannels } from '../constants';
 import { ApiEventsSpewer } from '../apievents';
 import { log } from '../log';
 import { captureError } from '../sentry';
+import { recordComponentPress } from '../usageevents';
 import { RedisPayloads } from '../types';
 import { I18n, editOrReply, mediaReplyFromOptions, renderEphemeralDisplay } from '../utils';
 import { RawAttachment, disableStaleComponents, isStaticCustomId } from '../utils/stalecomponents';
@@ -85,6 +86,8 @@ class ComponentsListener extends Listener {
             // read before anything is awaited: the shard runs the press's listener right after this event, a button
             // that ends its listener (a paginator's stop) would look stale afterwards
             const stale = isStalePress(shard, interaction);
+            // counted by what was pressed (`usageevents.ts`), before the same lookup's listener can end
+            recordComponentPress(shard, interaction);
             // the activity's launcher buttons (the launch messages' Joins, Flag Guesser's Open in Activity, the api's
             // template and invite cards): theirs alone, a press that failed never goes on down to the handlers below
             const launch = launchButtonOf(context.customId);

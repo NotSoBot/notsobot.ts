@@ -22,6 +22,7 @@ import {
   takeMetricsChanges,
 } from '../metrics';
 import { ApiEventsSpewer } from '../apievents';
+import { restoreUsageEvents, takeUsageEvents } from '../usageevents';
 
 
 // the api expires a cluster's values after 90 seconds without a report
@@ -109,9 +110,12 @@ class MetricsInterval extends Listener {
     this.reporting = true;
 
     const changes = takeMetricsChanges();
+    // button presses, unknown prefix commands and upsells ride along, the api puts them in clickhouse
+    const events = takeUsageEvents();
     try {
       await putInfoMetrics({client: shard}, {
         clusterId: (cluster.manager) ? cluster.manager.clusterId : 0,
+        events,
         histograms: changes.histograms,
         samples: [...changes.counters, ...this.getSnapshot(cluster)],
       });
@@ -125,6 +129,7 @@ class MetricsInterval extends Listener {
       } else {
         // the api is unreachable or erroring, keep the changes for the next report
         restoreMetricsChanges(changes);
+        restoreUsageEvents(events);
       }
     } finally {
       this.reporting = false;

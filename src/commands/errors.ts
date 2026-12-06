@@ -7,6 +7,7 @@ import { Response } from 'detritus-rest';
 
 import { ApiErrorBody, CONTENT_BLOCKED_API_ERRORS, JobError, getApiError, getApiErrorTranslationKey, isApiDownError, isConnectionDropError, isDiscordEdgeRatelimitError, readErrorBody } from '../api/errors';
 import { ApiErrorCodes, DiscordSkuIds, EmbedColors, PermissionsText, StatusEmojis } from '../constants';
+import { UpsellFeatures, recordUpsell } from '../usageevents';
 import { SelectedMediaKindError } from '../utils/errors';
 import { createSelectedMediaClearComponents, selectedMediaErrorComponents } from '../utils/selectedmedia';
 import {
@@ -39,6 +40,8 @@ export interface ErrorField {
 // the tier that lifts what the error hit, with a line on what it gets them. its name becomes a link to its store page,
 // in that line or in the error itself when there isn't one
 export interface ErrorUpsell {
+  // what it's offered for, its impressions are counted by it (`recordUpsell`)
+  feature: UpsellFeatures,
   skuId: DiscordSkuIds,
   text?: string,
 }
@@ -83,12 +86,14 @@ function jsonField(value: unknown): string {
 }
 
 
-// the payload's description with its upsell, the tier's name a link to its store page
+// the payload's description with its upsell, the tier's name a link to its store page. everything showing an error
+// formats it here, so this counts the upsell as shown
 export function formatErrorDescription(context: ErrorContext, payload: ErrorPayload): string {
   const { upsell } = payload;
   if (!upsell) {
     return payload.description;
   }
+  recordUpsell(context, upsell.feature);
   // the line goes in the description, not the note: embeds show the note in their footer, where links don't work
   return (upsell.text) ?
     `${payload.description}\n-# ${linkPremiumSkuName(context, upsell.text, upsell.skuId)}` :
@@ -334,15 +339,18 @@ async function getApiErrorUpsell(
   apiError: ApiErrorBody,
   translator: I18n.Translator,
 ): Promise<ErrorUpsell | null> {
+  let feature: UpsellFeatures;
   let wanted: DiscordSkuIds;
   let text: string | undefined;
   switch (apiError.code) {
     case ApiErrorCodes.PREMIUM_REQUIRED: {
       // the api's `tier`, older errors without one meant premium
       if (apiError.tier === 'premium_server') {
+        feature = UpsellFeatures.PREMIUM_SERVER;
         wanted = DiscordSkuIds.USER_NOTSOPREMIUM_PLUS;
         text = translator.translate('errors.upsell.premium_server');
       } else {
+        feature = UpsellFeatures.PREMIUM_REQUIRED;
         wanted = getPremiumSkuFromTier(apiError.tier) || DiscordSkuIds.USER_NOTSOPREMIUM;
       }
     }; break;
@@ -350,6 +358,7 @@ async function getApiErrorUpsell(
       if (typeof(apiError.premium_max_size) !== 'number' || apiError.premium_max_size <= 0) {
         return null;
       }
+      feature = UpsellFeatures.FILE_SIZE;
       wanted = DiscordSkuIds.USER_NOTSOPREMIUM;
       text = translator.translate('errors.upsell.file_size', {max_size: formatBytes(apiError.premium_max_size)});
     }; break;
@@ -358,6 +367,7 @@ async function getApiErrorUpsell(
       if (!skuId || typeof(apiError.premium_seconds) !== 'number') {
         return null;
       }
+      feature = UpsellFeatures.CODE_TIME;
       wanted = skuId;
       text = translator.translate('errors.upsell.code_time', {
         seconds: apiError.premium_seconds.toLocaleString(translator.language),
@@ -365,6 +375,7 @@ async function getApiErrorUpsell(
       });
     }; break;
     case ApiErrorCodes.JOB_TIMEOUT: {
+      feature = UpsellFeatures.JOB_TIME;
       const skuId = getPremiumSkuFromTier(apiError.premium_tier);
       if (skuId && typeof(apiError.premium_seconds) === 'number') {
         wanted = skuId;
@@ -387,14 +398,17 @@ async function getApiErrorUpsell(
         return null;
       }
       // NotSoAI's (`ai`) always points at max, a voice's at plus unless they already get weekly credits
+      feature = UpsellFeatures.CREDITS;
       wanted = (apiError.weekly || apiError.ai === true) ? DiscordSkuIds.USER_NOTSOPREMIUM_MAX : DiscordSkuIds.USER_NOTSOPREMIUM_PLUS;
       text = translator.translate('errors.upsell.credits', {tier: getPremiumSkuName(wanted)});
     }; break;
     case ApiErrorCodes.SERVER_AI_LIMIT: {
+      feature = UpsellFeatures.SERVER_AI;
       wanted = DiscordSkuIds.USER_NOTSOPREMIUM_MAX;
       text = translator.translate('errors.upsell.server_ai');
     }; break;
     case ApiErrorCodes.MUSIC_PREMIUM_REQUIRED: {
+      feature = UpsellFeatures.MUSIC_PREMIUM_SERVER;
       wanted = DiscordSkuIds.USER_NOTSOPREMIUM_PLUS;
       text = translator.translate('errors.upsell.premium_server');
     }; break;
@@ -403,7 +417,7 @@ async function getApiErrorUpsell(
     };
   }
   const skuId = await getPremiumUpsellSku(context, wanted);
-  return (skuId) ? {skuId, text} : null;
+  return (skuId) ? {feature, skuId, text} : null;
 }
 
 

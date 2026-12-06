@@ -50,6 +50,7 @@ export type TagCustomCommandStored = TagCustomCommandCollection;
 class TagCustomCommandStore extends Store<string, TagCustomCommandStored> {
   // a fetch that outlived its 5 seconds is out of the promises store, `stale` can't reach it anymore but this still does
   fetches = new FetchVersions<string>();
+  cluster: ClusterClient | null = null;
 
   constructor() {
     // 2 hours
@@ -59,6 +60,16 @@ class TagCustomCommandStore extends Store<string, TagCustomCommandStored> {
   // guild and user id
   insert(payloadId: string, payload: TagCustomCommandStored): void {
     this.set(payloadId, payload);
+    if (payload.length && this.cluster) {
+      try {
+        const listener = (require('../listeners/tagcustomslash') as typeof import('../listeners/tagcustomslash')).default;
+        if (listener && listener.connected && typeof listener.maybeScheduleBackfill === 'function') {
+          listener.maybeScheduleBackfill(this.cluster, payloadId);
+        }
+      } catch (error) {
+
+      }
+    }
   }
 
   insertSingle(payloadId: string, tag: RestResponsesRaw.Tag): void {
@@ -250,6 +261,7 @@ class TagCustomCommandStore extends Store<string, TagCustomCommandStored> {
   }
 
   create(cluster: ClusterClient, apiEvents: ApiEventsSpewer) {
+    this.cluster = cluster;
     const subscriptions: Array<EventSubscription> = [];
     {
       const subscription = apiEvents.subscribe(RedisChannels.TAG_DELETE, (payload: RedisPayloads.TagDelete) => {

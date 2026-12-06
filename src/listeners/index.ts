@@ -17,5 +17,6 @@ export { default as GuildLoggingListener } from './guildlogging';
 export { default as MetricsInterval } from './metricsinterval';
 export { default as ReminderInterval } from './reminders';
 export { default as ReportMessagesListener } from './reportmessages';
+export { default as TagCustomSlashListener } from './tagcustomslash';
 export { default as TimedBanScheduler } from './timedbans';
 export { default as VoiceNodeListener } from './voicenode';

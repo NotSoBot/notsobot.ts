@@ -754,7 +754,17 @@ async function pressInvite(context: ComponentContext, value: string): Promise<vo
 }
 
 // the games a result can be posted of (notsobot.api `SharedGame`), the button's value
-const SHARED_GAMES: ReadonlyArray<RestOptions.SharedGame> = ['hold_line'];
+const SHARED_GAMES: ReadonlyArray<RestOptions.SharedGame> = [
+  'hold_line',
+  'loose_ends',
+  'lily_pads',
+  'mahjong_solitaire',
+  'pecking_order',
+  'pull_through',
+  'head_count',
+  'pond_patrol',
+  'chute_sort',
+];
 
 // Play on a game's result the api posted (Share in the activity): the activity in that channel, opened in that game. A
 // game this build doesn't know opens on the Games tab (the surface alone)

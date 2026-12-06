@@ -20,6 +20,7 @@ import {
 } from '../../../constants';
 import { DisplayPayload, displayReply } from '../../../utils';
 import { getPremiumSkuName } from '../../premium';
+import { UpsellFeatures } from '../../../usageevents';
 
 
 export const COMMAND_ID = 'voice.list';
@@ -116,7 +117,7 @@ export async function voiceCloneAccessProblem(
     }
     return {
       description: warning(translate('api_errors.premium_required_server_credits')),
-      upsell: {skuId, text: translate('errors.upsell.premium_server')},
+      upsell: {feature: UpsellFeatures.VOICE_CREDITS, skuId, text: translate('errors.upsell.premium_server')},
     };
   }
   // owners have no pool, they never need either
@@ -125,7 +126,7 @@ export async function voiceCloneAccessProblem(
   }
   return {
     description: warning(translate('api_errors.premium_required_tier_credits', {tier: getPremiumSkuName(skuId)})),
-    upsell: {skuId},
+    upsell: {feature: UpsellFeatures.VOICE_CREDITS, skuId},
   };
 }
 

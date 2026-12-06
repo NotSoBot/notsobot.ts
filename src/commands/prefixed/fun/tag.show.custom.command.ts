@@ -5,6 +5,7 @@ import { CommandCategories, GuildFeatures, UserFlags } from '../../../constants'
 import GuildSettingsStore from '../../../stores/guildsettings';
 import TagCustomCommandStore, { TagCustomCommandStored } from '../../../stores/tagcustomcommands';
 import UserStore from '../../../stores/users';
+import { recordUnknownPrefixCommand } from '../../../usageevents';
 import { Formatter } from '../../../utils';
 
 import { BaseCommand } from '../basecommand';
@@ -80,6 +81,11 @@ export default class TagShowCustomCommand extends BaseCommand {
     // logging every unmatched message cost an api call (2 postgres reads and a clickhouse insert) each
     if (MATCHED_CONTEXTS.has(context)) {
       return super.onFinally(context);
+    }
+    // no custom command by that name either, counted like any other unknown prefixed command (`getCommand`)
+    const word = context.metadata && context.metadata.unknownCommandWord;
+    if (word) {
+      recordUnknownPrefixCommand(word);
     }
   }
 

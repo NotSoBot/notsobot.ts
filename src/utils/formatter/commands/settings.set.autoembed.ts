@@ -8,6 +8,7 @@ import { Translator, getTranslator } from '../../i18n';
 import { displayDetailsLine, displayReply, getPremiumUpsellSku, linkPremiumSkuName } from '../../../utils';
 
 import { SITES } from './settings.server.set.autoembed';
+import { UpsellFeatures, recordUpsell } from '../../../usageevents';
 
 
 export const COMMAND_ID = 'settings.set.autoembed';
@@ -95,6 +96,7 @@ export async function createMessage(
     if (await getPremiumUpsellSku(context, DiscordSkuIds.USER_NOTSOPREMIUM)) {
       const note = translate('settings_set_autoembed.premium_note');
       lines.push(`-# ${linkPremiumSkuName(context, note, DiscordSkuIds.USER_NOTSOPREMIUM)}`);
+      recordUpsell(context, UpsellFeatures.SETTINGS_AUTO_EMBED);
     }
   }
   return displayReply(context, {description: lines.join('\n'), ephemeral: true});

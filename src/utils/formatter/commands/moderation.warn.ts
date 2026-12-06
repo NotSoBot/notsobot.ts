@@ -225,6 +225,7 @@ export async function createMessage(
       const response = await putGuildWarnings(context, context.guildId!, {
         moderatorId: context.userId,
         reason: reason || null,
+        source: 'manual',
         userIds: warnable.map((member) => member.id),
       });
       counts = response.counts;

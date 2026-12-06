@@ -30,6 +30,7 @@ import {
   UserFlags,
 } from '../../constants';
 import { captureCommandError } from '../../sentry';
+import { UpsellFeatures } from '../../usageevents';
 import {
   CommandRunCancelledError,
   I18n,
@@ -212,7 +213,7 @@ export class BaseCommand<ParsedArgsFinished = Command.ParsedArgs> extends Comman
     const gate = getCommandGate(context);
     if (gate && gate.message) {
       // a link to the tier's store page, the gate already knows they don't have it
-      const upsell = (gate.kind === 'premium') ? {skuId: gate.skuId} : null;
+      const upsell = (gate.kind === 'premium') ? {feature: UpsellFeatures.COMMAND, skuId: gate.skuId} : null;
       return replyError(context, {description: gate.message, upsell});
     }
   }

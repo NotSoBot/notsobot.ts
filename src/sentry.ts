@@ -152,21 +152,27 @@ export function connectComponentCommandContext(shard: ShardClient): void {
 
   const execute = handler.execute.bind(handler);
   handler.execute = (interaction: Structures.Interaction) => {
-    // the same lookup `execute` does
-    const message = interaction.message;
-    let listener: any;
-    if (message) {
-      const interactionId = getResponseInteractionId(message);
-      if (interactionId) {
-        listener = handler.listeners.get(interactionId);
-      }
-      if (!listener) {
-        listener = handler.listeners.get(message.id);
-      }
-    }
+    const listener = findComponentListener(shard, interaction);
     const context = (listener) ? componentListenerContexts.get(listener) : undefined;
     return (context) ? commandContextStorage.run(context, () => execute(interaction)) : execute(interaction);
   };
+}
+
+// the listener a press on a message goes to, the same lookup detritus' `execute` does. undefined for a static button
+// (the components listener answers those) and a press nothing listens for anymore
+export function findComponentListener(shard: ShardClient, interaction: Structures.Interaction): any {
+  const message = interaction.message;
+  if (!message) {
+    return undefined;
+  }
+  const { listeners } = shard.gatewayHandler._handlers.component;
+  const interactionId = getResponseInteractionId(message);
+  return (interactionId && listeners.get(interactionId)) || listeners.get(message.id);
+}
+
+// the command a component listener was registered under (`connectComponentCommandContext`)
+export function getComponentListenerContext(listener: object): SentryCommandContext | undefined {
+  return componentListenerContexts.get(listener);
 }
 
 
@@ -370,7 +376,7 @@ export function captureRestResponse(options: {
     // a custom tag's own output that discord won't take (an embed missing its field values, a color out of range,
     // content over 2000, nothing at all), the tag's author has to fix it and the reply says why. one issue, as info
     const isTagOutputCode = code === DISCORD_INVALID_FORM_BODY || code === DISCORD_EMPTY_MESSAGE;
-    if (status === 400 && isTagOutputCode && context && TAG_RUNNING_COMMANDS.includes(getCommandId(context) || '')) {
+    if (status === 400 && isTagOutputCode && context && TAG_RUNNING_COMMANDS.includes(getContextCommandId(context) || '')) {
       captureError(new RestResponseError('Discord', status, method, route, code), {
         context,
         extra,
@@ -473,8 +479,8 @@ function isDisabledServiceBody(body: string): boolean {
 }
 
 
-// the command's id as it's tagged in sentry (`command`)
-function getCommandId(context: SentryCommandContext): string | null {
+// the command's id as it's tagged in sentry (`command`), and as the usage events name it (`usageevents.ts`)
+export function getContextCommandId(context: SentryCommandContext): string | null {
   if (context instanceof Command.Context) {
     const command = context.command;
     return (command) ? command.metadata.id || command.fullName.split(' ').join('.') : null;
@@ -500,7 +506,7 @@ function applyCommandContext(scope: Sentry.Scope, context: SentryCommandContext)
     scope.setTag('channel_id', context.channelId);
   }
 
-  const commandId = getCommandId(context);
+  const commandId = getContextCommandId(context);
   if (commandId) {
     scope.setTag('command', commandId);
   }

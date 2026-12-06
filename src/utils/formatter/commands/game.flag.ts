@@ -575,6 +575,7 @@ function createGameComponents(game: Game): Components {
   const components = new Components({timeout: Math.max(game.deadline - Date.now(), 0) + COMPONENTS_TIMEOUT_PADDING});
 
   components.createButton({
+    customId: 'guess',
     label: translate('game.flag.guess'),
     run: async (ctx: ComponentContext) => {
       if (game.finished) {
@@ -592,6 +593,7 @@ function createGameComponents(game: Game): Components {
   });
 
   components.createButton({
+    customId: 'skip',
     label: translate('game.flag.skip'),
     style: MessageComponentButtonStyles.SECONDARY,
     run: async (ctx: ComponentContext) => {
@@ -621,6 +623,8 @@ function createGameComponents(game: Game): Components {
 function createPlayAgainComponents(game: Game): Components {
   const components = new Components({timeout: PLAY_AGAIN_TIME});
   components.createButton({
+    // named for the usage counts (`recordComponentPress`), a random id says nothing
+    customId: 'play-again',
     label: game.translator.translate('game.flag.play_again'),
     style: MessageComponentButtonStyles.SUCCESS,
     run: async (ctx: ComponentContext) => {

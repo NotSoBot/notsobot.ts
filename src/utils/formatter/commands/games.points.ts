@@ -510,6 +510,19 @@ function displayGameStats(
   return displayDetailsLine(details, true);
 }
 
+const TITLE_KEYS: Record<string, TranslationKey> = {
+  'title.vip': 'games_points.title_item.vip',
+  'title.high_roller': 'games_points.title_item.high_roller',
+  'title.tactician': 'games_points.title_item.tactician',
+  'title.night_owl': 'games_points.title_item.night_owl',
+  'title.grandmaster': 'games_points.title_item.grandmaster',
+  'title.polymath': 'games_points.title_item.polymath',
+  'title.unstoppable': 'games_points.title_item.unstoppable',
+  'title.puzzle_sage': 'games_points.title_item.puzzle_sage',
+};
+
+const TOTAL_ACHIEVEMENT_TIERS = 34;
+
 // someone's global game points: their total, this week's, their ranks and what each game gave, with each game's record
 // and stats once they finished a room game of it. The server rank only in a server (a user install's too, the api ranks
 // by where points were earned)
@@ -524,7 +537,8 @@ export async function createMessage(
   const games = (Object.keys(GAME_NAMES) as Array<GamePointsGames>).filter((game) => {
     return response.games[game] || response.stats[game].games;
   });
-  if (!response.total && !games.length && !response.tickets?.balance) {
+  const achievementsCount = response.achievements?.length ?? 0;
+  if (!response.total && !games.length && !response.tickets?.balance && !achievementsCount) {
     return displayReply(context, {
       description: translate('games_points.none', {user: `<@${user.id}>`}),
     });
@@ -543,14 +557,23 @@ export async function createMessage(
         : translate('games_points.tickets_value', {tickets: response.tickets.balance.toLocaleString(language)})
     )
     : '';
+  const equippedTitleKey = (response.loadout?.title) ? TITLE_KEYS[response.loadout.title] : undefined;
   return displayReply(context, {
     description: displayDetails([
       (response.premium_tier) ? displayDetail('NotSoPremium', formatPremiumTierLink(context, response.premium_tier)) : null,
+      (equippedTitleKey) ? displayDetail(translate('games_points.player_title'), translate(equippedTitleKey)) : null,
       displayDetail(translate('games_points.total'), Markup.bold(points(response.total))),
       displayDetail(translate('games_points.this_week'), points(response.week)),
       (response.tickets !== undefined) ? displayDetail(
         translate('games_points.tickets'),
         (ticketsBadge) ? `${ticketsBadge} ${ticketsText}` : ticketsText,
+      ) : null,
+      (achievementsCount > 0) ? displayDetail(
+        translate('games_points.achievements'),
+        translate('games_points.achievements_value', {
+          unlocked: achievementsCount.toLocaleString(language),
+          total: TOTAL_ACHIEVEMENT_TIERS.toLocaleString(language),
+        }),
       ) : null,
       (response.rank.guild) ? displayDetail(translate('games_points.server_rank'), rank(response.rank.guild)) : null,
       (response.rank.global) ? displayDetail(translate('games_points.global_rank'), rank(response.rank.global)) : null,

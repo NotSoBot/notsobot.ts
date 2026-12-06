@@ -16,6 +16,7 @@ import {
   linkPremiumSkuName,
 } from '../../../utils';
 import { normalizeSavedFontName } from '../../parameters/fonts';
+import { UpsellFeatures, recordUpsell } from '../../../usageevents';
 
 
 export const COMMAND_ID = 'fonts.list';
@@ -96,15 +97,21 @@ export async function createMessage(
   // a user's own fonts need premium, a server's need someone's premium server slot (plus), with the tier linked to its
   // store page for anyone without it
   if (fonts && !fonts.premium) {
+    let linked = false;
     if (args.server) {
       lines.push(`-# ${translate('fonts.list_server_needs_premium')}`);
       const text = translate('errors.upsell.premium_server');
       const skuId = await getPremiumUpsellSku(context, DiscordSkuIds.USER_NOTSOPREMIUM_PLUS);
       lines.push(`-# ${(skuId) ? linkPremiumSkuName(context, text, skuId) : text}`);
+      linked = !!skuId;
     } else {
       const text = translate('fonts.list_needs_premium');
       const skuId = await getPremiumUpsellSku(context, DiscordSkuIds.USER_NOTSOPREMIUM);
       lines.push(`-# ${(skuId) ? linkPremiumSkuName(context, text, skuId) : text}`);
+      linked = !!skuId;
+    }
+    if (linked) {
+      recordUpsell(context, UpsellFeatures.FONTS);
     }
   }
 

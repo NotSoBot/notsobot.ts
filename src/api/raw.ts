@@ -1874,6 +1874,7 @@ export async function putGuildMusicSession(
     channel_id: options.channelId,
     effects: options.effects,
     held: options.held,
+    listeners: options.listeners,
     node_id: options.nodeId,
     paused: options.paused,
     position: (options.position === undefined) ? undefined : Math.max(0, Math.round(options.position)),
@@ -1900,6 +1901,7 @@ export async function editGuildMusicSession(
   const body = {
     channel_id: options.channelId,
     effects: options.effects,
+    listeners: options.listeners,
     mode: options.mode,
     node_id: options.nodeId,
     paused: options.paused,
@@ -2155,6 +2157,7 @@ export async function putGuildWarnings(
   const body = {
     moderator_id: options.moderatorId,
     reason: options.reason,
+    source: options.source,
     user_ids: options.userIds,
     weight: options.weight,
   };
@@ -16194,6 +16197,7 @@ export async function putInfoMetrics(
 ): Promise<RestResponses.PutInfoMetrics> {
   const body = {
     cluster_id: options.clusterId,
+    events: (options.events && options.events.length) ? options.events : undefined,
     histograms: options.histograms,
     samples: options.samples,
   };

@@ -1,5 +1,5 @@
 import { InteractionCommandClient, Interaction, Structures } from 'detritus-client';
-import { InteractionCallbackTypes, MessageFlags } from 'detritus-client/lib/constants';
+import { ApplicationCommandTypes, InteractionCallbackTypes, MessageFlags } from 'detritus-client/lib/constants';
 import GuildSettingsStore from './stores/guildsettings';
 import ServerSettingsStore from './stores/serversettings';
 import UserStore from './stores/users';
@@ -46,39 +46,19 @@ import {
   recordExpiredResponse,
   startEarlyDefer,
 } from './utils/interactiondeadline';
+import {
+  GuildTagSlashCommand,
+  MAX_APPLICATION_COMMAND_SIZE,
+  getApplicationCommandSize,
+} from './utils/tagslashcommands';
 
+export { MAX_APPLICATION_COMMAND_SIZE, getApplicationCommandSize };
 
-// discord's limit for a whole command (names, descriptions and choice values of it, its options and its choices)
-// each field counts as its longest version, the default text or any of its localizations
-export const MAX_APPLICATION_COMMAND_SIZE = 8000;
 
 export interface ApplicationCommandSize {
   index: number,
   name: string,
   size: number,
-}
-
-function longestText(x: Record<string, any>, key: 'description' | 'name'): number {
-  let length = String(x[key] || '').length;
-  const localized = x[`${key}_localizations`];
-  if (localized) {
-    for (let locale in localized) {
-      length = Math.max(length, String(localized[locale] || '').length);
-    }
-  }
-  return length;
-}
-
-// a command's size, counted the way discord counts it
-export function getApplicationCommandSize(raw: Record<string, any>): number {
-  let size = longestText(raw, 'name') + longestText(raw, 'description');
-  if (raw.value !== undefined) {
-    size += String(raw.value).length;
-  }
-  for (let child of [...(raw.options || []), ...(raw.choices || [])]) {
-    size += getApplicationCommandSize(child);
-  }
-  return size;
 }
 
 export interface ApplicationCommandDuplicateName {
@@ -186,6 +166,31 @@ async function loadFirstAnswerChecks(context: Interaction.InteractionContext): P
 
 
 export class NotSoInteractionClient extends InteractionCommandClient {
+  _guildTagSlashCommand?: GuildTagSlashCommand;
+
+  getGuildTagSlashCommand(): GuildTagSlashCommand {
+    if (!this._guildTagSlashCommand) {
+      this._guildTagSlashCommand = new GuildTagSlashCommand();
+    }
+    return this._guildTagSlashCommand;
+  }
+
+  override async resetCommands(): Promise<void> {
+    this._guildTagSlashCommand = undefined;
+    return super.resetCommands();
+  }
+
+  override findCommand(data: Structures.InteractionDataApplicationCommand, interactionGuildId?: string | null) {
+    const command = super.findCommand(data, interactionGuildId);
+    if (command) {
+      return command;
+    }
+    if (interactionGuildId && data.guildId === interactionGuildId && data.type === ApplicationCommandTypes.CHAT_INPUT) {
+      return this.getGuildTagSlashCommand();
+    }
+    return undefined;
+  }
+
   // the option names discord will refuse for matching a sibling option's name in some language
   getDuplicateOptionNames(): Array<ApplicationCommandDuplicateName> {
     const found: Array<ApplicationCommandDuplicateName> = [];
@@ -414,7 +419,7 @@ export class NotSoInteractionClient extends InteractionCommandClient {
     if (!rule) {
       return;
     }
-    const details = {blockedBy, command: `/${context.invoker.fullName}`, guild: context.guild};
+    const details = {blockedBy, command: `/${context.name || context.invoker.fullName}`, guild: context.guild};
     const audit = await I18n.getGuildTranslator(context);
     const result = await AutoWarn.runAutoWarn(context, {member, reason: AutoWarn.createAutoWarnReason(audit, rule, details), rule, settings});
     if (result) {

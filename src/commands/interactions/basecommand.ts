@@ -43,6 +43,7 @@ import {
   UserSettingsApplicationCommandResponseTypes,
 } from '../../constants';
 import { captureCommandError, captureError } from '../../sentry';
+import { UpsellFeatures } from '../../usageevents';
 import { DefaultParameters, FindMediaUrlOptions, I18n, Parameters, getCommandIdFromInvoker } from '../../utils';
 import { launchRefusal } from '../../utils/editoractivity';
 import { fillApplicationCommandPermissions, getApplicationCommandPermissionsLoaded } from '../../utils/commandpermissions';
@@ -481,7 +482,7 @@ export class BaseInteractionCommand extends Interaction.InteractionCommand {
     const gate = getCommandGate(context);
     if (gate && gate.message) {
       // a link to the tier's store page, the gate already knows they don't have it
-      const upsell = (gate.kind === 'premium') ? {skuId: gate.skuId} : null;
+      const upsell = (gate.kind === 'premium') ? {feature: UpsellFeatures.COMMAND, skuId: gate.skuId} : null;
       return replyError(context, {description: gate.message, upsell}, {ephemeral: true});
     }
   }

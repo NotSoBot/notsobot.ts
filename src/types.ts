@@ -149,6 +149,7 @@ export namespace RedisPayloads {
 
   export interface TagDeleteBulk {
     dm_user_id: string | null,
+    guild_id?: string | null,
     tag_ids: Array<string>,
     server_id: string,
   }

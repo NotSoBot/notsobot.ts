@@ -19,6 +19,7 @@ import {
 import GuildSettingsStore from '../../../stores/guildsettings';
 import VoiceNode from '../../../voicenode';
 import { Translator } from '../../i18n';
+import { UpsellFeatures, recordUpsell } from '../../../usageevents';
 
 
 // the api's queue limit for premium servers (100 otherwise), and for ones with a max member's slot, the most
@@ -269,7 +270,11 @@ export async function musicPremiumUpsell(
 ): Promise<string> {
   const text = translate('errors.upsell.premium_server');
   const skuId = await getPremiumUpsellSku(context, DiscordSkuIds.USER_NOTSOPREMIUM_PLUS);
-  return `-# ${(skuId) ? linkPremiumSkuName(context, text, skuId) : text}`;
+  if (!skuId) {
+    return `-# ${text}`;
+  }
+  recordUpsell(context, UpsellFeatures.MUSIC_PREMIUM_SERVER);
+  return `-# ${linkPremiumSkuName(context, text, skuId)}`;
 }
 
 // a premium server perk refused, with `musicPremiumUpsell` under it

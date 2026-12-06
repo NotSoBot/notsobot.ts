@@ -60,6 +60,7 @@ import { RestOptions, RestResponsesRaw } from '../api/types';
 import { InteractionCommandMetadata } from '../commands/interactions/basecommand';
 import { CommandMetadata } from '../commands/prefixed/basecommand';
 import { CommandResults, JobRun, JobRunStates, getRunErrorResult, setCommandResult } from '../commandresults';
+import { UpsellFeatures, recordUpsell } from '../usageevents';
 import {
   CodeLanguages,
   CodeLanguagesToName,
@@ -2344,7 +2345,7 @@ async function replyJobTimedOut(
   const skuId = (job.queue === 'free') ? await getPremiumUpsellSku(context, DiscordSkuIds.USER_NOTSOPREMIUM) : null;
   return replyError(context, {
     description: warning(jobTimedOutText(translate, job)),
-    upsell: (skuId) ? {skuId, text: translate('errors.upsell.job_time')} : null,
+    upsell: (skuId) ? {feature: UpsellFeatures.JOB_TIME, skuId, text: translate('errors.upsell.job_time')} : null,
   });
 }
 
@@ -2628,6 +2629,11 @@ function jobTimedOutText(translate: Translator['translate'], job: RestResponsesR
 }
 
 
+// waiting far back in the free queue, its status says premium has its own line
+function isJobQueueUpsell(job: RestResponsesRaw.JobResponse): boolean {
+  return job.status === 'queued' && job.queue === 'free' && job.position !== undefined && JOB_QUEUE_UPSELL_POSITION <= job.position + 1;
+}
+
 // the line under the thinking text: its place while it waits in its queue, then its tier and a live countdown to its
 // time limit (from `startedAt`, when we first saw it running), with "downloading" in front while it still is
 function jobStatusText(
@@ -2640,7 +2646,7 @@ function jobStatusText(
       return null;
     }
     const position = (job.position + 1).toLocaleString();
-    if (job.queue === 'free' && JOB_QUEUE_UPSELL_POSITION <= job.position + 1) {
+    if (isJobQueueUpsell(job)) {
       return translate('media.job_queued.free_upsell', {position});
     }
     return translate(`media.job_queued.${job.queue}`, {position});
@@ -2845,6 +2851,11 @@ export async function jobReply(
     cancelJob(context, job.id);
     throw error;
   }
+  // the free queue's upsell counts once a job, however many of its status edits still show it
+  let queueUpsellShown = isJobQueueUpsell(job);
+  if (queueUpsellShown) {
+    recordUpsell(context, UpsellFeatures.JOB_QUEUE);
+  }
   // the reply's edit times we made ourselves (showing its status), any other edit means it was taken over
   const ownEditedAtUnix = new Set([message && message.editedAtUnix]);
 
@@ -2909,6 +2920,10 @@ export async function jobReply(
         const edited = await replyThinking(context, thinkingText, statusText);
         if (edited) {
           ownEditedAtUnix.add(edited.editedAtUnix);
+        }
+        if (!queueUpsellShown && isJobQueueUpsell(refreshedJob)) {
+          queueUpsellShown = true;
+          recordUpsell(context, UpsellFeatures.JOB_QUEUE);
         }
       }
       keepPolling = true;
@@ -4953,6 +4968,10 @@ async function addPrefixSlashTip(context: Command.Context, options: Command.Edit
   if (context.metadata && context.metadata.skipPrefixSlashTip) {
     return options;
   }
+  // discord refuses any content on voice messages ("Voice messages do not support additional content")
+  if (options.flags && (options.flags & MessageFlags.IS_VOICE_MESSAGE) === MessageFlags.IS_VOICE_MESSAGE) {
+    return options;
+  }
   const prefixSlashTip = await getPrefixSlashTip(context);
   if (!prefixSlashTip) {
     return options;
@@ -5004,6 +5023,10 @@ async function addSelectedMediaUsedLine<T extends Command.EditOrReply | Structur
   options: T,
 ): Promise<T> {
   if (!context.metadata || !context.metadata.selectedMediaUsed) {
+    return options;
+  }
+  // discord refuses any content on voice messages ("Voice messages do not support additional content")
+  if (options.flags && (options.flags & MessageFlags.IS_VOICE_MESSAGE) === MessageFlags.IS_VOICE_MESSAGE) {
     return options;
   }
   const line = getSelectedMediaUsedLine(context, await getTranslator(context));

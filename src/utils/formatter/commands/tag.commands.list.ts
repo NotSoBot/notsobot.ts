@@ -5,17 +5,46 @@ import { fetchGuildTagsCommands, fetchUserTagsCommands } from '../../../api';
 import { getTranslator } from '../../i18n';
 import { RestResponsesRaw } from '../../../api/types';
 import { EmbedColors } from '../../../constants';
+import TagCustomSlashListener from '../../../listeners/tagcustomslash';
 import {
   DisplayPayload,
   Paginator,
   chunkArray,
   displayReply,
 } from '../../../utils';
+import {
+  MAX_GUILD_TAG_SLASH_COMMANDS,
+  getLocalGuildSlashInfo,
+  getReservedGlobalSlashNames,
+  planDesiredGuildTagSlashCommands,
+} from '../../../utils/tagslashcommands';
 
 
 export const COMMAND_ID = 'tag.commands.list';
 
 export const RESULTS_PER_PAGE = 28;
+const MAX_EMBED_FIELD_VALUE_LENGTH = 1024;
+
+
+function joinTagCommandLines(
+  rows: Array<{base: string, compact: string, full: string}>,
+): string {
+  const full = rows.map((row) => row.full).join('\n');
+  if (full.length <= MAX_EMBED_FIELD_VALUE_LENGTH) {
+    return full;
+  }
+  const lines = rows.map((row) => row.full);
+  for (let i = rows.length - 1; i >= 0 && lines.join('\n').length > MAX_EMBED_FIELD_VALUE_LENGTH; i--) {
+    lines[i] = rows[i].compact;
+  }
+  if (lines.join('\n').length <= MAX_EMBED_FIELD_VALUE_LENGTH) {
+    return lines.join('\n');
+  }
+  for (let i = rows.length - 1; i >= 0 && lines.join('\n').length > MAX_EMBED_FIELD_VALUE_LENGTH; i--) {
+    lines[i] = rows[i].base;
+  }
+  return lines.join('\n').slice(0, MAX_EMBED_FIELD_VALUE_LENGTH);
+}
 
 
 export interface CommandArgs {
@@ -34,6 +63,27 @@ export async function createMessage(
   const fetchTags = (showMeOnly) ? fetchUserTagsCommands : fetchGuildTagsCommands;
 
   const { count, tags } = await fetchTags(context, serverId);
+
+  const slugByTagId = new Map<string, string>();
+  if (!showMeOnly && context.guildId) {
+    if (tags.length && !TagCustomSlashListener.hasSyncedGuild(context.guildId)) {
+      const cluster = context.client.cluster || context.client;
+      TagCustomSlashListener.scheduleSync(cluster, context.guildId, 0, {isBackfill: true});
+    }
+    const interactionClient = context.interactionCommandClient || context.client.interactionCommandClient;
+    const reservedNames = getReservedGlobalSlashNames(interactionClient);
+    const localGuild = getLocalGuildSlashInfo(interactionClient, context.guildId);
+    const desired = planDesiredGuildTagSlashCommands(tags, {
+      maxCommands: MAX_GUILD_TAG_SLASH_COMMANDS - localGuild.count,
+      preservedGuildNames: localGuild.names,
+      reservedNames,
+    });
+    for (const item of desired) {
+      for (const leaf of item.leaves) {
+        slugByTagId.set(leaf.tag.id, leaf.fullName);
+      }
+    }
+  }
 
   const pages = chunkArray<RestResponsesRaw.Tag>(tags, RESULTS_PER_PAGE);
   if (pages.length) {
@@ -64,15 +114,20 @@ export async function createMessage(
 
         {
           for (let i = 0; i < page.length; i += RESULTS_PER_PAGE / 2) {
-            const description: Array<string> = [];
+            const rows: Array<{base: string, compact: string, full: string}> = [];
 
             const section = page.slice(i, i + RESULTS_PER_PAGE / 2);
             for (let x = 0; x < section.length; x++) {
               const tag = section[x];
-              description.push(`**${(i + x + 1) + ((pageNumber - 1) * RESULTS_PER_PAGE)}**. ${Markup.escape.all(tag.name)}`);
+              const base = `**${(i + x + 1) + ((pageNumber - 1) * RESULTS_PER_PAGE)}**. ${Markup.escape.all(tag.name)}`;
+              const slug = slugByTagId.get(tag.id);
+              const synced = (!showMeOnly && context.guildId) ? TagCustomSlashListener.getSyncedCommand(context.guildId, tag.id) : null;
+              const compact = (slug) ? `${base} (\`/${slug}\`)` : base;
+              const full = (synced) ? `${base} (</${synced.name}:${synced.id}>)` : compact;
+              rows.push({base, compact, full});
             }
 
-            payload.fields!.push({inline: true, name: '\u200b', value: description.join('\n')});
+            payload.fields!.push({inline: true, name: '\u200b', value: joinTagCommandLines(rows)});
           }
         }
 
