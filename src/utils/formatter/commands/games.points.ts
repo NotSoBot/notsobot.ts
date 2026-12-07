@@ -48,7 +48,11 @@ export const GAME_NAMES: Record<GamePointsGames, TranslationKey> = {
   [GamePointsGames.BINGO]: 'games_points.game.bingo',
   [GamePointsGames.PIP_POND]: 'games_points.game.pip_pond',
   [GamePointsGames.REALM_TABLE]: 'games_points.game.realm_table',
+  [GamePointsGames.LETTER_HEAP]: 'games_points.game.letter_heap',
 };
+
+// games only NotSoBot's owners play for now (the api's `LETTER_HEAP_PUBLIC`): their line shows only when an owner asks
+const OWNERS_ONLY_GAMES: ReadonlySet<GamePointsGames> = new Set([GamePointsGames.LETTER_HEAP]);
 
 // the table games score by result (a win, tie or loss, or a place), so their best score says nothing
 const FIXED_SCORE_GAMES: Array<GamePointsGames> = [
@@ -450,6 +454,23 @@ function displayGameStats(
         details.push(displayDetail(translate('games_points.stats.word_duel_fastest_solve'), translate('games_points.stats.seconds', {seconds})));
       }
     }; break;
+    case GamePointsGames.LETTER_HEAP: {
+      details.push(
+        count('games_points.stats.letter_heap_rounds_won', stats.rounds_won),
+        count('games_points.stats.letter_heap_wrong_calls', stats.wrong_calls),
+        (stats.longest_word) ? displayDetail(
+          translate('games_points.stats.longest_word'),
+          Markup.escape.all(stats.longest_word),
+        ) : null,
+      );
+      if (stats.fastest_out_ms !== undefined) {
+        const seconds = (stats.fastest_out_ms / 1000).toLocaleString(language, {
+          maximumFractionDigits: 1,
+          minimumFractionDigits: 1,
+        });
+        details.push(displayDetail(translate('games_points.stats.letter_heap_fastest_out'), translate('games_points.stats.seconds', {seconds})));
+      }
+    }; break;
     case GamePointsGames.HANGMAN: {
       details.push(
         count('games_points.stats.hangman_words_solved', stats.words_solved),
@@ -538,7 +559,11 @@ export async function createMessage(
   const user = args.user;
   const response = await fetchGamePointsUser(context, user.id, {guildId: context.guildId});
   // a game shows with points or a recorded game (one played to its end can give 0 points)
+  const owner = context.client.isOwner(context.userId);
   const games = (Object.keys(GAME_NAMES) as Array<GamePointsGames>).filter((game) => {
+    if (OWNERS_ONLY_GAMES.has(game) && !owner) {
+      return false;
+    }
     return response.games[game] || response.stats[game].games;
   });
   const achievementsCount = response.achievements?.length ?? 0;

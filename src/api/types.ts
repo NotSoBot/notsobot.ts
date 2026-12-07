@@ -3839,6 +3839,13 @@ export namespace RestResponsesRaw {
       fewest_guesses?: number,
       fastest_solve_ms?: number,
       clean_rounds?: number,
+      // letter heap: rounds won (a valid Out), wrong calls, fastest Out (ms from the round's start), rounds won with no
+      // wrong call, rounds won with eight in it (longest_word above)
+      rounds_won?: number,
+      wrong_calls?: number,
+      fastest_out_ms?: number,
+      clean_outs?: number,
+      full_room_outs?: number,
       // hangman: words solved, zero-mistake solves, bold solves (>=2 hidden unique), letters hit, best streak (also used elsewhere), stumped words
       perfect_solves?: number,
       bold_solves?: number,

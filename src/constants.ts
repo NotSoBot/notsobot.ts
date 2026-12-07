@@ -1488,6 +1488,8 @@ export enum GamePointsGames {
   BINGO = 'bingo',
   PIP_POND = 'pip_pond',
   REALM_TABLE = 'realm_table',
+  // owners only for now (the api's `letter_heap.LETTER_HEAP_PUBLIC`): its line shows only to an owner, `OWNERS_ONLY_GAMES`
+  LETTER_HEAP = 'letter_heap',
 }
 
 // the api's `DAILY_POINTS_CAP`, the most points a user gets from one game in a utc day
