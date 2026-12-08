@@ -49,10 +49,72 @@ export const GAME_NAMES: Record<GamePointsGames, TranslationKey> = {
   [GamePointsGames.PIP_POND]: 'games_points.game.pip_pond',
   [GamePointsGames.REALM_TABLE]: 'games_points.game.realm_table',
   [GamePointsGames.LETTER_HEAP]: 'games_points.game.letter_heap',
+  [GamePointsGames.CROSSINGS]: 'games_points.game.crossings',
+  [GamePointsGames.IMAGINE]: 'games_points.game.imagine',
+  [GamePointsGames.CUE_CARDS]: 'games_points.game.cue_cards',
+  [GamePointsGames.KONO]: 'games_points.game.kono',
+  [GamePointsGames.GO_FISH]: 'games_points.game.go_fish',
+  [GamePointsGames.SUNGKA]: 'games_points.game.sungka',
+  [GamePointsGames.PRESIDENT]: 'games_points.game.president',
+  [GamePointsGames.BIG_TWO]: 'games_points.game.big_two',
+  [GamePointsGames.TIEN_LEN]: 'games_points.game.tien_len',
+  [GamePointsGames.WHIST]: 'games_points.game.whist',
+  [GamePointsGames.HEARTS]: 'games_points.game.hearts',
+  [GamePointsGames.SPADES]: 'games_points.game.spades',
+  [GamePointsGames.EUCHRE]: 'games_points.game.euchre',
+  [GamePointsGames.TARNEEB]: 'games_points.game.tarneeb',
+  [GamePointsGames.TRIX]: 'games_points.game.trix',
+  [GamePointsGames.BRISCOLA]: 'games_points.game.briscola',
+  [GamePointsGames.SUECA]: 'games_points.game.sueca',
+  [GamePointsGames.TUTE]: 'games_points.game.tute',
+  [GamePointsGames.TWENTY_NINE]: 'games_points.game.twenty_nine',
+  [GamePointsGames.TRUCO]: 'games_points.game.truco',
+  [GamePointsGames.BELOTE]: 'games_points.game.belote',
+  [GamePointsGames.SKAT]: 'games_points.game.skat',
+  [GamePointsGames.RUMMY]: 'games_points.game.rummy',
+  [GamePointsGames.CHINCHON]: 'games_points.game.chinchon',
+  [GamePointsGames.CANASTA]: 'games_points.game.canasta',
+  [GamePointsGames.BURACO]: 'games_points.game.buraco',
+  [GamePointsGames.SCOPA]: 'games_points.game.scopa',
+  [GamePointsGames.CRIBBAGE]: 'games_points.game.cribbage',
+  [GamePointsGames.STAR_HOP]: 'games_points.game.star_hop',
+  [GamePointsGames.XIANGQI]: 'games_points.game.xiangqi',
+  [GamePointsGames.PRESS_RUN]: 'games_points.game.press_run',
+  [GamePointsGames.PAI_GOW]: 'games_points.game.pai_gow',
+  [GamePointsGames.BACCARAT]: 'games_points.game.baccarat',
+  [GamePointsGames.ANDAR_BAHAR]: 'games_points.game.andar_bahar',
+  [GamePointsGames.TEEN_PATTI]: 'games_points.game.teen_patti',
+  [GamePointsGames.STUMP]: 'games_points.game.stump',
+  [GamePointsGames.CHEAT]: 'games_points.game.cheat',
+  [GamePointsGames.PALACE]: 'games_points.game.palace',
+  [GamePointsGames.DOU_DIZHU]: 'games_points.game.dou_dizhu',
+  [GamePointsGames.SPOONS]: 'games_points.game.spoons',
+  [GamePointsGames.SPEED]: 'games_points.game.speed',
+  [GamePointsGames.GATE_RUSH]: 'games_points.game.gate_rush',
+  [GamePointsGames.SLAP_STACK]: 'games_points.game.slap_stack',
+  [GamePointsGames.WAR]: 'games_points.game.war',
+  [GamePointsGames.OLD_MAID]: 'games_points.game.old_maid',
 };
 
-// games only NotSoBot's owners play for now (the api's `LETTER_HEAP_PUBLIC`): their line shows only when an owner asks
-const OWNERS_ONLY_GAMES: ReadonlySet<GamePointsGames> = new Set([GamePointsGames.LETTER_HEAP]);
+// games only NotSoBot's owners play for now: their line shows only when an owner asks
+const OWNERS_ONLY_GAMES: ReadonlySet<GamePointsGames> = new Set([
+  GamePointsGames.IMAGINE,
+  GamePointsGames.CUE_CARDS,
+  GamePointsGames.TARNEEB,
+  GamePointsGames.TRIX,
+  GamePointsGames.BRISCOLA,
+  GamePointsGames.SUECA,
+  GamePointsGames.TUTE,
+  GamePointsGames.TWENTY_NINE,
+  GamePointsGames.BELOTE,
+  GamePointsGames.SKAT,
+  GamePointsGames.CANASTA,
+  GamePointsGames.BURACO,
+  GamePointsGames.STUMP,
+  GamePointsGames.SPEED,
+  GamePointsGames.GATE_RUSH,
+  GamePointsGames.SLAP_STACK,
+]);
 
 // the table games score by result (a win, tie or loss, or a place), so their best score says nothing
 const FIXED_SCORE_GAMES: Array<GamePointsGames> = [
@@ -85,6 +147,48 @@ const FIXED_SCORE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.BINGO,
   GamePointsGames.PIP_POND,
   GamePointsGames.REALM_TABLE,
+  GamePointsGames.CROSSINGS,
+  GamePointsGames.KONO,
+  GamePointsGames.GO_FISH,
+  GamePointsGames.SUNGKA,
+  GamePointsGames.PRESIDENT,
+  GamePointsGames.BIG_TWO,
+  GamePointsGames.TIEN_LEN,
+  GamePointsGames.WHIST,
+  GamePointsGames.HEARTS,
+  GamePointsGames.SPADES,
+  GamePointsGames.EUCHRE,
+  GamePointsGames.TARNEEB,
+  GamePointsGames.TRIX,
+  GamePointsGames.BRISCOLA,
+  GamePointsGames.SUECA,
+  GamePointsGames.TUTE,
+  GamePointsGames.TWENTY_NINE,
+  GamePointsGames.TRUCO,
+  GamePointsGames.BELOTE,
+  GamePointsGames.SKAT,
+  GamePointsGames.RUMMY,
+  GamePointsGames.CHINCHON,
+  GamePointsGames.CANASTA,
+  GamePointsGames.BURACO,
+  GamePointsGames.SCOPA,
+  GamePointsGames.CRIBBAGE,
+  GamePointsGames.STAR_HOP,
+  GamePointsGames.XIANGQI,
+  GamePointsGames.PAI_GOW,
+  GamePointsGames.BACCARAT,
+  GamePointsGames.ANDAR_BAHAR,
+  GamePointsGames.TEEN_PATTI,
+  GamePointsGames.STUMP,
+  GamePointsGames.CHEAT,
+  GamePointsGames.PALACE,
+  GamePointsGames.DOU_DIZHU,
+  GamePointsGames.SPOONS,
+  GamePointsGames.SPEED,
+  GamePointsGames.GATE_RUSH,
+  GamePointsGames.SLAP_STACK,
+  GamePointsGames.WAR,
+  GamePointsGames.OLD_MAID,
 ];
 
 export interface CommandArgs {
@@ -92,7 +196,7 @@ export interface CommandArgs {
 }
 
 // the games whose record reads by place (Spill's, Dominoes', Okey's and Dots & Boxes' 2-4 players, Durak's, Crazy
-// Eights' and Poker's 2-6, the api's `places`), first to sixth
+// Eights' and Poker's 2-6, Spoons' and Stump's 2-8, the api's `places`), first to eighth
 const PLACE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.SPILL,
   GamePointsGames.DURAK,
@@ -105,6 +209,42 @@ const PLACE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.BACKWATER,
   GamePointsGames.MAHJONG_HK,
   GamePointsGames.RIICHI,
+  GamePointsGames.BOWLING,
+  GamePointsGames.CROSSINGS,
+  GamePointsGames.GO_FISH,
+  GamePointsGames.PRESIDENT,
+  GamePointsGames.BIG_TWO,
+  GamePointsGames.TIEN_LEN,
+  GamePointsGames.WHIST,
+  GamePointsGames.HEARTS,
+  GamePointsGames.SPADES,
+  GamePointsGames.EUCHRE,
+  GamePointsGames.TARNEEB,
+  GamePointsGames.TRIX,
+  GamePointsGames.BRISCOLA,
+  GamePointsGames.SUECA,
+  GamePointsGames.TUTE,
+  GamePointsGames.TWENTY_NINE,
+  GamePointsGames.TRUCO,
+  GamePointsGames.BELOTE,
+  GamePointsGames.SKAT,
+  GamePointsGames.RUMMY,
+  GamePointsGames.CHINCHON,
+  GamePointsGames.CANASTA,
+  GamePointsGames.BURACO,
+  GamePointsGames.SCOPA,
+  GamePointsGames.STAR_HOP,
+  GamePointsGames.PAI_GOW,
+  GamePointsGames.BACCARAT,
+  GamePointsGames.ANDAR_BAHAR,
+  GamePointsGames.TEEN_PATTI,
+  GamePointsGames.STUMP,
+  GamePointsGames.CHEAT,
+  GamePointsGames.PALACE,
+  GamePointsGames.DOU_DIZHU,
+  GamePointsGames.SPOONS,
+  GamePointsGames.SLAP_STACK,
+  GamePointsGames.OLD_MAID,
 ];
 const PLACE_KEYS: Array<TranslationKey> = [
   'games_points.record.place_1',
@@ -113,6 +253,8 @@ const PLACE_KEYS: Array<TranslationKey> = [
   'games_points.record.place_4',
   'games_points.record.place_5',
   'games_points.record.place_6',
+  'games_points.record.place_7',
+  'games_points.record.place_8',
 ];
 // Poker showdown hand category id (0..9, `poker_hands.CATEGORIES`)
 const POKER_HAND_KEYS: Array<TranslationKey> = [
@@ -126,6 +268,15 @@ const POKER_HAND_KEYS: Array<TranslationKey> = [
   'games_points.stats.poker_hand_four_of_a_kind',
   'games_points.stats.poker_hand_straight_flush',
   'games_points.stats.poker_hand_royal_flush',
+];
+// Teen Patti hand category id (0..5, `teen_patti_hands.CATEGORIES`)
+const TEEN_PATTI_HAND_KEYS: Array<TranslationKey> = [
+  'games_points.stats.poker_hand_high_card',
+  'games_points.stats.poker_hand_pair',
+  'games_points.stats.teen_patti_hand_colour',
+  'games_points.stats.teen_patti_hand_sequence',
+  'games_points.stats.teen_patti_hand_pure_sequence',
+  'games_points.stats.teen_patti_hand_trail',
 ];
 
 // a game's record on one line, like `12W • 5L • 1T • 2 left • 63% wins • streak 3 (best 7)`: wins/losses once a game
@@ -471,6 +622,17 @@ function displayGameStats(
         details.push(displayDetail(translate('games_points.stats.letter_heap_fastest_out'), translate('games_points.stats.seconds', {seconds})));
       }
     }; break;
+    case GamePointsGames.CROSSINGS: {
+      details.push(
+        count('games_points.stats.crossings_best_play', stats.best_play),
+        count('games_points.stats.crossings_highest_game', stats.highest_game),
+        (stats.longest_word) ? displayDetail(
+          translate('games_points.stats.longest_word'),
+          Markup.escape.all(stats.longest_word),
+        ) : null,
+        count('games_points.stats.crossings_seven_tile_plays', stats.seven_tile_plays),
+      );
+    }; break;
     case GamePointsGames.HANGMAN: {
       details.push(
         count('games_points.stats.hangman_words_solved', stats.words_solved),
@@ -528,6 +690,408 @@ function displayGameStats(
         count('games_points.stats.star_cluster_ball_best_match', stats.best_match),
       );
     }; break;
+    case GamePointsGames.IMAGINE: {
+      details.push(
+        count('games_points.stats.imagine_votes', stats.votes),
+        count('games_points.stats.letter_heap_rounds_won', stats.round_wins),
+        count('games_points.stats.imagine_entries', stats.entries),
+      );
+    }; break;
+    case GamePointsGames.CUE_CARDS: {
+      details.push(
+        count('games_points.stats.letter_heap_rounds_won', stats.round_wins),
+        count('games_points.stats.imagine_votes', stats.votes),
+        count('games_points.stats.cue_cards_write_ins', stats.write_ins),
+      );
+    }; break;
+    case GamePointsGames.KONO: {
+      details.push(
+        count('games_points.stats.moves', stats.moves),
+        count('games_points.stats.fastest_win', stats.fastest_win),
+        count('games_points.stats.pieces_taken', stats.captures),
+        count('games_points.stats.kono_blocked_wins', stats.blocked_wins),
+        count('games_points.stats.kono_count_out_wins', stats.count_out_wins),
+        count('games_points.stats.games_won', stats.games_won),
+      );
+    }; break;
+    case GamePointsGames.GO_FISH: {
+      details.push(
+        count('games_points.stats.go_fish_books', stats.books),
+        count('games_points.stats.go_fish_big_catches', stats.big_catches),
+        count('games_points.stats.go_fish_best_books', stats.best_books),
+      );
+    }; break;
+    case GamePointsGames.SUNGKA: {
+      details.push(
+        count('games_points.stats.sungka_best_capture', stats.best_capture),
+        count('games_points.stats.sungka_longest_chain', stats.longest_chain),
+        count('games_points.stats.sungka_best_run', stats.best_run),
+        count('games_points.stats.best_margin', stats.best_margin),
+        count('games_points.stats.sungka_holes_burnt', stats.holes_burnt),
+        count('games_points.stats.games_won', stats.games_won),
+        count('games_points.stats.fastest_win', stats.fastest_win),
+      );
+    }; break;
+    case GamePointsGames.PRESIDENT: {
+      details.push(
+        count('games_points.stats.president_hands_first', stats.hands_first),
+        count('games_points.stats.president_hands_last', stats.hands_last),
+        count('games_points.stats.president_revolutions', stats.revolutions),
+      );
+    }; break;
+    case GamePointsGames.BIG_TWO: {
+      details.push(
+        count('games_points.stats.hands_won', stats.hands_won),
+        count('games_points.stats.big_two_five_card_hands', stats.five_card_hands),
+      );
+    }; break;
+    case GamePointsGames.TIEN_LEN: {
+      details.push(
+        count('games_points.stats.hands_won', stats.hands_won),
+        count('games_points.stats.tien_len_chops', stats.chops),
+        count('games_points.stats.tien_len_instant_wins', stats.instant_wins),
+      );
+    }; break;
+    case GamePointsGames.WHIST: {
+      details.push(
+        count('games_points.stats.tricks_taken', stats.tricks_taken),
+        count('games_points.stats.match_wins', stats.match_wins),
+        count('games_points.stats.games_won', stats.games_won),
+      );
+    }; break;
+    case GamePointsGames.SPADES: {
+      details.push(
+        count('games_points.stats.tricks_taken', stats.tricks_taken),
+        count('games_points.stats.match_wins', stats.match_wins),
+        count('games_points.stats.spades_nils_made', stats.nils_made),
+        count('games_points.stats.spades_bags_taken', stats.bags_taken),
+      );
+    }; break;
+    case GamePointsGames.HEARTS: {
+      details.push(
+        count('games_points.stats.hearts_moons_shot', stats.moons_shot),
+        count('games_points.stats.hearts_queens_dodged', stats.queens_dodged),
+      );
+    }; break;
+    case GamePointsGames.EUCHRE: {
+      details.push(
+        count('games_points.stats.tricks_taken', stats.tricks_taken),
+        count('games_points.stats.match_wins', stats.match_wins),
+        count('games_points.stats.euchre_marches', stats.marches),
+        count('games_points.stats.euchre_loners', stats.loners),
+      );
+    }; break;
+    case GamePointsGames.TARNEEB: {
+      details.push(
+        count('games_points.stats.tricks_taken', stats.tricks_taken),
+        count('games_points.stats.match_wins', stats.match_wins),
+        count('games_points.stats.tarneeb_top_bid_made', stats.top_bid_made),
+      );
+    }; break;
+    case GamePointsGames.TRIX: {
+      details.push(
+        count('games_points.stats.tricks_taken', stats.tricks_taken),
+        count('games_points.stats.match_wins', stats.match_wins),
+        count('games_points.stats.trix_wins', stats.trix_wins),
+        count('games_points.stats.trix_kingdoms_won', stats.kingdoms_won),
+      );
+    }; break;
+    case GamePointsGames.BRISCOLA: {
+      details.push(
+        count('games_points.stats.tricks_taken', stats.tricks_taken),
+        count('games_points.stats.match_wins', stats.match_wins),
+        count('games_points.stats.hands_won', stats.hands_won),
+      );
+    }; break;
+    case GamePointsGames.SUECA: {
+      details.push(
+        count('games_points.stats.tricks_taken', stats.tricks_taken),
+        count('games_points.stats.match_wins', stats.match_wins),
+        count('games_points.stats.sueca_marks', stats.marks),
+        count('games_points.stats.sueca_bandeiras', stats.bandeiras),
+      );
+    }; break;
+    case GamePointsGames.TUTE: {
+      details.push(
+        count('games_points.stats.tricks_taken', stats.tricks_taken),
+        count('games_points.stats.match_wins', stats.match_wins),
+        count('games_points.stats.hands_won', stats.hands_won),
+        count('games_points.stats.tute_cantes', stats.cantes),
+        count('games_points.stats.tute_tutes', stats.tutes),
+      );
+    }; break;
+    case GamePointsGames.TRUCO: {
+      details.push(
+        count('games_points.stats.tricks_taken', stats.tricks_taken),
+        count('games_points.stats.match_wins', stats.match_wins),
+        count('games_points.stats.hands_won', stats.hands_won),
+        count('games_points.stats.truco_trucos_won', stats.trucos_won),
+        count('games_points.stats.truco_envidos_won', stats.envidos_won),
+        count('games_points.stats.truco_best_envido', stats.best_envido),
+      );
+    }; break;
+    case GamePointsGames.TWENTY_NINE: {
+      details.push(
+        count('games_points.stats.tricks_taken', stats.tricks_taken),
+        count('games_points.stats.match_wins', stats.match_wins),
+        count('games_points.stats.bids_made', stats.bids_made),
+        count('games_points.stats.twenty_nine_pairs', stats.pairs),
+      );
+    }; break;
+    case GamePointsGames.BELOTE: {
+      details.push(
+        count('games_points.stats.tricks_taken', stats.tricks_taken),
+        count('games_points.stats.match_wins', stats.match_wins),
+        count('games_points.stats.belote_contracts_made', stats.contracts_made),
+        count('games_points.stats.belote_capots', stats.capots),
+      );
+    }; break;
+    case GamePointsGames.SKAT: {
+      details.push(
+        count('games_points.stats.tricks_taken', stats.tricks_taken),
+        count('games_points.stats.match_wins', stats.match_wins),
+        count('games_points.stats.games_won', stats.games_won),
+        count('games_points.stats.skat_grands_won', stats.grands_won),
+      );
+    }; break;
+    case GamePointsGames.RUMMY: {
+      details.push(
+        count('games_points.stats.hands_won', stats.hands_won),
+        count('games_points.stats.rummy_gins', stats.gins),
+        count('games_points.stats.rummy_undercuts', stats.undercuts),
+        count('games_points.stats.rummy_knocks', stats.knocks),
+        count('games_points.stats.rummy_best_hand', stats.best_hand),
+        count('games_points.stats.rummy_cards_dug', stats.cards_dug),
+        count('games_points.stats.rummy_declarations', stats.declarations),
+        count('games_points.stats.rummy_pools_won', stats.pools_won),
+        count('games_points.stats.rummy_drops', stats.drops),
+      );
+    }; break;
+    case GamePointsGames.CHINCHON: {
+      details.push(
+        count('games_points.stats.hands_won', stats.hands_won),
+        count('games_points.stats.chinchon_closes', stats.closes),
+        count('games_points.stats.chinchon_minus_tens', stats.minus_tens),
+        count('games_points.stats.chinchon_chinchons', stats.chinchons),
+      );
+    }; break;
+    case GamePointsGames.CANASTA: {
+      details.push(
+        count('games_points.stats.hands_won', stats.hands_won),
+        count('games_points.stats.clean_canastas', stats.clean_canastas),
+        count('games_points.stats.mixed_canastas', stats.mixed_canastas),
+        count('games_points.stats.went_out', stats.went_out),
+        count('games_points.stats.canasta_red_threes', stats.red_threes),
+      );
+    }; break;
+    case GamePointsGames.BURACO: {
+      details.push(
+        count('games_points.stats.hands_won', stats.hands_won),
+        count('games_points.stats.clean_canastas', stats.clean_canastas),
+        count('games_points.stats.buraco_dirty_canastas', stats.dirty_canastas),
+        count('games_points.stats.went_out', stats.went_out),
+        count('games_points.stats.buraco_mortos', stats.mortos),
+      );
+    }; break;
+    case GamePointsGames.SCOPA: {
+      details.push(
+        count('games_points.stats.scopa_sweeps', stats.sweeps),
+        count('games_points.stats.scopa_settebelli', stats.settebelli),
+        count('games_points.stats.scopa_primiera_won', stats.primiera_won),
+        count('games_points.stats.scopa_games', stats.scopa_games),
+        count('games_points.stats.escoba_games', stats.escoba_games),
+      );
+    }; break;
+    case GamePointsGames.CRIBBAGE: {
+      details.push(
+        count('games_points.stats.rummy_best_hand', stats.best_hand),
+        count('games_points.stats.cribbage_best_peg', stats.best_peg),
+        count('games_points.stats.cribbage_peg_points', stats.peg_points),
+        count('games_points.stats.cribbage_skunks', stats.skunks),
+      );
+    }; break;
+    case GamePointsGames.STAR_HOP: {
+      details.push(
+        count('games_points.stats.moves', stats.moves),
+        count('games_points.stats.fastest_win', stats.fastest_win),
+        count('games_points.stats.star_hop_hops', stats.hops),
+        count('games_points.stats.best_chain', stats.best_chain),
+        count('games_points.stats.star_hop_finishes', stats.finishes),
+      );
+    }; break;
+    case GamePointsGames.XIANGQI: {
+      details.push(
+        count('games_points.stats.pieces_taken', stats.captures),
+        count('games_points.stats.chess_checks', stats.checks),
+        count('games_points.stats.chess_checkmates', stats.checkmates),
+        count('games_points.stats.xiangqi_reveals', stats.reveals),
+        count('games_points.stats.fastest_win', stats.fastest_win),
+      );
+    }; break;
+    case GamePointsGames.PRESS_RUN: {
+      details.push(
+        count('games_points.stats.press_run_races_won', stats.races_won),
+        count('games_points.stats.press_run_races_finished', stats.races_finished),
+        (stats.races_finished && stats.wpm_total !== undefined)
+          ? count('games_points.stats.press_run_avg_wpm', Math.round(stats.wpm_total / stats.races_finished))
+          : null,
+        count('games_points.stats.press_run_best_wpm', stats.best_wpm),
+        count('games_points.stats.press_run_perfect_races', stats.perfect_races),
+        count('games_points.stats.press_run_words_typed', stats.words_typed),
+      );
+    }; break;
+    case GamePointsGames.PAI_GOW: {
+      details.push(
+        count('games_points.stats.hands_won', stats.hands_won),
+        count('games_points.stats.pushes', stats.pushes),
+        count('games_points.stats.pai_gow_copies_lost', stats.copies_lost),
+        count('games_points.stats.pai_gow_pairs_made', stats.pairs_made),
+        count('games_points.stats.pai_gow_gee_joon', stats.gee_joon),
+        count('games_points.stats.pai_gow_five_aces', stats.five_aces),
+        count('games_points.stats.best_stack', stats.best_stack),
+        count('games_points.stats.hands_as_banker', stats.hands_as_banker),
+      );
+    }; break;
+    case GamePointsGames.BACCARAT: {
+      details.push(
+        count('games_points.stats.hands_won', stats.hands_won),
+        count('games_points.stats.baccarat_ties_won', stats.ties_won),
+        count('games_points.stats.baccarat_naturals_won', stats.naturals_won),
+        count('games_points.stats.best_stack', stats.best_stack),
+        count('games_points.stats.hands_as_banker', stats.hands_as_banker),
+      );
+    }; break;
+    case GamePointsGames.ANDAR_BAHAR: {
+      details.push(
+        count('games_points.stats.hands_won', stats.hands_won),
+        count('games_points.stats.andar_bahar_first_card_wins', stats.first_card_wins),
+        count('games_points.stats.andar_bahar_longest_deal', stats.longest_deal),
+        count('games_points.stats.best_stack', stats.best_stack),
+        count('games_points.stats.hands_as_banker', stats.hands_as_banker),
+      );
+    }; break;
+    case GamePointsGames.TEEN_PATTI: {
+      const bestHandKey = (stats.best_hand !== undefined) ? TEEN_PATTI_HAND_KEYS[stats.best_hand] : undefined;
+      details.push(
+        count('games_points.stats.hands_won', stats.hands_won),
+        count('games_points.stats.teen_patti_shows_won', stats.shows_won),
+        count('games_points.stats.teen_patti_sideshows_won', stats.sideshows_won),
+        count('games_points.stats.teen_patti_trails', stats.trails),
+        (bestHandKey) ? displayDetail(translate('games_points.stats.poker_best_hand'), translate(bestHandKey)) : null,
+        count('games_points.stats.teen_patti_blind_wins', stats.blind_wins),
+      );
+    }; break;
+    case GamePointsGames.STUMP: {
+      details.push(
+        count('games_points.stats.moves', stats.moves),
+        count('games_points.stats.fastest_win', stats.fastest_win),
+        count('games_points.stats.stump_swings', stats.swings),
+        count('games_points.stats.stump_sparks', stats.sparks),
+        count('games_points.stats.poker_knockouts', stats.knockouts),
+        count('games_points.stats.stump_fumbles', stats.fumbles),
+        count('games_points.stats.stump_clean_wins', stats.clean_wins),
+      );
+    }; break;
+    case GamePointsGames.CHEAT: {
+      details.push(
+        count('games_points.stats.cheat_doubts_right', stats.doubts_right),
+        count('games_points.stats.cheat_doubts_wrong', stats.doubts_wrong),
+        count('games_points.stats.cheat_lies_caught', stats.lies_caught),
+        count('games_points.stats.cheat_lies_missed', stats.lies_missed),
+        count('games_points.stats.biggest_pile', stats.biggest_pile),
+      );
+    }; break;
+    case GamePointsGames.PALACE: {
+      details.push(
+        count('games_points.stats.palace_burns', stats.burns),
+        count('games_points.stats.palace_pickups', stats.pickups),
+      );
+    }; break;
+    case GamePointsGames.DOU_DIZHU: {
+      details.push(
+        count('games_points.stats.dou_dizhu_landlord_wins', stats.landlord_wins),
+        count('games_points.stats.dou_dizhu_farmer_wins', stats.farmer_wins),
+        count('games_points.stats.dou_dizhu_bombs', stats.bombs),
+        count('games_points.stats.dou_dizhu_rockets', stats.rockets),
+        count('games_points.stats.dou_dizhu_springs', stats.springs),
+        (stats.top_multiplier !== undefined)
+          ? displayDetail(translate('games_points.stats.dou_dizhu_top_multiplier'), `×${stats.top_multiplier.toLocaleString(language)}`)
+          : null,
+      );
+    }; break;
+    case GamePointsGames.SPOONS: {
+      details.push(
+        count('games_points.stats.letter_heap_rounds_won', stats.rounds_won),
+        count('games_points.stats.spoons_four_of_a_kinds', stats.four_of_a_kinds),
+      );
+      if (stats.fastest_grab_ms !== undefined) {
+        const seconds = (stats.fastest_grab_ms / 1000).toLocaleString(language, {
+          maximumFractionDigits: 1,
+          minimumFractionDigits: 1,
+        });
+        details.push(displayDetail(translate('games_points.stats.spoons_fastest_grab'), translate('games_points.stats.seconds', {seconds})));
+      }
+      details.push(
+        count('games_points.stats.spoons_grabbed', stats.spoons_grabbed),
+        count('games_points.stats.poker_knockouts', stats.knockouts),
+      );
+    }; break;
+    case GamePointsGames.SPEED: {
+      details.push(
+        count('games_points.stats.letter_heap_rounds_won', stats.rounds_won),
+        count('games_points.stats.speed_longest_chain', stats.longest_chain),
+      );
+      if (stats.fastest_round_ms !== undefined) {
+        const seconds = (stats.fastest_round_ms / 1000).toLocaleString(language, {
+          maximumFractionDigits: 1,
+          minimumFractionDigits: 1,
+        });
+        details.push(displayDetail(translate('games_points.stats.fastest_round'), translate('games_points.stats.seconds', {seconds})));
+      }
+    }; break;
+    case GamePointsGames.GATE_RUSH: {
+      details.push(
+        count('games_points.stats.letter_heap_rounds_won', stats.rounds_won),
+        count('games_points.stats.gate_rush_pucks_through', stats.pucks_through),
+      );
+      if (stats.fastest_round_ms !== undefined) {
+        const seconds = (stats.fastest_round_ms / 1000).toLocaleString(language, {
+          maximumFractionDigits: 1,
+          minimumFractionDigits: 1,
+        });
+        details.push(displayDetail(translate('games_points.stats.fastest_round'), translate('games_points.stats.seconds', {seconds})));
+      }
+    }; break;
+    case GamePointsGames.SLAP_STACK: {
+      details.push(
+        count('games_points.stats.slap_stack_piles_won', stats.piles_won),
+      );
+      if (stats.fastest_slap_ms !== undefined) {
+        const seconds = (stats.fastest_slap_ms / 1000).toLocaleString(language, {
+          maximumFractionDigits: 1,
+          minimumFractionDigits: 1,
+        });
+        details.push(displayDetail(translate('games_points.stats.slap_stack_fastest_slap'), translate('games_points.stats.seconds', {seconds})));
+      }
+      details.push(
+        count('games_points.stats.slap_stack_wrong_slaps', stats.wrong_slaps),
+        count('games_points.stats.slap_stack_comebacks', stats.comebacks),
+      );
+    }; break;
+    case GamePointsGames.WAR: {
+      details.push(
+        count('games_points.stats.war_picks_won', stats.picks_won),
+        count('games_points.stats.war_wars_won', stats.wars_won),
+        count('games_points.stats.war_best_cards', stats.best_cards),
+      );
+    }; break;
+    case GamePointsGames.OLD_MAID: {
+      details.push(
+        count('games_points.stats.old_maid_pairs', stats.pairs),
+        count('games_points.stats.old_maid_first_safe', stats.first_safe),
+        count('games_points.stats.old_maid_odd_cards', stats.odd_cards),
+      );
+    }; break;
   }
   if (!FIXED_SCORE_GAMES.includes(game)) {
     details.push(count('games_points.stats.best_score', stats.best_score));
@@ -546,7 +1110,7 @@ const TITLE_KEYS: Record<string, TranslationKey> = {
   'title.puzzle_sage': 'games_points.title_item.puzzle_sage',
 };
 
-const TOTAL_ACHIEVEMENT_TIERS = 34;
+const TOTAL_ACHIEVEMENT_TIERS = 42;
 
 // someone's global game points: their total, this week's, their ranks and what each game gave, with each game's record
 // and stats once they finished a room game of it. The server rank only in a server (a user install's too, the api ranks

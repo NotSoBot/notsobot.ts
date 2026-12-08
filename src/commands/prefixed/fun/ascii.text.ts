@@ -13,6 +13,7 @@ export default class AsciiTextCommand extends BaseCommand {
     super(client, {
       name: COMMAND_NAME,
 
+      aliases: ['expand'],
       label: 'text',
       metadata: {
         category: CommandCategories.FUN,

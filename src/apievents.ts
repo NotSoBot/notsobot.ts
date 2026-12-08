@@ -34,6 +34,8 @@ export enum ApiGatewayRequestMethods {
   GUILD_MEMBER = 'GUILD_MEMBER',
   // `{user_id}`, sent to every cluster, see `listeners/apirequests.ts`
   USER_GUILDS = 'USER_GUILDS',
+  // `{user_id}`, sent to every cluster, see `listeners/apirequests.ts`
+  USER_VOICE_STATE = 'USER_VOICE_STATE',
 }
 
 export enum ApiEventsCloseCodes {

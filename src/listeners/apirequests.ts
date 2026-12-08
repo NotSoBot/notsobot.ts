@@ -11,6 +11,7 @@ import {
 } from '../apievents';
 import { captureError } from '../sentry';
 import { requestAllGuildMembers } from '../utils/tools';
+import VoiceNode from '../voicenode';
 
 
 // Answers what the api asks our cluster over its gateway (`ApiGatewayOpcodes.REQUEST`). The api only sends a request to
@@ -146,6 +147,53 @@ function fetchUserGuilds(cluster: ClusterClient, data: any): {guilds: Array<ApiG
 }
 
 
+export interface ApiUserVoiceEntry {
+  bot_in_channel: boolean,
+  bot_in_guild: boolean,
+  channel_id: string,
+  channel_name: string,
+  guild_id: string,
+}
+
+
+// Every guild voice channel `user_id` is currently connected to across this cluster's shards (`shard.voiceStates.caches`
+// only holds servers with active voice states, and Discord pushes voice states in full so no REST/member fetch is needed).
+function fetchUserVoiceState(cluster: ClusterClient, data: any): {voices: Array<ApiUserVoiceEntry>} {
+  const userId = String((data) ? data.user_id : '');
+  if (!SNOWFLAKE.test(userId)) {
+    throw new ApiRequestError('INVALID');
+  }
+
+  const voices: Array<ApiUserVoiceEntry> = [];
+  for (let [, shard] of cluster.shards) {
+    for (let [guildId, cache] of shard.voiceStates.caches) {
+      const state = cache.get(userId);
+      if (!state || !state.channelId) {
+        continue;
+      }
+      const guild = shard.guilds.get(guildId);
+      if (!guild || guild.unavailable) {
+        continue;
+      }
+      const channel = shard.channels.get(state.channelId);
+      const botGuild = VoiceNode.guilds.get(guildId);
+      const nodeChannelId = (botGuild && !botGuild.disconnected)
+        ? (botGuild.channelId || botGuild.joiningChannelId || null)
+        : null;
+      const shardBotChannelId = nodeChannelId || cache.get(shard.userId)?.channelId || null;
+      voices.push({
+        bot_in_channel: shardBotChannelId === state.channelId,
+        bot_in_guild: Boolean(shardBotChannelId),
+        channel_id: state.channelId,
+        channel_name: (channel) ? channel.name : '',
+        guild_id: guildId,
+      });
+    }
+  }
+  return {voices};
+}
+
+
 class ApiRequestsListener extends Listener {
   async handle(cluster: ClusterClient, apiEvents: ApiEventsSpewer, request: ApiGatewayRequest): Promise<void> {
     try {
@@ -156,6 +204,9 @@ class ApiRequestsListener extends Listener {
         }; break;
         case ApiGatewayRequestMethods.USER_GUILDS: {
           data = fetchUserGuilds(cluster, request.data);
+        }; break;
+        case ApiGatewayRequestMethods.USER_VOICE_STATE: {
+          data = fetchUserVoiceState(cluster, request.data);
         }; break;
         default: {
           throw new ApiRequestError('UNKNOWN_METHOD');
