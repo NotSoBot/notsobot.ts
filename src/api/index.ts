@@ -814,6 +814,47 @@ export async function deleteGuildMusic(context: RequestContext, guildId: string)
 }
 
 
+export async function fetchGuildTabletopBoard(context: RequestContext, guildId: string) {
+  return raw.fetchGuildTabletopBoard(context, guildId);
+}
+
+
+export async function postGuildTabletopSfx(
+  context: RequestContext,
+  guildId: string,
+  options: RestOptions.PostGuildTabletopSfx,
+) {
+  return raw.postGuildTabletopSfx(context, guildId, options);
+}
+
+
+export async function postGuildTabletopMusicNext(
+  context: RequestContext,
+  guildId: string,
+  options: RestOptions.PostGuildTabletopMusicNext,
+) {
+  return raw.postGuildTabletopMusicNext(context, guildId, options);
+}
+
+
+export async function postGuildTabletopScene(
+  context: RequestContext,
+  guildId: string,
+  options: RestOptions.PostGuildTabletopScene,
+) {
+  return raw.postGuildTabletopScene(context, guildId, options);
+}
+
+
+export async function patchGuildTabletopTrack(
+  context: RequestContext,
+  guildId: string,
+  options: RestOptions.PatchGuildTabletopTrack,
+) {
+  return raw.patchGuildTabletopTrack(context, guildId, options);
+}
+
+
 export async function fetchMusicSessions(context: RequestContext, options: RestOptions.FetchMusicSessions) {
   return raw.fetchMusicSessions(context, options);
 }

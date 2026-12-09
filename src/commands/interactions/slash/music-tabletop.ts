@@ -26,11 +26,13 @@ export default class MusicTabletopCommand extends BaseSlashCommand {
       options: [
         {
           name: 'mode',
-          description: 'Turn Tabletop mode on or off (toggles by default)',
+          description: 'Turn Tabletop mode on/off, check status, or post a quick soundboard',
           choices: [
             {name: 'on', value: 'on'},
             {name: 'off', value: 'off'},
             {name: 'status', value: 'status'},
+            {name: 'board (chat quick-SFX buttons)', value: 'board'},
+            {name: 'pad (private quick-SFX buttons)', value: 'pad'},
           ],
         },
       ],

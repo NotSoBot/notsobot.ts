@@ -122,6 +122,7 @@ export enum ApiErrorCodes {
   MAX_GUILD_REPORT_MESSAGES = 30031,
   CREDITS_LIMIT = 30033,
   MAX_GUILD_DECOYS = 30034,
+  RENDER_LIMIT = 30046,
 
   INVALID_FILE_TYPE = 40001,
   NOT_ENOUGH_FILES = 40002,
@@ -2373,6 +2374,8 @@ export enum MessageComponentCustomIds {
   MAKE_PERMANENT_GALLERY_USING_NITRO = 'make-permanent-gallery-using-nitro',
   // `music-controls.{control}`, the pause/resume and skip buttons on `music play` and `music info`
   MUSIC_CONTROLS = 'music-controls',
+  // `tabletop-board.{action}.{page}[...]`, quick SFX pads & scene switcher in chat
+  TABLETOP_BOARD = 'tabletop-board',
   // `guild-report.{action}.{reportId}`, the resolve/dismiss/reopen/respond buttons on a reports logger's message
   GUILD_REPORT = 'guild-report',
   // `guild-report-respond.{guildId}.{reportId}`, the Respond button on the reporter's DMs about their server report

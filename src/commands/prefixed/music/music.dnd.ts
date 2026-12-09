@@ -19,6 +19,12 @@ function parseDndMode(value: string): Formatter.Commands.MusicDnd.DndModeArg | u
   if (normalized === 'status') {
     return 'status';
   }
+  if (normalized === 'board') {
+    return 'board';
+  }
+  if (normalized === 'pad') {
+    return 'pad';
+  }
   return undefined;
 }
 
@@ -36,10 +42,11 @@ export default class MusicDndCommand extends BaseCommand {
           `${COMMAND_NAME} on`,
           `${COMMAND_NAME} off`,
           `${COMMAND_NAME} status`,
+          `${COMMAND_NAME} board`,
         ],
         category: CommandCategories.MUSIC,
         id: Formatter.Commands.MusicDnd.COMMAND_ID,
-        usage: '?(on|off|status)',
+        usage: '?(on|off|status|board|pad)',
       },
       type: parseDndMode,
     });

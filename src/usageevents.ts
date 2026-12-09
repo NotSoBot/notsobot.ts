@@ -23,10 +23,14 @@ export enum UsageEventKinds {
 
 // what an upsell was for, the stats page names them
 export enum UpsellFeatures {
+  // animated input exceeded free frame limit (`MEDIA_TOO_MANY_FRAMES`)
+  ANIMATED_FRAMES = 'animated_frames',
   // a command (or an option) only a tier has, the command's own gate (`CommandGate` premium)
   COMMAND = 'command',
   CODE_TIME = 'code_time',
   CREDITS = 'credits',
+  // manual `.dl` on an auto-embeddable site
+  DOWNLOAD_AUTO_EMBED = 'download_auto_embed',
   // `.download` capped the quality, a higher tier gets the best one
   DOWNLOAD_QUALITY = 'download_quality',
   FILE_SIZE = 'file_size',
@@ -34,6 +38,8 @@ export enum UpsellFeatures {
   FONTS = 'fonts',
   // the free queue's "premium has its own, faster line" while a job waits far back in it
   JOB_QUEUE = 'job_queue',
+  // finished free job that waited >= 5s in `low` queue
+  JOB_QUEUE_WAIT = 'job_queue_wait',
   JOB_TIME = 'job_time',
   // a premium server perk on a server without it (`musicPremiumUpsell`)
   MUSIC_PREMIUM_SERVER = 'music_premium_server',
@@ -41,9 +47,13 @@ export enum UpsellFeatures {
   PREMIUM_SERVER = 'premium_server',
   // the api's PREMIUM_REQUIRED for a tier
   PREMIUM_REQUIRED = 'premium_required',
+  // render or code allowance limit reached (`RENDER_LIMIT`)
+  RENDER_LIMIT = 'render_limit',
   SERVER_AI = 'server_ai',
   // auto-embed's settings, the sites only a tier can turn on
   SETTINGS_AUTO_EMBED = 'settings_auto_embed',
+  // still image shrunk to 2048px on free tier when premium keeps up to 4096px
+  STILL_SIZE = 'still_size',
   // voice clones and paid voices without credits for them
   VOICE_CREDITS = 'voice_credits',
 }

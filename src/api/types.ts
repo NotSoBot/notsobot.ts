@@ -628,6 +628,37 @@ export namespace RestOptions {
     volume?: number,
   }
 
+  export interface PostGuildTabletopSfx {
+    action?: 'trigger' | 'stop_all',
+    assetId?: string,
+    canManageMusic?: boolean,
+    channelId: string,
+    source?: 'starter' | 'guild' | 'discord_soundboard',
+    userId: string,
+  }
+
+  export interface PostGuildTabletopMusicNext {
+    canManageMusic?: boolean,
+    channelId: string,
+    userId: string,
+  }
+
+  export interface PostGuildTabletopScene {
+    canManageMusic?: boolean,
+    channelId: string,
+    sceneId: string,
+    source: 'starter' | 'guild',
+    userId: string,
+  }
+
+  export interface PatchGuildTabletopTrack {
+    id?: string,
+    source?: string,
+    title: string,
+    trackIndex?: number,
+    url: string,
+  }
+
   export interface PutGuildMusicQueue {
     // 1 is next, the end by default
     position?: number,
@@ -3148,6 +3179,14 @@ export namespace RestResponsesRaw {
     url: null | string,
   }
 
+  export interface RenderAllowance {
+    hour_limit: number,
+    hour_used: number,
+    kind: 'code' | 'render',
+    limit: number,
+    used: number,
+  }
+
   export interface FileResponse {
     arguments: null | Record<string, any>,
     // text to speech with a cloned voice, see `GenerateTag`
@@ -3156,6 +3195,12 @@ export namespace RestResponsesRaw {
     // its `position`, the ones of a `mediaGallerySize` group that couldn't be downloaded are left out). each is the same
     // url at another `media_position`
     pages?: {count: number},
+    // ms a free job waited in the `low` queue (>= 5000ms), for a contextual upsell
+    queue_wait_ms?: number,
+    // remaining rolling 24h render allowance when <= 5 left (only when enforced)
+    allowance?: RenderAllowance,
+    // true when a free 4K-eligible still was shrunk down to 2048px, for a contextual upsell
+    still_capped?: boolean,
     // every media of the response, never empty: the first is the main one (a job that made several, like pixel art's
     // sprites or a post's gallery, has them all here in order)
     items: Array<FileResponseItem>,
@@ -4193,6 +4238,58 @@ export namespace RestResponsesRaw {
 
   export interface DeleteGuildMusicQueue {
     deleted: number,
+  }
+
+  export interface TabletopBoardPad {
+    category: string,
+    emoji: null | string,
+    id: string,
+    name: string,
+    source: 'starter' | 'guild' | 'discord_soundboard',
+  }
+
+  export interface TabletopBoardScene {
+    emoji: null | string,
+    id: string,
+    name: string,
+    pinned_sfx: Array<{id: string, source: string}>,
+    source: 'starter' | 'guild',
+  }
+
+  export interface FetchGuildTabletopBoard {
+    active_scene_id: null | string,
+    channel_id: null | string,
+    discord_soundboard_guild: Array<TabletopBoardPad>,
+    guild_sfx: Array<TabletopBoardPad>,
+    locked: boolean,
+    mode: 'music' | 'tabletop',
+    music: null | {
+      id: string,
+      paused: boolean,
+      shuffle: boolean,
+      source: string,
+      title: string,
+      track_count: number,
+      track_index: number,
+    },
+    scenes: Array<TabletopBoardScene>,
+    sfx_locked: boolean,
+    starter_sfx: Array<TabletopBoardPad>,
+  }
+
+  export interface PostGuildTabletopSfx {
+    asset_id?: string,
+    emoji?: null | string,
+    name?: string,
+    ok: boolean,
+    stopped?: boolean,
+    trigger_id?: string,
+  }
+
+  export interface PostGuildTabletopMusicNext {
+    title: string,
+    track_count: number,
+    track_index: number,
   }
 
   export interface FetchGuildTimedBans {

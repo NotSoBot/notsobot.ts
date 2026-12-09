@@ -17,6 +17,7 @@ import {
   getPremiumSkuFromTier,
   getPremiumSkuName,
   getPremiumUpsellSku,
+  isNoUpsellCommand,
   linkPremiumSkuName,
   skipPrefixSlashTip,
 } from '../utils';
@@ -181,6 +182,22 @@ function getLimitScope(apiError: ApiErrorBody): string {
 }
 
 
+function formatAllowanceCodeTime(seconds: number): string {
+  const rounded = Math.max(Math.round(seconds), 0);
+  const hours = Math.floor(rounded / 3600);
+  const rest = rounded % 3600;
+  const minutes = Math.floor(rest / 60);
+  const secs = rest % 60;
+  if (hours) {
+    return (minutes) ? `${hours}h ${minutes}m` : `${hours}h`;
+  }
+  if (minutes) {
+    return (secs) ? `${minutes}m ${secs}s` : `${minutes}m`;
+  }
+  return `${secs}s`;
+}
+
+
 // some codes come with metadata for a more specific message, which already says everything the api's message does
 function translateApiError(
   apiError: ApiErrorBody,
@@ -287,6 +304,27 @@ function translateApiError(
     }
     return {specific: true, text: translator.translate(`${key}_refill` as I18n.TranslationKey, variables)};
   }
+  if (apiError.code === ApiErrorCodes.RENDER_LIMIT && typeof(apiError.limit) === 'number' && typeof(apiError.window) === 'string') {
+    if (apiError.window === 'running') {
+      return {
+        specific: true,
+        text: translator.translate('api_errors.render_limit_code_running', {
+          limit: apiError.limit.toLocaleString(translator.language),
+        }),
+      };
+    }
+    if (typeof(apiError.next_at) === 'number' && 0 < apiError.next_at) {
+      const time = Markup.timestamp(new Date(apiError.next_at), MarkupTimestampStyles.RELATIVE);
+      if (apiError.kind === 'code') {
+        const limit = formatAllowanceCodeTime(apiError.limit);
+        const k = (apiError.window === 'hour') ? 'api_errors.render_limit_code_hour' : 'api_errors.render_limit_code_day';
+        return {specific: true, text: translator.translate(k, {limit, time})};
+      }
+      const limit = apiError.limit.toLocaleString(translator.language);
+      const k = (apiError.window === 'hour') ? 'api_errors.render_limit_hour' : 'api_errors.render_limit_day';
+      return {specific: true, text: translator.translate(k, {limit, time})};
+    }
+  }
   return {specific: false, text: translator.translateMaybe(key, apiError.message)};
 }
 
@@ -308,6 +346,7 @@ const API_ERRORS_WITHOUT_DETAILS: ReadonlyArray<ApiErrorCodes> = [
   ApiErrorCodes.NSFW_CHANNEL_REQUIRED,
   ApiErrorCodes.OAUTH_CODE_MISSING,
   ApiErrorCodes.REMINDER_TIMESTAMP_IN_PAST,
+  ApiErrorCodes.RENDER_LIMIT,
   ApiErrorCodes.SERVER_AI_LIMIT,
   ApiErrorCodes.TAG_DIRECTORY_ALREADY_PENDING,
   ApiErrorCodes.TAG_DIRECTORY_ALREADY_UNVERIFIED,
@@ -339,10 +378,23 @@ async function getApiErrorUpsell(
   apiError: ApiErrorBody,
   translator: I18n.Translator,
 ): Promise<ErrorUpsell | null> {
+  if (isNoUpsellCommand(context)) {
+    return null;
+  }
   let feature: UpsellFeatures;
   let wanted: DiscordSkuIds;
   let text: string | undefined;
   switch (apiError.code) {
+    case ApiErrorCodes.MEDIA_TOO_MANY_FRAMES: {
+      if (typeof(apiError.premium_max_frames) !== 'number' || apiError.premium_max_frames <= 0) {
+        return null;
+      }
+      feature = UpsellFeatures.ANIMATED_FRAMES;
+      wanted = DiscordSkuIds.USER_NOTSOPREMIUM;
+      text = translator.translate('errors.upsell.animated_frames', {
+        max_frames: apiError.premium_max_frames.toLocaleString(translator.language),
+      });
+    }; break;
     case ApiErrorCodes.PREMIUM_REQUIRED: {
       // the api's `tier`, older errors without one meant premium
       if (apiError.tier === 'premium_server') {
@@ -411,6 +463,19 @@ async function getApiErrorUpsell(
       feature = UpsellFeatures.MUSIC_PREMIUM_SERVER;
       wanted = DiscordSkuIds.USER_NOTSOPREMIUM_PLUS;
       text = translator.translate('errors.upsell.premium_server');
+    }; break;
+    case ApiErrorCodes.RENDER_LIMIT: {
+      if (apiError.window !== 'day') {
+        return null;
+      }
+      const skuId = getPremiumSkuFromTier(apiError.upsell_tier);
+      if (!skuId) {
+        return null;
+      }
+      feature = UpsellFeatures.RENDER_LIMIT;
+      wanted = skuId;
+      const key = (apiError.kind === 'code') ? 'errors.upsell.code_limit' : 'errors.upsell.render_limit';
+      text = translator.translate(key, {tier: getPremiumSkuName(skuId)});
     }; break;
     default: {
       return null;

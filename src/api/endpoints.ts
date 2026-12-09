@@ -1431,6 +1431,16 @@ export const Api = Object.freeze({
     '/music/queue/:guildId/sound',
   MUSIC_SESSIONS:
     '/music/sessions',
+  MUSIC_TABLETOP:
+    '/music/tabletop/:guildId',
+  MUSIC_TABLETOP_MUSIC_NEXT:
+    '/music/tabletop/:guildId/music/next',
+  MUSIC_TABLETOP_SCENE:
+    '/music/tabletop/:guildId/scene',
+  MUSIC_TABLETOP_SFX:
+    '/music/tabletop/:guildId/sfx',
+  MUSIC_TABLETOP_TRACK:
+    '/music/tabletop/:guildId/track',
   TIMED_BANS:
     '/bans/timed',
   REMINDER_MOVE_TO_DMS:

@@ -1977,6 +1977,107 @@ export async function deleteGuildMusicSession(
 }
 
 
+export async function fetchGuildTabletopBoard(
+  context: RequestContext,
+  guildId: string,
+): Promise<RestResponsesRaw.FetchGuildTabletopBoard> {
+  return request(context, {
+    route: {
+      method: HTTPMethods.GET,
+      path: Api.MUSIC_TABLETOP,
+      params: {guildId},
+    },
+  });
+}
+
+
+export async function postGuildTabletopSfx(
+  context: RequestContext,
+  guildId: string,
+  options: RestOptions.PostGuildTabletopSfx,
+): Promise<RestResponsesRaw.PostGuildTabletopSfx> {
+  return request(context, {
+    body: {
+      action: options.action ?? 'trigger',
+      asset_id: options.assetId,
+      can_manage_music: Boolean(options.canManageMusic),
+      channel_id: options.channelId,
+      source: options.source,
+      user_id: options.userId,
+    },
+    route: {
+      method: HTTPMethods.POST,
+      path: Api.MUSIC_TABLETOP_SFX,
+      params: {guildId},
+    },
+  });
+}
+
+
+export async function postGuildTabletopMusicNext(
+  context: RequestContext,
+  guildId: string,
+  options: RestOptions.PostGuildTabletopMusicNext,
+): Promise<RestResponsesRaw.PostGuildTabletopMusicNext> {
+  return request(context, {
+    body: {
+      can_manage_music: Boolean(options.canManageMusic),
+      channel_id: options.channelId,
+      user_id: options.userId,
+    },
+    route: {
+      method: HTTPMethods.POST,
+      path: Api.MUSIC_TABLETOP_MUSIC_NEXT,
+      params: {guildId},
+    },
+  });
+}
+
+
+export async function postGuildTabletopScene(
+  context: RequestContext,
+  guildId: string,
+  options: RestOptions.PostGuildTabletopScene,
+): Promise<RestResponsesRaw.FetchGuildTabletopBoard> {
+  return request(context, {
+    body: {
+      can_manage_music: Boolean(options.canManageMusic),
+      channel_id: options.channelId,
+      scene_id: options.sceneId,
+      source: options.source,
+      user_id: options.userId,
+    },
+    route: {
+      method: HTTPMethods.POST,
+      path: Api.MUSIC_TABLETOP_SCENE,
+      params: {guildId},
+    },
+  });
+}
+
+
+export async function patchGuildTabletopTrack(
+  context: RequestContext,
+  guildId: string,
+  options: RestOptions.PatchGuildTabletopTrack,
+): Promise<{ok: boolean}> {
+  return request(context, {
+    body: {
+      id: options.id,
+      source: options.source,
+      title: options.title,
+      track_index: options.trackIndex,
+      url: options.url,
+    },
+    route: {
+      method: HTTPMethods.PATCH,
+      path: Api.MUSIC_TABLETOP_TRACK,
+      params: {guildId},
+    },
+  });
+}
+
+
 export async function putGuildMusicQueue(
   context: RequestContext,
   guildId: string,

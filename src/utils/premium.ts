@@ -1,9 +1,11 @@
-import { Command, Interaction } from 'detritus-client';
+import { Collections, Command, Interaction } from 'detritus-client';
 import { Endpoints } from 'detritus-client-rest';
 import { Markup } from 'detritus-client/lib/utils';
 
 import { UserFull } from '../api/structures/user';
+import { getContextCommandId } from '../sentry';
 import UserStore from '../stores/users';
+import { UpsellFeatures, recordUpsell } from '../usageevents';
 import { DiscordEmojis, DiscordSkuIds, UserFlags, UserPremiumTypes } from '../constants';
 
 
@@ -163,4 +165,54 @@ export function linkPremiumSkuName(
   skuId: DiscordSkuIds,
 ): string {
   return text.replace(PREMIUM_SKU_NAME_REGEXES[skuId], (name) => `[${name}](<${getPremiumStoreUrl(context, skuId)}>)`);
+}
+
+// `.refresh`-safe global stores for contextual upsell cooldowns and daily `.dl` counts
+const CONTEXTUAL_UPSELL_COOLDOWNS = Symbol.for('notsobot.contextualUpsellCooldowns');
+const contextualUpsellCooldowns: Collections.BaseCollection<string, number> = (globalThis as any)[CONTEXTUAL_UPSELL_COOLDOWNS] = (
+  (globalThis as any)[CONTEXTUAL_UPSELL_COOLDOWNS] || new Collections.BaseCollection<string, number>({expire: 7 * 24 * 60 * 60 * 1000})
+);
+
+const DOWNLOAD_DAILY_TIMESTAMPS = Symbol.for('notsobot.downloadDailyTimestamps');
+const downloadDailyTimestamps: Collections.BaseCollection<string, Array<number>> = (globalThis as any)[DOWNLOAD_DAILY_TIMESTAMPS] = (
+  (globalThis as any)[DOWNLOAD_DAILY_TIMESTAMPS] || new Collections.BaseCollection<string, Array<number>>({expire: 24 * 60 * 60 * 1000})
+);
+
+// `tools.ml.*` uses Klein 9B (non-commercial license) and must never show or trigger any upsell
+export function isNoUpsellCommand(context: Command.Context | Interaction.InteractionContext): boolean {
+  const commandId = getContextCommandId(context);
+  return !!commandId && commandId.startsWith('tools.ml.');
+}
+
+// checks command exclusion, per-(user, feature) cooldown, and free eligibility before recording an impression
+export async function claimContextualUpsell(
+  context: Command.Context | Interaction.InteractionContext,
+  feature: UpsellFeatures,
+  cooldownMs: number,
+): Promise<boolean> {
+  if (isNoUpsellCommand(context)) {
+    return false;
+  }
+  const key = `${context.userId}:${feature}`;
+  const now = Date.now();
+  const until = contextualUpsellCooldowns.get(key);
+  if (until && now < until) {
+    return false;
+  }
+  const skuId = await getPremiumUpsellSku(context, DiscordSkuIds.USER_NOTSOPREMIUM);
+  if (!skuId) {
+    return false;
+  }
+  contextualUpsellCooldowns.set(key, now + cooldownMs);
+  recordUpsell(context, feature);
+  return true;
+}
+
+export function recordUserDownloadCount(userId: string): number {
+  const now = Date.now();
+  const cutoff = now - 24 * 60 * 60 * 1000;
+  const recent = (downloadDailyTimestamps.get(userId) || []).filter((ts) => cutoff < ts);
+  recent.push(now);
+  downloadDailyTimestamps.set(userId, recent);
+  return recent.length;
 }

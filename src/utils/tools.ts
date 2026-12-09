@@ -100,7 +100,7 @@ import * as Formatter from './formatter';
 import { queueDeleteOf } from './messagedeletes';
 // types only, paginator.ts imports this file
 import type { PageObject } from './paginator';
-import { getPremiumUpsellSku } from './premium';
+import { claimContextualUpsell, getPremiumUpsellSku, isNoUpsellCommand, linkPremiumSkuName } from './premium';
 
 
 
@@ -2811,10 +2811,17 @@ export async function jobReply(
     if (options.show) {
       response = options.show(response);
     }
+    const opts = replyOptions(response);
+    if (!options.send && 1 < response.items.length) {
+      const upsell = await getMediaContextualUpsell(context, response, opts);
+      if (upsell) {
+        opts.description = (opts.description) ? `${opts.description}\n${upsell}` : upsell;
+      }
+    }
     // several files (like pixel art's sprites) are all posted together
     const reply = (options.send) ? await options.send(response) : (1 < response.items.length) ?
-      await mediaReplyFiles(context, response.items, {...replyOptions(response), took: response.took}) :
-      await mediaReply(context, response, replyOptions(response));
+      await mediaReplyFiles(context, response.items, {...opts, took: response.took}) :
+      await mediaReply(context, response, opts);
     if (options.onSuccess) {
       try {
         await options.onSuccess();
@@ -3931,6 +3938,55 @@ function mediaReplyResponseOptions(
   }];
 }
 
+const CONTEXTUAL_UPSELL_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+const FREE_QUEUE_WAIT_UPSELL_MS = 5000;
+
+async function getMediaContextualUpsell(
+  context: ComponentContext | Command.Context | Interaction.InteractionContext,
+  response: RestResponsesRaw.FileResponse,
+  options: {description?: string, descriptionBelow?: string, hideDetails?: boolean},
+): Promise<string | undefined> {
+  if (
+    options.hideDetails ||
+    response.credits_alert ||
+    !(context instanceof Command.Context || context instanceof Interaction.InteractionContext) ||
+    isNoUpsellCommand(context) ||
+    options.description?.includes('application-directory') ||
+    options.descriptionBelow?.includes('application-directory')
+  ) {
+    return undefined;
+  }
+  const { language, translate } = await getTranslator(context);
+  if (response.allowance && response.allowance.kind === 'render') {
+    const left = Math.max(0, response.allowance.limit - response.allowance.used);
+    if (left <= 5) {
+      const key = (left === 1) ? 'media.allowance.renders_left_one' : 'media.allowance.renders_left';
+      return `-# ${translate(key, {
+        left: left.toLocaleString(language),
+        limit: response.allowance.limit.toLocaleString(language),
+      })}`;
+    }
+  }
+  if (response.still_capped) {
+    if (await claimContextualUpsell(context, UpsellFeatures.STILL_SIZE, CONTEXTUAL_UPSELL_COOLDOWN_MS)) {
+      const text = translate('media.upsell.still_size', {
+        premium_size: (4096).toLocaleString(language),
+        size: (2048).toLocaleString(language),
+      });
+      return `-# ${linkPremiumSkuName(context, text, DiscordSkuIds.USER_NOTSOPREMIUM)}`;
+    }
+    return undefined;
+  }
+  if (typeof(response.queue_wait_ms) === 'number' && FREE_QUEUE_WAIT_UPSELL_MS <= response.queue_wait_ms) {
+    if (await claimContextualUpsell(context, UpsellFeatures.JOB_QUEUE_WAIT, CONTEXTUAL_UPSELL_COOLDOWN_MS)) {
+      const seconds = Math.max(5, Math.round(response.queue_wait_ms / 1000)).toLocaleString(language);
+      const text = translate('media.upsell.queue_wait', {seconds});
+      return `-# ${linkPremiumSkuName(context, text, DiscordSkuIds.USER_NOTSOPREMIUM)}`;
+    }
+  }
+  return undefined;
+}
+
 export async function mediaReply(
   context: ComponentContext | Command.Context | Interaction.InteractionContext,
   response: RestResponsesRaw.FileResponse,
@@ -3938,6 +3994,10 @@ export async function mediaReply(
 ) {
   if (typeof(options) === 'string') {
     options = {filename: options};
+  }
+  const upsell = await getMediaContextualUpsell(context, response, options);
+  if (upsell) {
+    options = {...options, description: (options.description) ? `${options.description}\n${upsell}` : upsell};
   }
   const [buffer, replyOptions] = mediaReplyResponseOptions(response, options);
   return mediaReplyFromOptions(context, buffer, replyOptions);

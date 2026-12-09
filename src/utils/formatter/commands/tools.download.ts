@@ -35,7 +35,8 @@ import {
   getTimezoneFromContext,
   renderEphemeralDisplay,
 } from '../../../utils/tools';
-import { AutoEmbedSources, getAutoEmbedLink } from '../../autoembed';
+import { AutoEmbedSources, findAutoEmbedLink, getAutoEmbedLink } from '../../autoembed';
+import { claimContextualUpsell, recordUserDownloadCount } from '../../premium';
 import { UserError } from '../../errors';
 import { queueMessageDelete } from '../../messagedeletes';
 import { Page, Paginator } from '../../paginator';
@@ -143,6 +144,10 @@ async function createMediaMessage(
 
   const translator = await getTranslator(context);
   const { translate } = translator;
+  const downloadCount = recordUserDownloadCount(context.userId);
+  const canAutoEmbedSite = !!findAutoEmbedLink(args.url);
+  let autoEmbedUpsellLine: string | undefined;
+  let autoEmbedUpsellChecked = false;
   // the api only says when the cap picked the quality, so they don't have the tier that gets `best` (1440p is plus).
   // its link counts once a download, the pages and the gallery describe it again
   let qualityUpsellShown = false;
@@ -164,9 +169,10 @@ async function createMediaMessage(
     return `-# ${linkPremiumSkuName(context, text, DiscordSkuIds.USER_NOTSOPREMIUM)}`;
   };
   const describe = (response: RestResponsesRaw.FileResponse) => {
+    const qualityLine = describeQuality(response);
     const lines = [
       (options.post && response.items[0].post) ? formatPost(translator, response.items[0].post, {spoiler: !!args.spoiler}).above : undefined,
-      describeQuality(response),
+      qualityLine || autoEmbedUpsellLine,
     ].filter(Boolean);
     return (lines.length) ? lines.join('\n') : undefined;
   };
@@ -200,6 +206,12 @@ async function createMediaMessage(
   };
   return jobReply(context, job, {
     send: async (response) => {
+      if (!autoEmbedUpsellChecked && !response.items[0].download_quality && canAutoEmbedSite && 3 <= downloadCount) {
+        autoEmbedUpsellChecked = true;
+        if (await claimContextualUpsell(context, UpsellFeatures.DOWNLOAD_AUTO_EMBED, 7 * 24 * 60 * 60 * 1000)) {
+          autoEmbedUpsellLine = `-# ${linkPremiumSkuName(context, translate('tools_download.auto_embed_upsell'), DiscordSkuIds.USER_NOTSOPREMIUM)}`;
+        }
+      }
       if (hasPages(response)) {
         return replyWithPages(context, translator, response, fetchers, {
           gallery: (page, pageText) => createMediaReplyFilesPage(context, galleryEntries(page), galleryOptions(page, pageText)),

@@ -13,6 +13,7 @@ import {
   fetchGuildMusic,
   fetchMusicNodes,
   fetchMusicSessions,
+  patchGuildTabletopTrack,
   putGuildMusicQueue,
   putGuildMusicQueueBatch,
   putGuildMusicSession,
@@ -106,7 +107,7 @@ type NodeEvent =
   // a `speak` clip is done (`finished`, `stopped`, `voice`, `failed`)
   {op: 'SPEAK_END', data: {guildId: string, id: string, reason: string}} |
   // tabletop 3-bus mixer state & SFX lifecycle notifications
-  {op: 'MIXER_STATE', data: {guildId: string, mode: 'music' | 'tabletop', ambience: Array<{id: string, title: string, url: string, volume: number}>, activeSfxIds: Array<string>}} |
+  {op: 'MIXER_STATE', data: {guildId: string, mode: 'music' | 'tabletop', music?: null | {id?: string, source?: string, title: string, url: string, trackIndex?: number, trackCount?: number}, ambience: Array<{id: string, title: string, url: string, volume: number}>, activeSfxIds: Array<string>}} |
   {op: 'SFX_END', data: {guildId: string, triggerId: string, reason: string}};
 
 // why a listen ended: the node's (`stopped` when we asked, `time` its duration ran out, `voice` its voice connection
@@ -263,6 +264,7 @@ class GuildVoice {
   speed?: number;
   // tabletop mixer mode suppresses NotSoAI TTS and holds normal music queue
   tabletopMode?: boolean;
+  lastTabletopMusicUrl?: null | string;
   pendingTabletop?: Record<string, unknown>;
   tabletopAloneTimeout: null | Timer = null;
   tabletopAloneLeaveTimeout: null | Timer = null;
@@ -2832,7 +2834,22 @@ export class VoiceNodeClient extends EventSpewer {
           this.endListen(guildId, event.data.reason as ListenEndReason);
         }
       }; break;
-      case 'MIXER_STATE':
+      case 'MIXER_STATE': {
+        const g = this.guilds.get(guildId);
+        const m = event.data.music;
+        if (g && g.tabletopMode && m && m.url && g.lastTabletopMusicUrl !== m.url) {
+          g.lastTabletopMusicUrl = m.url;
+          patchGuildTabletopTrack({client: g.shard}, guildId, {
+            id: m.id,
+            source: m.source,
+            title: m.title,
+            trackIndex: m.trackIndex ?? 0,
+            url: m.url,
+          }).catch((error) => log.warn(`tabletop track sync ${guildId}`, error));
+        } else if (g && (!m || !m.url)) {
+          g.lastTabletopMusicUrl = null;
+        }
+      }; break;
       case 'SFX_END':
         break;
     }

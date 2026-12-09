@@ -35,6 +35,7 @@ import {
 } from '../utils/formatter/commands/guild.report';
 import { onGuildWarningLogComponent } from '../utils/formatter/commands/moderation.warn';
 import { onMusicControl } from '../utils/formatter/commands/music.controls';
+import { onTabletopBoardComponent } from '../utils/formatter/commands/music.tabletop.board';
 import { onAutoEmbedUndo } from '../utils/formatter/commands/tools.download';
 import { onSelectedMediaClear } from '../utils/selectedmedia';
 import {
@@ -153,6 +154,13 @@ class ComponentsListener extends Listener {
                 return await onMusicControl(context, control, rest[0], rerender);
               } catch(error) {
                 log.warn(`music control ${context.customId} ${context.guildId}`, error);
+              }
+            }
+            if (context.customId.startsWith(MessageComponentCustomIds.TABLETOP_BOARD + '.')) {
+              try {
+                return await onTabletopBoardComponent(context);
+              } catch(error) {
+                log.warn(`tabletop board ${context.customId} ${context.guildId}`, error);
               }
             }
             if (context.customId.startsWith(MessageComponentCustomIds.GUILD_REPORT + '.')) {
