@@ -10,7 +10,9 @@ import { ApiErrorCodes, DiscordSkuIds, EmbedColors, PermissionsText, StatusEmoji
 import { UpsellFeatures, recordUpsell } from '../usageevents';
 import { SelectedMediaKindError } from '../utils/errors';
 import { createSelectedMediaClearComponents, selectedMediaErrorComponents } from '../utils/selectedmedia';
+import { isTagError } from '../utils/tags/exceptions';
 import {
+  DisplayPayload,
   I18n,
   displayReply,
   formatMemory,
@@ -30,6 +32,9 @@ import {
 const ERROR_FILENAME = 'error.txt';
 // discord takes up to 4000, but walls of text (like a full ffmpeg log) are easier to read as a file
 const ERROR_MAX_INLINE_LENGTH = 1000;
+const TAG_ERROR_FILENAME = 'tag-error.txt';
+const TAG_ERROR_MAX_INLINE_LINES = 25;
+const TAG_ERROR_MAX_NAME_LENGTH = 64;
 
 export type ErrorContext = Command.Context | Interaction.InteractionContext;
 
@@ -48,11 +53,16 @@ export interface ErrorUpsell {
 }
 
 export interface ErrorPayload {
+  color?: number,
   // buttons under it (Select Media's Clear on its wrong-kind error)
   components?: Components,
   description: string,
   fields?: Array<ErrorField>,
+  files?: DisplayPayload['files'],
+  footer?: string,
+  note?: string,
   title?: string,
+  uploadFilename?: string,
   upsell?: ErrorUpsell | null,
 }
 
@@ -112,17 +122,20 @@ export async function replyError(
   const description = formatErrorDescription(context, payload);
   return displayReply(context, {
     allowedMentions: options.allowedMentions,
-    color: EmbedColors.ERROR,
+    color: (payload.color !== undefined) ? payload.color : EmbedColors.ERROR,
     components: payload.components,
     description,
     ephemeral: options.ephemeral,
     fields: payload.fields,
+    files: payload.files,
+    footer: payload.footer,
+    note: payload.note,
     title: payload.title,
   }, {
     maxInlineLength: ERROR_MAX_INLINE_LENGTH,
     replyTo: options.replyTo,
     uploadDescription: translate('errors.uploaded'),
-    uploadFilename: ERROR_FILENAME,
+    uploadFilename: payload.uploadFilename || ERROR_FILENAME,
   });
 }
 
@@ -601,12 +614,57 @@ async function describeResponseError(
 }
 
 
+export function createTagErrorPayload(
+  context: ErrorContext,
+  error: any,
+  translator: I18n.Translator,
+): ErrorPayload {
+  const { translate } = translator;
+  const title = translate('errors.tag_title');
+  const rawName = (context.metadata && context.metadata.tag && typeof(context.metadata.tag.name) === 'string') ?
+    context.metadata.tag.name :
+    '';
+  const tagName = rawName.replace(/[`\r\n]+/g, ' ').trim().slice(0, TAG_ERROR_MAX_NAME_LENGTH);
+  const footer = (tagName) ?
+    translate('errors.tag_footer_named', {name: tagName}) :
+    translate('errors.tag_footer');
+
+  const raw = (typeof(error?.message) === 'string') ? error.message.trim() : '';
+  let description: string;
+  let files: DisplayPayload['files'];
+  if (!raw) {
+    description = translate('errors.tag_empty');
+  } else {
+    const lineCount = raw.split(/\r\n|\r|\n/).length;
+    const codeblock = Markup.codeblock(raw);
+    if (TAG_ERROR_MAX_INLINE_LINES < lineCount || ERROR_MAX_INLINE_LENGTH < codeblock.length) {
+      description = translate('errors.uploaded');
+      files = [{filename: TAG_ERROR_FILENAME, value: raw}];
+    } else {
+      description = codeblock;
+    }
+  }
+
+  return {
+    color: EmbedColors.TAG_ERROR,
+    description,
+    files,
+    footer,
+    title,
+    uploadFilename: TAG_ERROR_FILENAME,
+  };
+}
+
+
 export async function createRunErrorPayload(
   context: ErrorContext,
   title: string,
   error: any,
   translator: I18n.Translator,
 ): Promise<ErrorPayload> {
+  if (isTagError(error)) {
+    return createTagErrorPayload(context, error, translator);
+  }
   const { translate } = translator;
 
   let apiError: ApiErrorBody | null | undefined;

@@ -630,6 +630,7 @@ export enum EmbedColors {
   STEAM_IN_GAME = 9484860,
   STEAM_OFFLINE = 9013641,
   STEAM_ONLINE = 5753822,
+  TAG_ERROR = 16426522,
 }
 
 
@@ -1486,6 +1487,9 @@ export enum GamePointsGames {
   STAR_CLUSTER_BALL = 'star_cluster_ball',
   BOWLING = 'bowling',
   CORNHOLE = 'cornhole',
+  LAWN_DARTS = 'lawn_darts',
+  BOCCE = 'bocce',
+  KUBB = 'kubb',
   BINGO = 'bingo',
   PIP_POND = 'pip_pond',
   REALM_TABLE = 'realm_table',

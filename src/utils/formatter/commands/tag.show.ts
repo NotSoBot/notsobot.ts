@@ -16,6 +16,7 @@ import {
   InteractionModal,
   InteractionModalArgs,
   InteractionModalContext,
+  Markup,
 } from 'detritus-client/lib/utils';
 
 import TagCustomCommandStore from '../../../stores/tagcustomcommands';
@@ -24,7 +25,7 @@ import { Translator, getCachedTranslator, getTranslator } from '../../i18n';
 import { createTagUse, editTag, fetchFileVanity } from '../../../api';
 import { getApiError } from '../../../api/errors';
 import { RestResponsesRaw } from '../../../api/types';
-import { Mimetypes, MimetypesToExtension } from '../../../constants';
+import { EmbedColors, Mimetypes, MimetypesToExtension } from '../../../constants';
 import {
   DefaultParameters,
   Page,
@@ -37,7 +38,6 @@ import {
   ThinkingReply,
   timeLimitParts,
 } from '../../../utils';
-import { UserError } from '../../errors';
 import { queueDeleteOf } from '../../messagedeletes';
 
 
@@ -135,7 +135,7 @@ export async function createTagMessage(
   if (parsedTag.pages.length) {
     // a paginator would take over the command's reply, not the press's
     if (context instanceof ComponentContext || messageOptions.continuation) {
-      throw new UserError(translate('tag_show.tagscript_does_not_support_pages_inside_of'));
+      throw new TagFormatter.TagError(translate('tag_show.tagscript_does_not_support_pages_inside_of'));
     }
 
     const pages = generatePages(context, parsedTag);
@@ -502,15 +502,10 @@ export function generateComponents(
   const components = new Components({
     timeout: (hasAI) ? AI_COMPONENTS_TIMEOUT : 1 * (60 * 1000),
     onError: async (componentContext: ComponentContext, error: Error) => {
-      const content = await formatComponentError(context, error);
       // a components v2 message can't have content, discord refused the edit and the press failed without a word
       const pressed = componentContext.interaction.message;
-      if (pressed && pressed.hasFlagComponentsV2) {
-        const errorComponents = new Components();
-        errorComponents.createTextDisplay({content});
-        return componentContext.editOrRespond({components: errorComponents});
-      }
-      return componentContext.editOrRespond(content);
+      const isComponentsV2 = !!(pressed && pressed.hasFlagComponentsV2);
+      return componentContext.editOrRespond(await formatComponentErrorReply(context, error, isComponentsV2));
     },
     onTimeout: async () => {
       // NotSoAI's turn is on another message and leaves this one's listener as is, it expires once the turn is done.
@@ -780,7 +775,7 @@ export function generateComponents(
       case MessageComponentTypes.SEPARATOR: components.createSeparator(x); break;
       case MessageComponentTypes.TEXT_DISPLAY: components.createTextDisplay(x); break;
       default: {
-        throw new Error(translate('tag_show.unknown_component_type', {type: x.type}));
+        throw new TagFormatter.TagError(translate('tag_show.unknown_component_type', {type: x.type}));
       };
     }
   }
@@ -790,23 +785,84 @@ export function generateComponents(
 
 
 // a press's error for its message. One from the api (an `{ai}` without the credits or premium it needs, a ratelimit)
-// gets the same translated text and store link as a command's error would, instead of the raw http error
-async function formatComponentError(
+// gets the same translated text and store link as a command's error would; a TagError stays visually distinct from
+// official command errors so a tag cannot spoof them on component clicks
+async function formatComponentErrorReply(
   context: Command.Context | Interaction.InteractionContext,
   error: any,
-): Promise<string> {
+  isComponentsV2: boolean,
+): Promise<Record<string, any>> {
   const translator = await getTranslator(context);
+  // required here, commands/errors imports utils (and this file with it) back
+  const {
+    createRunErrorPayload,
+    createTagErrorPayload,
+    formatErrorDescription,
+    warning,
+  }: typeof import('../../../commands/errors') = require('../../../commands/errors');
+
   try {
     if (await getApiError(error)) {
-      // required here, commands/errors imports utils (and this file with it) back
-      const { createRunErrorPayload, formatErrorDescription, warning }: typeof import('../../../commands/errors') = require('../../../commands/errors');
       const payload = await createRunErrorPayload(context, '', error, translator);
-      return warning(formatErrorDescription(context, payload));
+      const content = warning(formatErrorDescription(context, payload));
+      if (isComponentsV2) {
+        const errorComponents = new Components();
+        errorComponents.createTextDisplay({content});
+        return {allowedMentions: {parse: []}, components: errorComponents};
+      }
+      return {allowedMentions: {parse: []}, content};
     }
   } catch(e) {
 
   }
-  return translator.translate('tag_show.tagscript_error_has_occured', {error});
+
+  if (TagFormatter.isTagError(error)) {
+    const payload = createTagErrorPayload(context, error, translator);
+    if (isComponentsV2) {
+      const errorComponents = new Components();
+      const container = errorComponents.createContainer();
+      container.setAccentColor(payload.color ?? EmbedColors.TAG_ERROR);
+      container.addTextDisplay({
+        content: [(payload.title) ? `### ${payload.title}` : '', payload.description].filter(Boolean).join('\n'),
+      });
+      for (let file of payload.files || []) {
+        container.createFile({file: {url: `attachment://${file.filename}`}});
+      }
+      if (payload.footer) {
+        container.addSeparator();
+        container.addTextDisplay({content: `-# ${payload.footer}`});
+      }
+      return {allowedMentions: {parse: []}, components: errorComponents, files: payload.files};
+    }
+    const content = [
+      (payload.title) ? `**${payload.title}**` : '',
+      payload.description,
+      (payload.footer) ? `-# ${payload.footer}` : '',
+    ].filter(Boolean).join('\n');
+    return {
+      allowedMentions: {parse: []},
+      components: [],
+      content,
+      embeds: [],
+      files: payload.files,
+      flags: MessageFlags.SUPPRESS_EMBEDS,
+    };
+  }
+
+  const errorText = '\n' + Markup.codeblock(String((error && error.message) || error).slice(0, 1500));
+  const content = translator.translate('tag_show.tagscript_error_has_occured', {error: errorText});
+  if (isComponentsV2) {
+    const errorComponents = new Components();
+    errorComponents.createTextDisplay({content});
+    return {allowedMentions: {parse: []}, components: errorComponents};
+  }
+  return {
+    allowedMentions: {parse: []},
+    components: [],
+    content,
+    embeds: [],
+    flags: MessageFlags.SUPPRESS_EMBEDS,
+  };
 }
 
 

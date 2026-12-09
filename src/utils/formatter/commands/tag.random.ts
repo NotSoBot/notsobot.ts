@@ -35,47 +35,43 @@ export async function createMessage(
   const options: Command.EditOrReply = {content: ''};
   const title = translate('tag_random.showing_tag', {name: Markup.codestring(tag.name)});
 
-  try {
-    context.metadata = Object.assign({}, context.metadata, {tag});
-    const tagContent = (tag.reference_tag) ? tag.reference_tag.content : tag.content;
-    const parsedTag = await parseTag(context, tagContent, args.arguments, {directoryVerified});
+  context.metadata = Object.assign({}, context.metadata, {tag});
+  const tagContent = (tag.reference_tag) ? tag.reference_tag.content : tag.content;
+  const parsedTag = await parseTag(context, tagContent, args.arguments, {directoryVerified});
 
-    context.metadata = Object.assign({}, context.metadata, {parsedTag});
-    await maybeReplaceContent(context, tag);
-  
-    if (parsedTag.pages.length) {
-      const pages = generatePages(context, parsedTag);
-      const paginator = new Paginator(context, {pages});
-      return await paginator.start();
-    }
+  context.metadata = Object.assign({}, context.metadata, {parsedTag});
+  await maybeReplaceContent(context, tag);
 
-    options.content = parsedTag.text.slice(0, 2000);
+  if (parsedTag.pages.length) {
+    const pages = generatePages(context, parsedTag);
+    const paginator = new Paginator(context, {pages});
+    return await paginator.start();
+  }
 
-    if (parsedTag.embeds.length) {
-      // add checks for embed lengths
-      options.embeds = parsedTag.embeds.slice(0, 10);
-    }
+  options.content = parsedTag.text.slice(0, 2000);
 
-    if (parsedTag.files.length) {
-      options.files = parsedTag.files.slice(0, 10).map((file) => {
-        // tag.random can never be a voice message since the content will always be set
-        return {
-          description: file.description,
-          durationSecs: file.durationSecs,
-          filename: file.filename,
-          hasSpoiler: file.spoiler,
-          waveform: file.waveform,
-          value: file.buffer,
-        };
-      });
-    }
+  if (parsedTag.embeds.length) {
+    // add checks for embed lengths
+    options.embeds = parsedTag.embeds.slice(0, 10);
+  }
 
-    await maybeCheckNSFW(context, options);
-    if (!options.content.length && !parsedTag.embeds.length && !parsedTag.files.length) {
-      options.content = translate('tag_random.tag_returned_no_content');
-    }
-  } catch(error) {
-    options.content = error.message;
+  if (parsedTag.files.length) {
+    options.files = parsedTag.files.slice(0, 10).map((file) => {
+      // tag.random can never be a voice message since the content will always be set
+      return {
+        description: file.description,
+        durationSecs: file.durationSecs,
+        filename: file.filename,
+        hasSpoiler: file.spoiler,
+        waveform: file.waveform,
+        value: file.buffer,
+      };
+    });
+  }
+
+  await maybeCheckNSFW(context, options);
+  if (!options.content.length && !parsedTag.embeds.length && !parsedTag.files.length) {
+    options.content = translate('tag_random.tag_returned_no_content');
   }
 
   options.content = [
