@@ -33,11 +33,11 @@ import {
 } from '../../../api';
 import { Domains } from '../../../api/endpoints';
 import { getApiError, getApiErrorTranslationKey } from '../../../api/errors';
-import { GuildSettingsLogger } from '../../../api/structures/guildsettings';
+import { CommunitySettingsLogger } from '../../../api/structures/communitysettings';
 import { RestResponsesRaw } from '../../../api/types';
 import GuildLoggingListener from '../../../listeners/guildlogging';
 import { log } from '../../../log';
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import UserSettingsStore from '../../../stores/usersettings';
 import {
   EmbedColors,
@@ -181,7 +181,7 @@ export async function createMessage(
 export async function getDisabledPayload(
   context: Command.Context | Interaction.InteractionContext,
 ): Promise<DisplayPayload | null> {
-  const settings = await GuildSettingsStore.getOrFetch(context, context.guildId!);
+  const settings = await CommunitySettingsStore.getOrFetch(context, context.guildId!);
   if (settings && settings.loggers.some((logger) => logger.type === GuildLoggerTypes.REPORTS)) {
     return null;
   }
@@ -236,7 +236,8 @@ export async function createReport(
     // (so does one whose user is gone)
     if (message.fromMe) {
       const invoker = await findResponseInvoker(context, message);
-      const found = (invoker && invoker.userId !== context.userId) ? await fetchMemberOrUserById(context, invoker.userId) : null;
+      const invokerDiscordId = invoker && invoker.discordUserId;
+      const found = (invokerDiscordId && invokerDiscordId !== context.userId) ? await fetchMemberOrUserById(context, invokerDiscordId) : null;
       if (found) {
         target = (found instanceof Structures.Member) ? found.user : found;
       }
@@ -307,7 +308,7 @@ async function attachReportQuote(
   logMessages: Array<RestResponsesRaw.GuildReportLogMessage>,
   buffer: Buffer,
 ): Promise<void> {
-  const settings = await GuildSettingsStore.getOrFetch({client: shard}, report.guild_id);
+  const settings = await CommunitySettingsStore.getOrFetch({client: shard}, report.guild_id);
   if (!settings) {
     return;
   }
@@ -396,7 +397,7 @@ export async function postReportLog(
   report: RestResponsesRaw.GuildReport,
   target: Structures.User | null,
 ): Promise<void> {
-  const settings = await GuildSettingsStore.getOrFetch({client: shard}, report.guild_id);
+  const settings = await CommunitySettingsStore.getOrFetch({client: shard}, report.guild_id);
   if (!settings) {
     return;
   }
@@ -630,7 +631,7 @@ async function redrawReportPress(
 // redrawn the same way the buttons do (in the format each was sent in), deleted messages and removed loggers are skipped
 async function updateReportLogMessages(shard: ShardClient, payload: RedisPayloads.GuildReportUpdate): Promise<void> {
   const { report } = payload;
-  const settings = await GuildSettingsStore.getOrFetch({client: shard}, report.guild_id);
+  const settings = await CommunitySettingsStore.getOrFetch({client: shard}, report.guild_id);
   if (!settings) {
     return;
   }
@@ -905,9 +906,12 @@ export function createRespondModal(
 // no command to take these from, so it's the user's own settings or the defaults
 export async function fetchDmSettings(
   shard: ShardClient,
-  userId: string,
+  discordUserId: string,
+  options: {notsoUserId?: string} = {},
 ): Promise<{display: UserSettingsResponseDisplayTypes, translator: Translator}> {
-  const settings = await UserSettingsStore.getOrFetch({client: shard}, userId);
+  const settings = (options.notsoUserId)
+    ? await UserSettingsStore.getOrFetchByUserId({client: shard}, options.notsoUserId)
+    : ((discordUserId) ? await UserSettingsStore.getOrFetchByDiscordId({client: shard}, discordUserId, {readOnly: true}) : null);
   const display = (settings && typeof(settings.response_display) === 'number')
     ? settings.response_display as UserSettingsResponseDisplayTypes
     : UserSettingsResponseDisplayTypes.DEFAULT;
@@ -1187,7 +1191,7 @@ async function postReportThreadMessages(
     trace('no log messages saved on the report, no thread');
     return;
   }
-  const settings = await GuildSettingsStore.getOrFetch({client: shard}, report.guild_id);
+  const settings = await CommunitySettingsStore.getOrFetch({client: shard}, report.guild_id);
   if (!settings) {
     trace('no guild settings, no thread');
     return;
@@ -1224,7 +1228,7 @@ async function postReportThreadMessages(
 
 async function executeInReportThread(
   shard: ShardClient,
-  logger: GuildSettingsLogger,
+  logger: CommunitySettingsLogger,
   logMessage: RestResponsesRaw.GuildReportLogMessage,
   threadName: string,
   create: (inThread: boolean) => ReturnType<typeof createReportThreadMessage>,

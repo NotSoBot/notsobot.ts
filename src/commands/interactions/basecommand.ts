@@ -12,11 +12,10 @@ import {
 import { Markup } from 'detritus-client/lib/utils';
 import { RequestTypes } from 'detritus-client-rest';
 
-import GuildSettingsStore from '../../stores/guildsettings';
+import CommunitySettingsStore, { getDiscordCommunityTarget } from '../../stores/communitysettings';
 import CommandResponsesStore from '../../stores/commandresponses';
 import DecoyStore from '../../stores/decoys';
 import { getServerPremiumUsers } from '../../stores/premiumservers';
-import ServerSettingsStore from '../../stores/serversettings';
 import UserStore from '../../stores/users';
 import UserSettingsStore from '../../stores/usersettings';
 
@@ -277,7 +276,7 @@ export async function isPrivateRun(context: Interaction.InteractionContext): Pro
   if (await isBlockedUserInstallRun(context) || isDecoyChannelRun(context)) {
     return true;
   }
-  const settings = UserSettingsStore.get(context.userId);
+  const settings = UserSettingsStore.getByDiscordId(context.userId);
   return !!settings && settings.application_command_response_type === UserSettingsApplicationCommandResponseTypes.EPHEMERAL;
 }
 
@@ -346,8 +345,8 @@ export class BaseInteractionCommand extends Interaction.InteractionCommand {
       });
     }
 
-    if (!invoker.ignoresEphemeralSetting && UserSettingsStore.has(context.userId)) {
-      const settings = UserSettingsStore.get(context.userId)!;
+    if (!invoker.ignoresEphemeralSetting && UserSettingsStore.hasByDiscordId(context.userId)) {
+      const settings = UserSettingsStore.getByDiscordId(context.userId)!;
       switch (settings.application_command_response_type) {
         case UserSettingsApplicationCommandResponseTypes.EPHEMERAL: {
           return context.respond(InteractionCallbackTypes.DEFERRED_CHANNEL_MESSAGE_WITH_SOURCE, {
@@ -392,8 +391,8 @@ export class BaseInteractionCommand extends Interaction.InteractionCommand {
       }
       if (!context.responded && !answersFirst) {
         let ephemeral = blocked || decoy;
-        if (!ephemeral && !ignoresEphemeralSetting && UserSettingsStore.has(context.userId)) {
-          const settings = UserSettingsStore.get(context.userId)!;
+        if (!ephemeral && !ignoresEphemeralSetting && UserSettingsStore.hasByDiscordId(context.userId)) {
+          const settings = UserSettingsStore.getByDiscordId(context.userId)!;
           ephemeral = settings.application_command_response_type === UserSettingsApplicationCommandResponseTypes.EPHEMERAL;
         }
         if (ephemeral) {
@@ -437,13 +436,13 @@ export class BaseInteractionCommand extends Interaction.InteractionCommand {
           if (!hasPremium && metadata.premiumServer) {
             if (typeof(metadata.premiumServer) === 'string') {
               if (context.guildId) {
-                const settings = await GuildSettingsStore.getOrFetch(context, context.guildId);
+                const settings = await CommunitySettingsStore.getOrFetch(context, context.guildId);
                 if (settings && settings.features.has(metadata.premiumServer)) {
                   hasPremium = true;
                 }
               } else if (context.inDm && context.channel && context.channel.ownerId) {
                 // a group dm
-                const settings = await ServerSettingsStore.getOrFetch(context, context.channelId!);
+                const settings = await CommunitySettingsStore.getOrFetch(context, context.channelId!, {kind: 'context'});
                 if (settings && settings.features.has(metadata.premiumServer)) {
                   hasPremium = true;
                 }
@@ -613,16 +612,24 @@ export class BaseInteractionCommand extends Interaction.InteractionCommand {
         } else if (context.isFromUserInstall) {
           install = 'user';
         }
+        const target = getDiscordCommunityTarget(context);
+        const [notsoUser, community] = await Promise.all([
+          UserStore.getOrFetch(context, context.userId),
+          (target) ? CommunitySettingsStore.getOrFetch(context, target.serverId, {kind: target.kind}) : Promise.resolve(null),
+        ]);
+        if (!notsoUser) {
+          return;
+        }
         await createUserCommand(
           context,
-          context.userId,
+          notsoUser.id,
           commandId,
           {
             commandType,
             channelId: context.channelId!,
+            communityId: (community) ? community.id : undefined,
             contextType,
             duration: (started) ? Math.max(Date.now() - started, 0) : undefined,
-            guildId: context.guildId,
             install,
             llmResponseId,
             locale: await getUsageLocale(context),

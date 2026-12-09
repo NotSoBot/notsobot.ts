@@ -3,6 +3,7 @@ import { Embed, Markup } from 'detritus-client/lib/utils';
 
 import { fetchBotUserCharacters, postBotUserCharacterRoll } from '../../../api';
 import { RestResponsesRaw } from '../../../api/types';
+import UserStore from '../../../stores/users';
 import { createUserEmbed, editOrReply } from '../../../utils';
 
 
@@ -30,7 +31,8 @@ export async function viewMessage(
   context: Interaction.InteractionContext,
   args: {character?: string},
 ) {
-  const { items } = await fetchBotUserCharacters(context, context.userId);
+  const user = await UserStore.getOrFetch(context, context.userId);
+  const { items } = (user) ? await fetchBotUserCharacters(context, user.id) : {items: []};
   const hero = pickCharacter(items, args.character);
   const embed: Embed = createUserEmbed(context.user);
 
@@ -61,7 +63,8 @@ export async function viewMessage(
 
 
 export async function listMessage(context: Interaction.InteractionContext) {
-  const { items } = await fetchBotUserCharacters(context, context.userId);
+  const user = await UserStore.getOrFetch(context, context.userId);
+  const { items } = (user) ? await fetchBotUserCharacters(context, user.id) : {items: []};
   const embed: Embed = createUserEmbed(context.user);
   embed.setTitle('Your Character Vault');
   if (!items.length) {
@@ -87,13 +90,14 @@ export async function rollMessage(
     target?: string,
   },
 ) {
-  const { items } = await fetchBotUserCharacters(context, context.userId);
+  const user = await UserStore.getOrFetch(context, context.userId);
+  const { items } = (user) ? await fetchBotUserCharacters(context, user.id) : {items: []};
   const hero = pickCharacter(items, args.character);
-  if (!hero) {
+  if (!user || !hero) {
     return editOrReply(context, `No characters found in your vault yet. Create one at ${VAULT_URL}`);
   }
 
-  const { result } = await postBotUserCharacterRoll(context, context.userId, hero.id, {
+  const { result } = await postBotUserCharacterRoll(context, user.id, hero.id, {
     action_type: args.action_type,
     target_id: args.target,
     mode: args.mode || 'normal',

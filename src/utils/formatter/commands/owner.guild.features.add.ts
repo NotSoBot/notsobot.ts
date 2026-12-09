@@ -4,7 +4,7 @@ import { Markup } from 'detritus-client/lib/utils';
 import { addGuildFeature } from '../../../api';
 import { getTranslator } from '../../i18n';
 import { GuildFeatures } from '../../../constants';
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import { displayReply } from '../../../utils';
 
 
@@ -27,8 +27,8 @@ export async function createMessage(
 ) {
   const { language, translate, translateMaybe } = await getTranslator(context);
   const { features } = await addGuildFeature(context, args.guild.id, args.feature);
-  if (GuildSettingsStore.has(args.guild.id)) {
-    GuildSettingsStore.get(args.guild.id)!.merge({features});
+  if (CommunitySettingsStore.hasByDiscordId(args.guild.id)) {
+    CommunitySettingsStore.getByDiscordId(args.guild.id)!.merge({features});
   }
 
   const feature = Markup.codestring(args.feature);

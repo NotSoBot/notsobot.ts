@@ -6,6 +6,7 @@ import { deleteSelectedMedia } from '../api';
 import { RestResponsesRaw } from '../api/types';
 import { EmbedColors, MessageComponentCustomIds } from '../constants';
 import SelectedMediaStore from '../stores/selectedmedia';
+import UserStore from '../stores/users';
 
 import { SelectedMediaKindError } from './errors';
 import * as I18n from './i18n';
@@ -274,7 +275,8 @@ export function formatSelectedMessageParts(
 
 
 export function getSelectedMedia(context: {userId: string}): RestResponsesRaw.SelectedMedia | null {
-  return SelectedMediaStore.getSelection(context.userId);
+  const user = UserStore.getByDiscordId(context.userId);
+  return (user) ? SelectedMediaStore.getSelection(user.id) : null;
 }
 
 
@@ -426,10 +428,14 @@ export async function clearSelectedMedia(
   context: {client: any, userId: string},
   messageId?: string,
 ): Promise<boolean> {
-  const { removed } = await deleteSelectedMedia({client: context.client}, context.userId, {messageId});
-  const current = SelectedMediaStore.get(context.userId);
+  const user = await UserStore.getOrFetch(context as any, context.userId);
+  if (!user) {
+    return false;
+  }
+  const { removed } = await deleteSelectedMedia({client: context.client}, user.id, {messageId});
+  const current = SelectedMediaStore.get(user.id);
   if (removed || (current && (!messageId || current.message_id === messageId))) {
-    SelectedMediaStore.apply(context.userId, null);
+    SelectedMediaStore.apply(user.id, null);
   }
   return removed;
 }

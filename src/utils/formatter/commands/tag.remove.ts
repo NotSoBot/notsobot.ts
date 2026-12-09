@@ -7,6 +7,7 @@ import { Confirmer } from '../../confirmer';
 import { getTranslator } from '../../i18n';
 import { RestResponsesRaw } from '../../../api/types';
 import { EmbedColors, StatusEmojis } from '../../../constants';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import {
   DisplayPayload,
   createUserString,
@@ -35,11 +36,17 @@ export async function createMessage(
 ) {
   const { language, translate, translateMaybe } = await getTranslator(context);
 
+  const communityTarget = CommunitySettingsStore.getDiscordCommunityTarget(context);
+  const community = (communityTarget)
+    ? await CommunitySettingsStore.getOrFetch(context, communityTarget.serverId, {kind: communityTarget.kind})
+    : null;
+  const communityId = community?.id;
+
   const { tag } = args;
-  if (tag.user.id !== context.userId) {
+  if (tag.user.discord_id !== context.userId) {
     let hasPermissionsToForceRemove = context.user.isClientOwner;
     if (!hasPermissionsToForceRemove) {
-      if (tag.global) {
+      if (tag.is_on_directory || !tag.community_id) {
         hasPermissionsToForceRemove = false;
       } else if (context.member && (context.member.canManageGuild || context.member.canBanMembers)) {
         hasPermissionsToForceRemove = true;
@@ -64,9 +71,13 @@ export async function createMessage(
 
       // same layout as tag info, nsfw only shows when it is
       {
-        const owner = await fetchMemberOrUserById(context, tag.user.id);
+        const ownerDiscordId = tag.user.discord_id;
+        const owner = (ownerDiscordId) ? await fetchMemberOrUserById(context, ownerDiscordId) : null;
+        const ownerText = (ownerDiscordId)
+          ? createUserString(ownerDiscordId, owner, translate('tag.deleted_user'))
+          : Markup.escape.all(tag.user.username);
         const first = [
-          translate('tag_remove.owner', {user: createUserString(tag.user.id, owner, translate('tag.deleted_user'))}),
+          translate('tag_remove.owner', {user: ownerText}),
           translate('tag_remove.uses', {uses: tag.uses.toLocaleString(language)}),
         ];
         if (tag.nsfw) {
@@ -96,7 +107,7 @@ export async function createMessage(
           }
 
           return confirmer.run(ctx, async () => {
-            await deleteTag(context, {name: tag.name, serverId: context.guildId || context.channelId});
+            await deleteTag(context, {communityId, name: tag.name});
             payload.color = EmbedColors.LOG_CREATION;
             payload.title = translate('tag_remove.successfully_force_removed_tag');
             await displayReply(context, payload, {replyTo: ctx});
@@ -135,6 +146,6 @@ export async function createMessage(
     }
   }
 
-  await deleteTag(context, {name: tag.name, serverId: context.guildId || context.channelId});
+  await deleteTag(context, {communityId, name: tag.name});
   return displayReply(context, {description: translate('tag_remove.removed_tag', {name: tag.name})});
 }

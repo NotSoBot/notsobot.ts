@@ -5,7 +5,7 @@ import { RequestTypes } from 'detritus-client-rest';
 
 import { createGuildLogger } from '../../../api';
 import { GuildLoggerTypes } from '../../../constants';
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import { I18n } from '../../../utils';
 
 import { createLoggersEmbed, getLoggerTypeText } from './server.loggers';
@@ -91,7 +91,7 @@ export async function getLoggerAddWarning(
     }
   }
 
-  const settings = await GuildSettingsStore.getOrFetch(context, guild.id);
+  const settings = await CommunitySettingsStore.getOrFetch(context, guild.id);
   if (!settings) {
     return translate('errors.unknown_lol');
   }

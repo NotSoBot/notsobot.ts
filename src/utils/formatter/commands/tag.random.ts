@@ -4,6 +4,8 @@ import { Markup } from 'detritus-client/lib/utils';
 
 import { fetchTagRandom } from '../../../api';
 import { getTranslator } from '../../i18n';
+import CommunitySettingsStore from '../../../stores/communitysettings';
+import UserStore from '../../../stores/users';
 import { Paginator, editOrReply } from '../../../utils';
 
 import { generatePages, increaseUsage, maybeCheckNSFW, maybeReplaceContent, parseTag } from './tag.show';
@@ -23,11 +25,16 @@ export async function createMessage(
   args: CommandArgs,
 ) {
   const { language, translate, translateMaybe } = await getTranslator(context);
+  const communityTarget = CommunitySettingsStore.getDiscordCommunityTarget(context);
+  const [community, targetUser] = await Promise.all([
+    (communityTarget) ? CommunitySettingsStore.getOrFetch(context, communityTarget.serverId, {kind: communityTarget.kind}) : Promise.resolve(null),
+    (args.user) ? UserStore.getOrFetch(context, args.user.id, {readOnly: args.user.id !== context.userId}) : Promise.resolve(null),
+  ]);
   const tag = await fetchTagRandom(context, {
+    communityId: community?.id,
     content: args.content,
     name: args.name,
-    serverId: (context.guildId || context.channelId)!,
-    userId: (args.user) ? args.user.id : undefined,
+    userId: (args.user) ? (targetUser?.id || '0') : undefined,
   });
   const directoryVerified = await increaseUsage(context, tag);
 

@@ -46,8 +46,8 @@ import { Snowflake, Timers } from 'detritus-utils';
 import { log } from '../log';
 import ChannelMembersStore, { ChannelMembersStored } from '../stores/channelmembers';
 import GuildMembersStore, { GuildMembersStored } from '../stores/guildmembers';
-import GuildSettingsStore from '../stores/guildsettings';
-import UserStore from '../stores/users';
+import CommunitySettingsStore from '../stores/communitysettings';
+import SelectedMediaStore from '../stores/selectedmedia';
 import UserSettingsStore from '../stores/usersettings';
 
 import { CommandRunCancelledError, DiscordLinkError } from './errors';
@@ -1982,13 +1982,13 @@ export function getTimezoneFromContext(options: {guildId?: string, userId?: stri
   // add user timezones
   let timezone: string | undefined;
   if (options.userId) {
-    const settings = UserSettingsStore.get(options.userId);
+    const settings = UserSettingsStore.getByDiscordId(options.userId);
     if (settings && settings.timezone) {
       timezone = settings.timezone;
     }
   }
   if (!timezone && options.guildId) {
-    const settings = GuildSettingsStore.get(options.guildId);
+    const settings = CommunitySettingsStore.getByDiscordId(options.guildId);
     if (settings && settings.timezone) {
       timezone = settings.timezone;
     }
@@ -2000,7 +2000,7 @@ export function getTimezoneFromContext(options: {guildId?: string, userId?: stri
 export function getTimezoneFromGuild(guildId?: string): string {
   let timezone: string = Timezones.AMERICA_NEW_YORK;
   if (guildId) {
-    const settings = GuildSettingsStore.get(guildId);
+    const settings = CommunitySettingsStore.getByDiscordId(guildId);
     if (settings && settings.timezone) {
       timezone = settings.timezone;
     }
@@ -3099,15 +3099,18 @@ export function createPaginatorMediaCache(
 export async function getResponseDisplay(
   context: ComponentContext | Command.Context | Interaction.InteractionContext,
   userId: string = context.userId,
+  options: {notsoUserId?: string} = {},
 ): Promise<UserSettingsResponseDisplayTypes> {
-  const userSettings = await UserSettingsStore.getOrFetch(context, userId);
+  const userSettings = (options.notsoUserId)
+    ? await UserSettingsStore.getOrFetchByUserId(context, options.notsoUserId)
+    : await UserSettingsStore.getOrFetchByDiscordId(context, userId);
   if (userSettings && typeof(userSettings.response_display) === 'number') {
     return userSettings.response_display as UserSettingsResponseDisplayTypes;
   }
 
   if (context.guildId) {
     try {
-      const guildSettings = await GuildSettingsStore.getOrFetch(context, context.guildId);
+      const guildSettings = await CommunitySettingsStore.getOrFetch(context, context.guildId);
       if (guildSettings && guildSettings.settings && typeof(guildSettings.settings.responseDisplay) === 'number') {
         // the server and user enums share the same values
         return guildSettings.settings.responseDisplay as number as UserSettingsResponseDisplayTypes;
@@ -3130,10 +3133,10 @@ export async function getPostGallery(
   if (typeof(options.view) === 'number') {
     return isGallery(options.view);
   }
-  let guildSettings: Awaited<ReturnType<typeof GuildSettingsStore.getOrFetch>> = null;
+  let guildSettings: Awaited<ReturnType<typeof CommunitySettingsStore.getOrFetch>> = null;
   if (context.guildId) {
     try {
-      guildSettings = await GuildSettingsStore.getOrFetch(context, context.guildId);
+      guildSettings = await CommunitySettingsStore.getOrFetch(context, context.guildId);
     } catch(error) {
       // the bot might not be in this server (user installed commands)
     }
@@ -3141,7 +3144,7 @@ export async function getPostGallery(
   if (options.autoEmbed && guildSettings && guildSettings.settings && typeof(guildSettings.settings.autoEmbedGallery) === 'number') {
     return isGallery(guildSettings.settings.autoEmbedGallery);
   }
-  const userSettings = await UserSettingsStore.getOrFetch(context, context.userId);
+  const userSettings = await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
   if (userSettings && typeof(userSettings.post_gallery) === 'number') {
     return isGallery(userSettings.post_gallery);
   }
@@ -3155,11 +3158,11 @@ export async function getPostGallery(
 export function getCachedResponseDisplay(
   context: ComponentContext | InteractionModalContext | Interaction.InteractionContext,
 ): UserSettingsResponseDisplayTypes {
-  const userSettings = UserSettingsStore.get(context.userId);
+  const userSettings = UserSettingsStore.getByDiscordId(context.userId);
   if (userSettings && typeof(userSettings.response_display) === 'number') {
     return userSettings.response_display as UserSettingsResponseDisplayTypes;
   }
-  const guildSettings = (context.guildId) ? GuildSettingsStore.get(context.guildId) : undefined;
+  const guildSettings = (context.guildId) ? CommunitySettingsStore.getByDiscordId(context.guildId) : undefined;
   if (guildSettings && guildSettings.settings && typeof(guildSettings.settings.responseDisplay) === 'number') {
     return guildSettings.settings.responseDisplay as number as UserSettingsResponseDisplayTypes;
   }
@@ -3183,7 +3186,7 @@ export async function getSearchProvider(
 ): Promise<{provider: UserSettingsSearchProviders, source: SearchProviderSources}> {
   if (!options.skipUser) {
     try {
-      const userSettings = await UserSettingsStore.getOrFetch(context, context.userId);
+      const userSettings = await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
       const value = (userSettings) ? userSettings[`search_provider_${kind}`] : null;
       if (typeof(value) === 'number') {
         return {provider: value, source: SearchProviderSources.USER};
@@ -3195,7 +3198,7 @@ export async function getSearchProvider(
 
   if (context.guildId) {
     try {
-      const guildSettings = await GuildSettingsStore.getOrFetch(context, context.guildId);
+      const guildSettings = await CommunitySettingsStore.getOrFetch(context, context.guildId);
       const value = (guildSettings && guildSettings.settings) ? guildSettings.settings[(kind === 'images') ? 'searchProviderImages' : 'searchProviderWeb'] : null;
       if (typeof(value) === 'number') {
         return {provider: value, source: SearchProviderSources.SERVER};
@@ -4516,8 +4519,8 @@ export async function createMediaReplyMessage(
     }
   }
 
-  const userId = options.storageUserId || context.userId;
-  const displaySettings = await getResponseDisplay(context, userId);
+  const userId = context.userId;
+  const displaySettings = await getResponseDisplay(context, userId, {notsoUserId: options.storageUserId});
 
   let shouldBeEmbed = MIMETYPES_SAFE_EMBED.includes(options.mimetype as Mimetypes) && !options.spoiler;
   // we used to check if it was an animated webp but its supported now (apparently)

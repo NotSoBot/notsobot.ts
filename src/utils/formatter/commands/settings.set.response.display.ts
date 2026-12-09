@@ -28,7 +28,7 @@ export async function createMessage(
 
   let text: string = translate('settings_set_response_display.unknown_error_sorry');
   if (args.type === undefined) {
-    const settings = await UserSettingsStore.getOrFetch(context, context.userId);
+    const settings = await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
     if (settings) {
       switch (settings.response_display) {
         case null: {
@@ -49,7 +49,6 @@ export async function createMessage(
     const settings = await editUserSettings(context, context.userId, {
       responseDisplay: args.type,
     });
-    UserSettingsStore.insert(context.userId, settings);
     switch (settings.response_display) {
       case null: {
         text = translate('settings_set_response_display.ok_cleared_out_your_response_display');

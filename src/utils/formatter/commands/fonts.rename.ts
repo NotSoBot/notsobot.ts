@@ -37,7 +37,7 @@ export async function createMessage(
   }
 
   // a Default Font setting using it follows the new name (the api changes it)
-  const response = await editSavedFont(context, font.name, {guildId: scoped.guildId, name: args.newName});
+  const response = await editSavedFont(context, font.name, {communityId: scoped.communityId, name: args.newName});
   SavedFontsStore.insert(context, response, scoped.guildId);
 
   return displayReply(context, {

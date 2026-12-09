@@ -60,7 +60,7 @@ class ReminderInterval extends Listener {
     const createdAtUnix = Snowflake.timestamp(reminder.id, {epoch: SNOWFLAKE_EPOCH});
     const text = reminder.content && Markup.codestring(reminder.content); //(reminder.content) ? Markup.codestring(reminder.content) : getReminderMessage(reminder.id);
 
-    const mention = `<@${reminder.user.id}>`;
+    const mention = (reminder.user.discord_id) ? `<@${reminder.user.discord_id}>` : reminder.user.username;
     const timestampText = Markup.timestamp(createdAtUnix, MarkupTimestampStyles.RELATIVE);
     if (expired) {
       const expiredTimestampText = Markup.timestamp(Date.parse(reminder.timestamp_start));
@@ -158,7 +158,7 @@ class ReminderInterval extends Listener {
   async sendReminder(shard: ShardClient, reminder: RestResponsesRaw.Reminder, content: string): Promise<void> {
     const allowedMentions = {
       repliedUser: true,
-      users: [reminder.user.id],
+      users: (reminder.user.discord_id) ? [reminder.user.discord_id] : [],
     };
 
     // try the original channel (replying to the message), then the backup channel, then a dm
@@ -177,7 +177,7 @@ class ReminderInterval extends Listener {
         messageReference = {
           channelId,
           failIfNotExists: false,
-          guildId: reminder.guild_id || undefined,
+          guildId: reminder.discord_guild_id || undefined,
           messageId: reminder.message_id,
         };
       }
@@ -204,9 +204,12 @@ class ReminderInterval extends Listener {
     channelIds: Array<string>,
     options: {allowedMentions: any, content: string},
   ): Promise<void> {
+    if (!reminder.user.discord_id) {
+      return;
+    }
     for (let attempt = 0; ; attempt++) {
       try {
-        const channel = await shard.rest.createDm({recipientId: reminder.user.id});
+        const channel = await shard.rest.createDm({recipientId: reminder.user.discord_id});
         if (!channelIds.includes(channel.id)) {
           await shard.rest.createMessage(channel.id, options);
         }

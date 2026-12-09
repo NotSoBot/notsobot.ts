@@ -25,7 +25,7 @@ import {
 } from '../constants';
 import { log } from '../log';
 import DecoyStore from '../stores/decoys';
-import GuildSettingsStore from '../stores/guildsettings';
+import CommunitySettingsStore from '../stores/communitysettings';
 import { queueDeleteOf, queueMessageDelete } from '../utils/messagedeletes';
 import {
   Formatter,
@@ -337,7 +337,7 @@ class DecoyListener extends Listener {
       return;
     }
     const context: DecoyContext = {client: shard, guild, guildId: guild.id, me: guild.me, rest: shard.rest};
-    const settings = await GuildSettingsStore.getOrFetch(context, guild.id);
+    const settings = await CommunitySettingsStore.getOrFetch(context, guild.id);
     const member = message.member || guild.members.get(message.author.id) || null;
 
     const AutoWarn = Formatter.Commands.ModerationAutowarn;
@@ -402,7 +402,7 @@ class DecoyListener extends Listener {
   // why the decoy skips them, null: it doesn't
   getExemptReason(
     member: Structures.Member,
-    settings: Awaited<ReturnType<typeof GuildSettingsStore.getOrFetch>>,
+    settings: Awaited<ReturnType<typeof CommunitySettingsStore.getOrFetch>>,
     rule: RestResponsesRaw.GuildWarningAuto | null,
   ): GuildLoggingDecoyReason | null {
     // the owner, admins and moderators who can delete messages anyway (testing it, or by mistake)
@@ -421,7 +421,7 @@ class DecoyListener extends Listener {
     const AutoWarn = Formatter.Commands.ModerationAutowarn;
     // the server's auto-warn exemption and the decoy rule's own skip the removal too, not only the warning
     if (
-      AutoWarn.matchesGuildWarningAutoExempt(member, settings.settings.warningsAutoExempt) ||
+      AutoWarn.matchesGuildWarningAutoExempt(member, settings.warningsAutoExempt) ||
       (!!rule && AutoWarn.matchesGuildWarningAutoExempt(member, rule.exempt))
     ) {
       return 'autowarn_exempt';
@@ -434,7 +434,7 @@ class DecoyListener extends Listener {
     decoy: RestResponsesRaw.GuildDecoy,
     message: Structures.Message,
     member: Structures.Member | null,
-    settings: Awaited<ReturnType<typeof GuildSettingsStore.getOrFetch>>,
+    settings: Awaited<ReturnType<typeof CommunitySettingsStore.getOrFetch>>,
     rule: RestResponsesRaw.GuildWarningAuto | null,
     key: string,
     pending: Array<{channelId: string, messageId: string}>,
@@ -444,7 +444,7 @@ class DecoyListener extends Listener {
     // what they posted, kept for the log before the ban deletes it
     const content = message.content || '';
     const attachments = message.attachments.size;
-    const clean = (decoy.clean_seconds !== null) ? decoy.clean_seconds : (settings) ? settings.settings.banClean : BAN_CLEAN_DEFAULT;
+    const clean = (decoy.clean_seconds !== null) ? decoy.clean_seconds : (settings) ? settings.banClean : BAN_CLEAN_DEFAULT;
     const channelName = (message.channel) ? message.channel.name : decoy.channel_id;
 
     let cannotBan: GuildLoggingDecoyReason | null = null;
@@ -498,7 +498,7 @@ class DecoyListener extends Listener {
         dmSent = result.dmSent;
       }
     }
-    const dmDisabled = (settings) ? (settings.settings.moderationDmDisabled & GuildModerationDmFlags.DECOY) === GuildModerationDmFlags.DECOY : false;
+    const dmDisabled = (settings) ? (settings.moderationDmDisabled & GuildModerationDmFlags.DECOY) === GuildModerationDmFlags.DECOY : false;
     if (!dmSent && !dmDisabled) {
       try {
         const dm = await I18n.getTranslatorForUser(languageContext, user.id);

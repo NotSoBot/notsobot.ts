@@ -1,9 +1,9 @@
 import { Command, Interaction } from 'detritus-client';
 
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import { getServerPremiumUsers } from '../../../stores/premiumservers';
 import { editGuildSettings } from '../../../api';
-import { GuildSettingsChild } from '../../../api/structures/guildsettings';
+import { CommunitySettingsChild } from '../../../api/structures/communitysettings';
 import {
   DiscordSkuIds,
   GuildAutoEmbedSites,
@@ -171,7 +171,7 @@ export function siteSlashParser(value: string): GuildAutoEmbedSites | undefined 
   return (item) ? item.site : undefined;
 }
 
-export function formatAutoEmbed(translator: Translator, settings: GuildSettingsChild): string {
+export function formatAutoEmbed(translator: Translator, settings: CommunitySettingsChild): string {
   const { translate } = translator;
   const enabled = SITES.filter((x) => settings.autoEmbed.includes(x.site));
   // members' own auto-embed works without the server's sites (or a slot), so it's always shown
@@ -214,7 +214,7 @@ export async function createMessage(
     return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('settings_server_autoembed.site_without_embed')}`, ephemeral: true});
   }
 
-  let settings: GuildSettingsChild;
+  let settings: CommunitySettingsChild;
   let title: string;
   if (changing) {
     // one site flips on top of what's there, so that needs the current sites too
@@ -222,7 +222,7 @@ export async function createMessage(
     if (!changingEmbed) {
       // only the text, gallery, members or screenshot setting changes
     } else if (args.site) {
-      const guildSettings = await GuildSettingsStore.getOrFetch(context, context.guildId!);
+      const guildSettings = await CommunitySettingsStore.getOrFetch(context, context.guildId!);
       if (!guildSettings) {
         return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('settings_server_set_warnings.error_fetching')}`, ephemeral: true});
       }
@@ -242,7 +242,7 @@ export async function createMessage(
     }));
     title = translate('settings_server_autoembed.updated');
   } else {
-    const guildSettings = await GuildSettingsStore.getOrFetch(context, context.guildId!);
+    const guildSettings = await CommunitySettingsStore.getOrFetch(context, context.guildId!);
     if (!guildSettings) {
       return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('settings_server_set_warnings.error_fetching')}`, ephemeral: true});
     }

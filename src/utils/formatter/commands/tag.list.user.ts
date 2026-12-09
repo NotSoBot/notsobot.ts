@@ -1,10 +1,12 @@
 import { Command, Interaction, Structures } from 'detritus-client';
 import { Markup } from 'detritus-client/lib/utils';
 
-import { fetchTagsServer, fetchUserTags } from '../../../api';
+import { fetchTags, fetchUserTags } from '../../../api';
 import { getTranslator } from '../../i18n';
 import { RestResponsesRaw } from '../../../api/types';
 import { EmbedColors, StatusEmojis } from '../../../constants';
+import CommunitySettingsStore from '../../../stores/communitysettings';
+import UserStore from '../../../stores/users';
 import {
   DisplayPayload,
   Paginator,
@@ -37,38 +39,48 @@ export async function createMessage(
   }
 
 
+  const communityTarget = (!args.global) ? CommunitySettingsStore.getDiscordCommunityTarget(context) : null;
+  const [targetUser, community] = await Promise.all([
+    UserStore.getOrFetch(context, args.user.id, {readOnly: args.user.id !== context.userId}),
+    (communityTarget) ? CommunitySettingsStore.getOrFetch(context, communityTarget.serverId, {kind: communityTarget.kind}) : Promise.resolve(null),
+  ]);
+  const communityId = community?.id;
+
   let before: string | undefined;
   let count: number = 0;
   let fetched: number = 0;
   const chunks: Array<Array<RestResponsesRaw.Tag>> = [];
-  for (let i = 0; i < MAX_FETCHES; i++) {
-    let response: RestResponsesRaw.FetchTags | RestResponsesRaw.FetchUserTags;
-    if (args.global) {
-      response = await fetchUserTags(context, args.user.id, {
-        before,
-        content: args.content,
-        name: args.name,
-      });
-    } else {
-      response = await fetchTagsServer(context, context.guildId || context.channelId!, {
-        before,
-        content: args.content,
-        name: args.name,
-        userId: args.user.id,
-      });
-    }
+  if (targetUser) {
+    for (let i = 0; i < MAX_FETCHES; i++) {
+      let response: RestResponsesRaw.FetchTags | RestResponsesRaw.FetchUserTags;
+      if (args.global) {
+        response = await fetchUserTags(context, targetUser.id, {
+          before,
+          content: args.content,
+          name: args.name,
+        });
+      } else {
+        response = await fetchTags(context, {
+          before,
+          communityId,
+          content: args.content,
+          name: args.name,
+          userId: targetUser.id,
+        });
+      }
 
-    count = response.count;
-    if (response.tags.length) {
-      fetched += response.tags.length;
-      chunks.push(response.tags);
-      before = response.tags[response.tags.length - 1].id;
-    } else {
-      break;
-    }
+      count = response.count;
+      if (response.tags.length) {
+        fetched += response.tags.length;
+        chunks.push(response.tags);
+        before = response.tags[response.tags.length - 1].id;
+      } else {
+        break;
+      }
 
-    if (count <= fetched) {
-      break;
+      if (count <= fetched) {
+        break;
+      }
     }
   }
   const tags = chunks.flat();

@@ -2,7 +2,7 @@ import { Interaction } from 'detritus-client';
 import { Permissions } from 'detritus-client/lib/constants';
 
 import { GuildLoggerTypes, StatusEmojis } from '../../../../../constants';
-import GuildSettingsStore from '../../../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../../../stores/communitysettings';
 import { Formatter, I18n, displayReply } from '../../../../../utils';
 
 import { BaseInteractionCommandOption } from '../../../basecommand';
@@ -35,7 +35,7 @@ export class ServerLoggersListCommand extends BaseInteractionCommandOption {
   }
 
   async run(context: Interaction.InteractionContext, args: CommandArgs) {
-    const settings = await GuildSettingsStore.getOrFetch(context, context.guildId!);
+    const settings = await CommunitySettingsStore.getOrFetch(context, context.guildId!);
     if (!settings) {
       const { translate } = await I18n.getTranslator(context);
       return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('errors.unknown_lol')}`, ephemeral: true});

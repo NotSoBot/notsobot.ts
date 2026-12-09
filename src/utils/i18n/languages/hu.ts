@@ -3195,8 +3195,11 @@ export const Hungarian: Translations = Object.freeze({
 
   'api_errors.bots_cannot_use_endpoint': 'Botok nem használhatják ezt a végpontot.',
   'api_errors.code_execution_failed': 'A kód futtatása sikertelen.',
+  'api_errors.code_execution_failed_language': 'A(z) {language} kód futtatása sikertelen.',
   'api_errors.code_execution_timeout': 'A kód futtatása túl sokáig tartott.',
+  'api_errors.code_execution_timeout_language': 'A(z) {language} kód futtatása túl sokáig tartott.',
   'api_errors.code_execution_timeout_max_seconds': 'A kód túllépte a {seconds} másodperces korlátját.',
+  'api_errors.code_execution_timeout_language_max_seconds': 'A(z) {language} kód túllépte a {seconds} másodperces korlátját.',
   'api_errors.content_vision_failed': 'Nem sikerült elemezni a képet.',
   'api_errors.discord_api_error': 'Discord API-hiba.',
   'api_errors.discord_fetch_failed': 'Nem sikerült adatokat lekérni a Discordtól.',

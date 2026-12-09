@@ -14,7 +14,7 @@ import { RequestFile } from 'detritus-rest';
 import MiniSearch from 'minisearch';
 
 import { log } from '../../log';
-import GuildSettingsStore from '../../stores/guildsettings';
+import CommunitySettingsStore from '../../stores/communitysettings';
 import { getServerPremiumUsers } from '../../stores/premiumservers';
 import UserStore from '../../stores/users';
 import UserSettingsStore from '../../stores/usersettings';
@@ -43,8 +43,8 @@ import {
   fetchTagVariable,
   fetchReminderPositional,
   fetchTagVariables,
+  fetchTags,
   fetchTagsDirectory,
-  fetchTagsServer,
   fetchUserReminders,
   fetchUserVoices,
   deleteTagVariable,
@@ -92,7 +92,7 @@ import {
   utilitiesWeather,
 } from '../../api';
 import { getApiError, getApiErrorTranslationKey, getJobApiError } from '../../api/errors';
-import { GuildSettings } from '../../api/structures/guildsettings';
+import { CommunitySettings } from '../../api/structures/communitysettings';
 import { RestOptions, RestResponses, RestResponsesRaw } from '../../api/types';
 import {
   ApiErrorCodes,
@@ -602,6 +602,7 @@ export enum TagFunctions {
   INSERT_NEWLINE = 'INSERT_NEWLINE',
   INSERT_SPLITTER_ARGUMENT = 'INSERT_SPLITTER_ARGUMENT',
   INSERT_SPLITTER_FUNCTION = 'INSERT_SPLITTER_FUNCTION',
+  IS_DM = 'IS_DM',
   JSON_CHANNEL = 'JSON_CHANNEL',
   JSON_GUILD = 'JSON_GUILD',
   JSON_MEMBER = 'JSON_MEMBER',
@@ -669,6 +670,7 @@ export enum TagFunctions {
   MUSIC_PLAY = 'MUSIC_PLAY',
   NSFW_FILTER = 'NSFW_FILTER',
   PAGE_JSON = 'PAGE_JSON',
+  PLATFORM = 'PLATFORM',
   PREFIX = 'PREFIX',
   REPLY_CONTENT = 'REPLY_CONTENT',
   REPLY_USER_ID = 'REPLY_USER_ID',
@@ -829,6 +831,7 @@ export const TagFunctionsToString = Object.freeze({
   [TagFunctions.INSERT_NEWLINE]: ['newline'],
   [TagFunctions.INSERT_SPLITTER_ARGUMENT]: ['splitterargument'],
   [TagFunctions.INSERT_SPLITTER_FUNCTION]: ['splitterfunction'],
+  [TagFunctions.IS_DM]: ['isdm'],
   [TagFunctions.JSON_CHANNEL]: ['json.channel', 'channeljson'],
   [TagFunctions.JSON_GUILD]: ['json.guild'],
   [TagFunctions.JSON_MEMBER]: ['json.member'],
@@ -896,6 +899,7 @@ export const TagFunctionsToString = Object.freeze({
   [TagFunctions.MUSIC_PLAY]: ['music.play'],
   [TagFunctions.NSFW_FILTER]: ['nsfwfilter'],
   [TagFunctions.PAGE_JSON]: ['pagejson'],
+  [TagFunctions.PLATFORM]: ['platform'],
   [TagFunctions.PREFIX]: ['prefix'],
   [TagFunctions.REPLY_CONTENT]: ['replycontent'],
   [TagFunctions.REPLY_USER_ID]: ['replyuserid'],
@@ -1227,7 +1231,11 @@ const TTS_VOICE_BUILT_IN = createEnumSetting(
 // their cloned voices (anyone can clone now), a failed fetch just leaves the built-in ones
 async function fetchTTSVoicesSafe(context: Command.Context | Interaction.InteractionContext): Promise<Array<{id: string, name: string}>> {
   try {
-    return (await fetchUserVoices(context, context.userId)).voices;
+    const user = await UserStore.getOrFetch(context, context.userId);
+    if (!user) {
+      return [];
+    }
+    return (await fetchUserVoices(context, user.id)).voices;
   } catch(error) {
     return [];
   }
@@ -1248,13 +1256,13 @@ export enum TagServerSettings {
 }
 
 interface TagServerSetting extends TagSettingValue {
-  get: (settings: GuildSettings) => any,
+  get: (settings: CommunitySettings) => any,
   option: keyof RestOptions.EditGuildSettings,
 }
 
 function createEnumServerSetting(
   option: keyof RestOptions.EditGuildSettings,
-  get: (settings: GuildSettings) => any,
+  get: (settings: CommunitySettings) => any,
   enumObject: Record<string, string | number>,
   descriptions?: Record<string, string>,
 ): TagServerSetting {
@@ -1484,7 +1492,7 @@ async function setServerSetting(
     throw new TagError(`Unknown server setting \`${settingText.trim().slice(0, 64)}\`, must be one of ${Object.values(TagServerSettings).join(', ')}`);
   }
 
-  const oldSettings = await withDeadline(context, tag, () => GuildSettingsStore.getOrFetch(context, context.guildId!));
+  const oldSettings = await withDeadline(context, tag, () => CommunitySettingsStore.getOrFetch(context, context.guildId!));
   if (!oldSettings) {
     throw new Error('Error fetching this server\'s settings');
   }
@@ -1662,6 +1670,35 @@ export interface ParseOptions {
   // a called tag (`{tag:name}`) whose output goes straight into the caller's text, it's unescaped like the caller's
   // own text would be. `{exit}` still stops the caller too
   unescapeText?: boolean,
+}
+
+const tagContextIdsCache = new WeakMap<TagVariables, Promise<{communityId?: string, userId: string}>>();
+
+async function resolveTagContextIds(
+  context: Command.Context | Interaction.InteractionContext,
+  tag: TagResult,
+): Promise<{communityId?: string, userId: string}> {
+  let promise = tagContextIdsCache.get(tag.variables);
+  if (!promise) {
+    promise = (async () => {
+      const target = CommunitySettingsStore.getDiscordCommunityTarget(context);
+      const [user, community] = await Promise.all([
+        withDeadline(context, tag, () => UserStore.getOrFetch(context, context.userId)),
+        target
+          ? withDeadline(context, tag, () => CommunitySettingsStore.getOrFetch(context, target.serverId, {kind: target.kind}))
+          : Promise.resolve(null),
+      ]);
+      if (!user) {
+        throw new Error('Failed to resolve current user');
+      }
+      return {communityId: community?.id, userId: user.id};
+    })().catch((error) => {
+      tagContextIdsCache.delete(tag.variables);
+      throw error;
+    });
+    tagContextIdsCache.set(tag.variables, promise);
+  }
+  return promise;
 }
 
 export async function parse(
@@ -2440,18 +2477,19 @@ async function fetchAIOwnTag(
     throw new TagError(`NotSoAI can only edit or delete ${MAX_AI_TAG_CHANGES} tags per message`);
   }
 
+  const { communityId, userId } = await resolveTagContextIds(context, tag);
   let found: RestResponsesRaw.Tag | null = null;
   try {
-    found = await withDeadline(context, tag, () => fetchTag(context, {name, serverId: context.guildId || context.channelId!}));
+    found = await withDeadline(context, tag, () => fetchTag(context, {communityId, name}));
   } catch(error) {
     if (!error.response || error.response.statusCode !== 404) {
       throw error;
     }
   }
-  if (!found || found.global) {
+  if (!found || found.is_on_directory) {
     throw new TagError(`There's no tag named \`${name}\` in this server`);
   }
-  if (found.user.id !== context.userId) {
+  if (found.user.id !== userId) {
     throw new TagError(`\`${name}\` isn't their tag, only its owner can change it`);
   }
   if (found.locked) {
@@ -2551,7 +2589,7 @@ function aiMusicItem(music: {current: null | RestResponsesRaw.GuildMusicQueueIte
     artist: (x.track) ? x.track.artist : null,
     duration: (x.track) ? x.track.duration : null,
     position: musicItemPosition(music, x),
-    queued_by: x.user_id,
+    queued_by: x.discord_id || x.user_id,
     title: (x.track) ? x.track.title : null,
     url: x.url,
   };
@@ -2700,10 +2738,11 @@ async function fetchTagStorage(
 
   // tag storage goes through our api, so it counts like any other request
   increaseNetworkRequests(tag);
+  const { communityId, userId } = await resolveTagContextIds(context, tag);
   const response = await withDeadline(context, tag, () => fetchTagVariables(context, tagId, {
     channelId: context.channelId!,
-    guildId: context.guildId,
-    userId: context.userId,
+    communityId,
+    userId,
   }));
 
   const storage: TagStorage = {channel: {}, global: {}, server: {}, user: {}};
@@ -2951,7 +2990,7 @@ function serializeReminderForTag(reminder: RestResponsesRaw.Reminder) {
   return {
     channel_id: reminder.channel_id,
     content: reminder.content,
-    guild_id: reminder.guild_id,
+    guild_id: reminder.discord_guild_id,
     id: reminder.id,
     is_all_day: reminder.is_all_day,
     position: reminder.position,
@@ -3798,15 +3837,16 @@ const ScriptTags = Object.freeze({
     // saved from `__internals__.json`, both need the word. code that never names it skips the 2 storage requests and
     // runs like an unsaved tag, saves included (blobs are put as a full set, a write without the fetch would wipe them)
     const tagId = (/storage|blob/i.test(arg)) ? getStorageTagId(context) : null;
+    const tagContextIds = (tagId) ? await resolveTagContextIds(context, tag) : null;
 
-    if (tagId) {
+    if (tagId && tagContextIds) {
       {
         // tag storage goes through our api, so it counts like any other request
         increaseNetworkRequests(tag);
         const response = await withDeadline(context, tag, () => fetchTagBlobs(context, tagId, {
           channelId: context.channelId!,
-          guildId: context.guildId,
-          userId: context.userId,
+          communityId: tagContextIds.communityId,
+          userId: tagContextIds.userId,
         }));
         for (let key of Object.keys(response)) {
           const storageType = parseInt(key) as TagBlobStorageTypes;
@@ -3967,7 +4007,7 @@ const ScriptTags = Object.freeze({
                 // set the default blob
                 if (blobs.server) {
                   formattedBlobs.push({
-                    storageId: context.guildId || context.channelId!,
+                    storageId: tagContextIds?.communityId || context.channelId!,
                     storageType: TagBlobStorageTypes.GUILD,
                     value: blobs.server,
                   });
@@ -3994,7 +4034,7 @@ const ScriptTags = Object.freeze({
                       throw new TagError(tag.translate('tagscript.server_blob_value_cannot_be_more_than', {max: tag.limits.MAX_BLOB_VALUE_LENGTH}));
                     }
                     formattedBlobs.push({
-                      storageId: context.guildId || context.channelId!,
+                      storageId: tagContextIds?.communityId || context.channelId!,
                       storageType: TagBlobStorageTypes.GUILD,
                       value: variables.server,
                     });
@@ -4049,7 +4089,7 @@ const ScriptTags = Object.freeze({
                 // set the default blob
                 if (blobs.user) {
                   formattedBlobs.push({
-                    storageId: context.userId,
+                    storageId: tagContextIds?.userId || context.userId,
                     storageType: TagBlobStorageTypes.USER,
                     value: blobs.user,
                   });
@@ -4076,7 +4116,7 @@ const ScriptTags = Object.freeze({
                       throw new TagError(tag.translate('tagscript.user_blob_value_cannot_be_more_than', {max: tag.limits.MAX_BLOB_VALUE_LENGTH}));
                     }
                     formattedBlobs.push({
-                      storageId: context.userId,
+                      storageId: tagContextIds?.userId || context.userId,
                       storageType: TagBlobStorageTypes.USER,
                       value: variables.user,
                     });
@@ -4100,14 +4140,14 @@ const ScriptTags = Object.freeze({
                 hasChange = blobs.user != variables.user;
               }
 
-              if (hasChange && tagId) {
+              if (hasChange && tagId && tagContextIds) {
                 // tag storage goes through our api, so it counts like any other request
                 increaseNetworkRequests(tag);
                 const blobsResponse = await withDeadline(context, tag, () => putTagBlobs(context, tagId, {
                   blobs: withRealNewlines(formattedBlobs),
                   channelId: context.channelId!,
-                  guildId: context.guildId,
-                  userId: context.userId,
+                  communityId: tagContextIds.communityId,
+                  userId: tagContextIds.userId,
                 }));
                 // store it in tagresult i guess
               }
@@ -4156,7 +4196,7 @@ const ScriptTags = Object.freeze({
                 for (let key in storage.server) {
                   formattedVariables.push({
                     name: String(key),
-                    storageId: context.guildId || context.channelId!,
+                    storageId: tagContextIds?.communityId || context.channelId!,
                     storageType: TagVariableStorageTypes.GUILD,
                     value: storage.server[key],
                   });
@@ -4177,7 +4217,7 @@ const ScriptTags = Object.freeze({
                   }
                   formattedVariables.push({
                     name: String(key),
-                    storageId: context.guildId || context.channelId!,
+                    storageId: tagContextIds?.communityId || context.channelId!,
                     storageType: TagVariableStorageTypes.GUILD,
                     value,
                   });
@@ -4226,7 +4266,7 @@ const ScriptTags = Object.freeze({
                 for (let key in storage.user) {
                   formattedVariables.push({
                     name: String(key),
-                    storageId: context.userId,
+                    storageId: tagContextIds?.userId || context.userId,
                     storageType: TagVariableStorageTypes.USER,
                     value: storage.user[key],
                   });
@@ -4247,7 +4287,7 @@ const ScriptTags = Object.freeze({
                   }
                   formattedVariables.push({
                     name: String(key),
-                    storageId: context.userId,
+                    storageId: tagContextIds?.userId || context.userId,
                     storageType: TagVariableStorageTypes.USER,
                     value,
                   });
@@ -4316,14 +4356,14 @@ const ScriptTags = Object.freeze({
                 }
               }
 
-              if (hasChange && tagId) {
+              if (hasChange && tagId && tagContextIds) {
                 dropTagStorageCache(tag, tagId);
                 // tag storage goes through our api, so it counts like any other request
                 increaseNetworkRequests(tag);
                 const storageResponse = await withDeadline(context, tag, () => putTagVariables(context, tagId, {
                   channelId: context.channelId!,
-                  guildId: context.guildId,
-                  userId: context.userId,
+                  communityId: tagContextIds.communityId,
+                  userId: tagContextIds.userId,
                   variables: withRealNewlines(formattedVariables),
                 }));
                 // store it in tagresult i guess
@@ -4692,7 +4732,8 @@ const ScriptTags = Object.freeze({
     checkAIMemoryChanges(tag);
     increaseNetworkRequests(tag);
 
-    const response = await withDeadline(context, tag, () => createUserLLMMemory(context, context.userId, {content: withRealNewlines(content), server}));
+    const { userId } = await resolveTagContextIds(context, tag);
+    const response = await withDeadline(context, tag, () => createUserLLMMemory(context, userId, {content: withRealNewlines(content), server}));
     if (response.created) {
       recordAIMemoryChange(tag, 'added');
     }
@@ -4715,7 +4756,8 @@ const ScriptTags = Object.freeze({
     }
     increaseNetworkRequests(tag);
 
-    const response = await withDeadline(context, tag, () => deleteUserLLMMemories(context, context.userId));
+    const { userId } = await resolveTagContextIds(context, tag);
+    const response = await withDeadline(context, tag, () => deleteUserLLMMemories(context, userId));
     if (response.count) {
       recordAIMemoryChange(tag, 'changed');
     }
@@ -4740,8 +4782,9 @@ const ScriptTags = Object.freeze({
     checkAIMemoryChanges(tag);
     increaseNetworkRequests(tag);
 
+    const { userId } = await resolveTagContextIds(context, tag);
     const id = getAIMemoryId(tag, position);
-    await withAIMemoryNotFound(position, () => withDeadline(context, tag, () => deleteUserLLMMemory(context, context.userId, position, {id})));
+    await withAIMemoryNotFound(position, () => withDeadline(context, tag, () => deleteUserLLMMemory(context, userId, position, {id})));
     recordAIMemoryChange(tag, 'changed');
     tag.text += String(true);
 
@@ -4766,8 +4809,9 @@ const ScriptTags = Object.freeze({
     checkAIMemoryChanges(tag);
     increaseNetworkRequests(tag);
 
+    const { userId } = await resolveTagContextIds(context, tag);
     const id = getAIMemoryId(tag, position);
-    await withAIMemoryNotFound(position, () => withDeadline(context, tag, () => editUserLLMMemory(context, context.userId, position, {content: withRealNewlines(content), id})));
+    await withAIMemoryNotFound(position, () => withDeadline(context, tag, () => editUserLLMMemory(context, userId, position, {content: withRealNewlines(content), id})));
     recordAIMemoryChange(tag, 'changed');
     tag.text += String(true);
 
@@ -4823,11 +4867,12 @@ const ScriptTags = Object.freeze({
     increaseAPIManipulations(tag);
     increaseNetworkRequests(tag);
 
+    const { communityId } = await resolveTagContextIds(context, tag);
     // todo: add a tag id to this
     const reminder = await withDeadline(context, tag, () => createReminder(context, {
       channelId: context.channelId,
+      communityId,
       content: withRealNewlines(text || '').slice(0, 512),
-      guildId: context.guildId,
       messageId: (context instanceof Command.Context) ? context.messageId : null,
       timestampEnd: (result.end) ? result.end.getTime() : undefined,
       timestampStart: result.start.getTime(),
@@ -4869,10 +4914,13 @@ const ScriptTags = Object.freeze({
 
     increaseNetworkRequests(tag);
 
+    const { communityId } = await resolveTagContextIds(context, tag);
     const report = await withDeadline(context, tag, () => createReport(context, {
       channelId: context.channelId || undefined,
+      communityId,
       content: text,
-      guildId: context.guildId || undefined,
+      platform: 'discord',
+      platformCommunityId: context.guildId || undefined,
       type: ReportTypes.BUG,
     }));
     results[TagFunctions.API_CREATE_REPORT] = report.id;
@@ -4902,8 +4950,9 @@ const ScriptTags = Object.freeze({
     increaseAPIManipulations(tag);
     increaseNetworkRequests(tag);
 
+    const { userId } = await resolveTagContextIds(context, tag);
     try {
-      await withDeadline(context, tag, () => deleteReminderPositional(context, context.userId, position));
+      await withDeadline(context, tag, () => deleteReminderPositional(context, userId, position));
     } catch(error) {
       if (error.response && error.response.status === 404) {
         throw new TagError(`Unknown reminder at position ${position}`);
@@ -4950,9 +4999,10 @@ const ScriptTags = Object.freeze({
     increaseAPIManipulations(tag);
     increaseNetworkRequests(tag, 2);
 
+    const { userId } = await resolveTagContextIds(context, tag);
     let reminder: RestResponsesRaw.Reminder;
     try {
-      reminder = await withDeadline(context, tag, () => fetchReminderPositional(context, context.userId, position));
+      reminder = await withDeadline(context, tag, () => fetchReminderPositional(context, userId, position));
     } catch(error) {
       if (error.response && error.response.status === 404) {
         throw new TagError(`Unknown reminder at position ${position}`);
@@ -4981,10 +5031,11 @@ const ScriptTags = Object.freeze({
 
     increaseNetworkRequests(tag);
 
+    const { userId } = await resolveTagContextIds(context, tag);
     const response = await withDeadline(context, tag, () => fetchCommandsResponses(context, {
       channelId: context.channelId!,
       limit: MAX_AI_FETCH_COMMANDS,
-      userId: context.userId,
+      userId,
     }));
 
     const commands: Array<Record<string, any>> = [];
@@ -5048,11 +5099,13 @@ const ScriptTags = Object.freeze({
     }
 
     const isGlobal = arg.trim().toLowerCase() === 'global';
-    const guildId = (isGlobal) ? undefined : (context.guildId || 0);
 
     increaseNetworkRequests(tag);
 
-    const response = await withDeadline(context, tag, () => fetchUserReminders(context, context.userId, {guildId}));
+    const { communityId, userId } = await resolveTagContextIds(context, tag);
+    const response = await withDeadline(context, tag, () => fetchUserReminders(context, userId, {
+      communityId: (isGlobal) ? undefined : (communityId || 0),
+    }));
     tag.text += JSON.stringify({
       count: response.count,
       reminders: response.reminders.map(serializeReminderForTag),
@@ -5071,8 +5124,8 @@ const ScriptTags = Object.freeze({
 
     increaseNetworkRequests(tag);
 
-    const serverId = context.guildId || context.channelId!;
-    const response = await withDeadline(context, tag, () => fetchTagsServer(context, serverId, {limit: MAX_AI_FETCH_TAGS, userId: context.userId}));
+    const { communityId, userId } = await resolveTagContextIds(context, tag);
+    const response = await withDeadline(context, tag, () => fetchTags(context, {communityId, limit: MAX_AI_FETCH_TAGS, userId}));
     tag.text += JSON.stringify({
       count: response.count,
       tags: response.tags.map((x) => ({
@@ -6308,6 +6361,14 @@ const ScriptTags = Object.freeze({
     return true;
   },
 
+  [TagFunctions.IS_DM]: async (context: Command.Context | Interaction.InteractionContext, arg: string, tag: TagResult): Promise<boolean> => {
+    // {isdm}
+
+    const isDm = !context.guildId && !(context.channel && context.channel.isDmGroup) && !CommunitySettingsStore.getDiscordCommunityTarget(context);
+    tag.text += String(isDm);
+    return true;
+  },
+
   [TagFunctions.JSON_CHANNEL]: async (context: Command.Context | Interaction.InteractionContext, arg: string, tag: TagResult): Promise<boolean> => {
     // returns a json object of the channel
     // {json.channel}
@@ -6678,7 +6739,8 @@ const ScriptTags = Object.freeze({
   
     if (tagId) {
       try {
-        const storageId = context.guildId || context.channelId!;
+        const { communityId } = await resolveTagContextIds(context, tag);
+        const storageId = communityId || context.channelId!;
         // tag storage goes through our api, so it counts like any other request
         increaseNetworkRequests(tag);
         dropTagStorageCache(tag, tagId);
@@ -6706,7 +6768,8 @@ const ScriptTags = Object.freeze({
   
     if (tagId) {
       try {
-        const storageId = context.userId;
+        const { userId } = await resolveTagContextIds(context, tag);
+        const storageId = userId;
         // tag storage goes through our api, so it counts like any other request
         increaseNetworkRequests(tag);
         dropTagStorageCache(tag, tagId);
@@ -6881,7 +6944,8 @@ const ScriptTags = Object.freeze({
   
     if (tagId) {
       try {
-        const storageId = context.guildId || context.channelId!;
+        const { communityId } = await resolveTagContextIds(context, tag);
+        const storageId = communityId || context.channelId!;
         // tag storage goes through our api, so it counts like any other request
         increaseNetworkRequests(tag);
         const response = await withDeadline(context, tag, () => fetchTagVariable(context, tagId, TagVariableStorageTypes.GUILD, storageId, {
@@ -6923,7 +6987,8 @@ const ScriptTags = Object.freeze({
   
     if (tagId) {
       try {
-        const storageId = context.userId;
+        const { userId } = await resolveTagContextIds(context, tag);
+        const storageId = userId;
         // tag storage goes through our api, so it counts like any other request
         increaseNetworkRequests(tag);
         const response = await withDeadline(context, tag, () => fetchTagVariable(context, tagId, TagVariableStorageTypes.USER, storageId, {
@@ -7349,7 +7414,8 @@ const ScriptTags = Object.freeze({
     }
   
     if (tagId) {
-      const storageId = context.guildId || context.channelId!;
+      const { communityId } = await resolveTagContextIds(context, tag);
+      const storageId = communityId || context.channelId!;
       // tag storage goes through our api, so it counts like any other request
       increaseNetworkRequests(tag);
       dropTagStorageCache(tag, tagId);
@@ -7388,7 +7454,8 @@ const ScriptTags = Object.freeze({
     }
   
     if (tagId) {
-      const storageId = context.userId;
+      const { userId } = await resolveTagContextIds(context, tag);
+      const storageId = userId;
       // tag storage goes through our api, so it counts like any other request
       increaseNetworkRequests(tag);
       dropTagStorageCache(tag, tagId);
@@ -9003,6 +9070,13 @@ const ScriptTags = Object.freeze({
     return true;
   },
 
+  [TagFunctions.PLATFORM]: async (context: Command.Context | Interaction.InteractionContext, arg: string, tag: TagResult): Promise<boolean> => {
+    // {platform}
+
+    tag.text += 'discord';
+    return true;
+  },
+
   [TagFunctions.PREFIX]: async (context: Command.Context | Interaction.InteractionContext, arg: string, tag: TagResult): Promise<boolean> => {
     // the prefix used
     // {prefix}
@@ -9555,7 +9629,7 @@ const ScriptTags = Object.freeze({
       throw new TagError(`Unknown setting \`${settingText.trim().slice(0, 64)}\`, must be one of ${Object.values(TagUserSettings).join(', ')}`);
     }
 
-    const oldSettings = await withDeadline(context, tag, () => UserSettingsStore.getOrFetch(context, context.userId));
+    const oldSettings = await withDeadline(context, tag, () => UserSettingsStore.getOrFetchByDiscordId(context, context.userId));
     if (!oldSettings) {
       throw new Error('Error fetching your current settings');
     }
@@ -9584,8 +9658,7 @@ const ScriptTags = Object.freeze({
       tag.text += String(false);
     } else {
       increaseNetworkRequests(tag);
-      const settings = await withDeadline(context, tag, () => editUserSettings(context, context.userId, {[setting.option]: newValue}));
-      UserSettingsStore.insert(context.userId, settings);
+      await withDeadline(context, tag, () => editUserSettings(context, context.userId, {[setting.option]: newValue}));
 
       tag.text += String(true);
     }
@@ -9601,7 +9674,7 @@ const ScriptTags = Object.freeze({
       return false;
     }
 
-    const oldSettings = await withDeadline(context, tag, () => UserSettingsStore.getOrFetch(context, context.userId));
+    const oldSettings = await withDeadline(context, tag, () => UserSettingsStore.getOrFetchByDiscordId(context, context.userId));
     if (!oldSettings) {
       throw new Error(tag.translate('tagscript.error_fetching_your_current_ai_model_preference'))
     }
@@ -9615,10 +9688,9 @@ const ScriptTags = Object.freeze({
     if (oldSettings.ml_llm_personality === personality) {
       tag.text += String(false);
     } else {
-      const settings = await withDeadline(context, tag, () => editUserSettings(context, context.userId, {
+      await withDeadline(context, tag, () => editUserSettings(context, context.userId, {
         mlLLMPersonality: personality,
       }));
-      UserSettingsStore.insert(context.userId, settings);
 
       tag.text += String(true);
     }
@@ -9634,7 +9706,7 @@ const ScriptTags = Object.freeze({
       return false;
     }
 
-    const oldSettings = await withDeadline(context, tag, () => UserSettingsStore.getOrFetch(context, context.userId));
+    const oldSettings = await withDeadline(context, tag, () => UserSettingsStore.getOrFetchByDiscordId(context, context.userId));
     if (!oldSettings) {
       throw new Error('Error fetching your current locale preference');
     }
@@ -9650,8 +9722,7 @@ const ScriptTags = Object.freeze({
       tag.text += String(false);
     } else {
       increaseNetworkRequests(tag);
-      const settings = await withDeadline(context, tag, () => editUserSettings(context, context.userId, {locale}));
-      UserSettingsStore.insert(context.userId, settings);
+      await withDeadline(context, tag, () => editUserSettings(context, context.userId, {locale}));
 
       tag.text += String(true);
     }
@@ -9667,7 +9738,7 @@ const ScriptTags = Object.freeze({
       return false;
     }
 
-    const oldSettings = await withDeadline(context, tag, () => UserSettingsStore.getOrFetch(context, context.userId));
+    const oldSettings = await withDeadline(context, tag, () => UserSettingsStore.getOrFetchByDiscordId(context, context.userId));
     if (!oldSettings) {
       throw new Error('Error fetching your current timezone preference');
     }
@@ -9690,8 +9761,7 @@ const ScriptTags = Object.freeze({
       tag.text += String(false);
     } else {
       increaseNetworkRequests(tag);
-      const settings = await withDeadline(context, tag, () => editUserSettings(context, context.userId, {timezone}));
-      UserSettingsStore.insert(context.userId, settings);
+      await withDeadline(context, tag, () => editUserSettings(context, context.userId, {timezone}));
 
       tag.text += String(true);
     }
@@ -10145,16 +10215,20 @@ const ScriptTags = Object.freeze({
     increaseNetworkRequests(tag);
 
     try {
+      const { communityId, userId } = await resolveTagContextIds(context, tag);
       const fetchedTag = await withDeadline(context, tag, () => fetchTagId(context, tagId));
 
-      let isAllowed = fetchedTag.is_on_directory || (fetchedTag.server_id === (context.guildId || context.channelId));
-      if (!isAllowed && (context.metadata && context.metadata.tag)) {
-        // see if it's from the current tag owner's dms
-        const user = await withDeadline(context, tag, () => UserStore.getOrFetch(context, context.metadata!.tag.user.id));
-        if (user) {
-          isAllowed = (fetchedTag.server_id === user.channelId);
-        }
-      }
+      const isAllowed = (
+        fetchedTag.is_on_directory
+        || (!!communityId && fetchedTag.community_id === communityId)
+        || (
+          !fetchedTag.community_id
+          && (
+            (!!(context.metadata && context.metadata.tag) && fetchedTag.user.id === context.metadata.tag.user.id)
+            || (!communityId && fetchedTag.user.id === userId)
+          )
+        )
+      );
 
       if (!isAllowed) {
         throw new TagError(tag.translate('tagscript.cannot_call_this_tag'));
@@ -10284,12 +10358,12 @@ const ScriptTags = Object.freeze({
     increaseAPIManipulations(tag);
     increaseNetworkRequests(tag, 2);
 
-    const serverId = context.guildId || context.channelId!;
+    const { communityId } = await resolveTagContextIds(context, tag);
     // only new tags, one that already exists here (even the user's own) is left alone so a reply can't overwrite it
     let exists = false;
     try {
-      const existing = await withDeadline(context, tag, () => fetchTag(context, {name, serverId}));
-      exists = !existing.global;
+      const existing = await withDeadline(context, tag, () => fetchTag(context, {communityId, name}));
+      exists = !existing.is_on_directory;
     } catch(error) {
       if (!error.response || error.response.statusCode !== 404) {
         throw error;
@@ -10299,7 +10373,7 @@ const ScriptTags = Object.freeze({
       throw new TagError(`A tag named \`${name}\` already exists in this server, pick another name`);
     }
 
-    const created = await withDeadline(context, tag, () => putTag(context, {content: withRealNewlines(content), name, serverId}));
+    const created = await withDeadline(context, tag, () => putTag(context, {communityId, content: withRealNewlines(content), name}));
     results[TagFunctions.TAG_CREATE] = created.id;
     tag.text += created.name;
 
@@ -10324,7 +10398,7 @@ const ScriptTags = Object.freeze({
     if (!await confirmAIDestructive(context, tag, TagFunctions.TAG_DELETE, found.name)) {
       return false;
     }
-    await withDeadline(context, tag, () => deleteTag(context, {name: found.name, serverId: found.server_id!}));
+    await withDeadline(context, tag, () => deleteTag(context, {communityId: found.community_id || undefined, name: found.name}));
     tag.text += String(true);
 
     return true;
@@ -10355,7 +10429,7 @@ const ScriptTags = Object.freeze({
       throw new TagError(`\`${found.name}\` is an alias of \`${found.reference_tag.name}\`, edit that tag instead`);
     }
     // PUT /tags upserts by name in the tag's own server
-    const edited = await withDeadline(context, tag, () => putTag(context, {content: withRealNewlines(content), name: found.name, serverId: found.server_id!}));
+    const edited = await withDeadline(context, tag, () => putTag(context, {communityId: found.community_id || undefined, content: withRealNewlines(content), name: found.name}));
     tag.text += edited.name;
 
     return true;
@@ -10385,7 +10459,7 @@ const ScriptTags = Object.freeze({
     // {tagownerid}
 
     if (context.metadata && context.metadata.tag) {
-      tag.text += context.metadata.tag.user.id;
+      tag.text += context.metadata.tag.user.discord_id || '';
     }
 
     return true;

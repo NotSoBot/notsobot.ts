@@ -4,6 +4,7 @@ import { getTranslator } from '../../i18n';
 
 import { deleteUserLLMMemory } from '../../../api';
 import { StatusEmojis } from '../../../constants';
+import UserStore from '../../../stores/users';
 import { displayReply } from '../../../utils';
 
 
@@ -30,7 +31,11 @@ export async function createMessage(
   }
 
   try {
-    await deleteUserLLMMemory(context, context.userId, args.position);
+    const user = await UserStore.getOrFetch(context, context.userId);
+    if (!user) {
+      return unknownMemory();
+    }
+    await deleteUserLLMMemory(context, user.id, args.position);
   } catch(error) {
     if (error.response && error.response.status === 404) {
       return unknownMemory();

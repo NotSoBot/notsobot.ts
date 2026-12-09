@@ -31,7 +31,7 @@ export async function createMessage(context: Command.Context | Interaction.Inter
   if (!items.length) {
     return displayReply(context, {description: translate('music_queue_remove.no_tracks_at_positions')});
   }
-  if (items.some((item) => item.user_id !== context.userId) && !canManageOthersMusic(context.member, music)) {
+  if (items.some((item) => (item.discord_id || item.user_id) !== context.userId) && !canManageOthersMusic(context.member, music)) {
     return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('music_queue_remove.not_yours')}`});
   }
   const { deleted } = await deleteGuildMusicQueue(context, context.guildId, {itemIds: items.map((item) => item.id)});

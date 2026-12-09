@@ -14,10 +14,16 @@ export namespace RedisPayloads {
     user_id: string,
   }
 
-  export interface GuildFeaturesUpdate {
+  export interface CommunityFeaturesUpdate {
+    community_id: string,
+    discord_guild_id: string | null,
     features: Array<string>,
     id: string,
   }
+
+  export type CommunitySettingsUpdate = RestResponsesRaw.CommunitySettings;
+
+  export type DiscordGuildSettingsUpdate = RestResponsesRaw.DiscordGuildSettings;
 
   export interface GuildLoggerUpdate {
     id: string,
@@ -48,8 +54,6 @@ export namespace RedisPayloads {
     id: string,
     rules: Array<RestResponsesRaw.GuildRule>,
   }
-
-  export type GuildSettingsUpdate = RestResponsesRaw.GuildSettings;
 
   // warnings removed from the dashboard, for the server's moderation loggers. `created` is unix ms, `moderator_id` is
   // the dashboard user
@@ -127,31 +131,29 @@ export namespace RedisPayloads {
   export interface ReportMessageCreate {
     // the reporter's saved DM channel with us, null if we never saw it
     channel_id: null | string,
+    discord_user_id: null | string,
     message: RestResponsesRaw.ReportMessage,
     report: Omit<RestResponsesRaw.Report, 'notes' | 'reviewed_by' | 'user'>,
     user_id: string,
   }
 
-  export interface PremiumServersUpdate {
-    server_id: string,
-    // everyone that gave the server a slot, premium plus or not
+  export interface PremiumCommunitiesUpdate {
+    community_id: string,
+    discord_guild_id: string | null,
+    discord_user_ids: Array<string>,
+    // everyone that gave the community a slot, premium plus or not
     user_ids: Array<string>,
   }
-
-  export interface ServerFeaturesUpdate {
-    features: Array<string>,
-    id: string,
-  }
-
-  export type ServerSettingsUpdate = RestResponsesRaw.ServerSettings;
 
   export type TagDelete = RestResponsesRaw.Tag;
 
   export interface TagDeleteBulk {
+    community_id: string | null,
+    discord_guild_id?: string | null,
     dm_user_id: string | null,
     guild_id?: string | null,
+    server_id?: string | null,
     tag_ids: Array<string>,
-    server_id: string,
   }
 
   export type TagUpdate = RestResponsesRaw.Tag;

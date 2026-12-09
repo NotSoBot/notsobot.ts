@@ -52,8 +52,11 @@ export async function createMessage(
 
   const users: Array<string> = [];
   for (let memberOrUser of args.payload.membersOrUsers) {
-    await UserStore.getOrFetch(context, memberOrUser.id);
-    await editUser(context, memberOrUser.id, {
+    const user = await UserStore.getOrFetch(context, memberOrUser.id);
+    if (!user) {
+      continue;
+    }
+    await editUser(context, user.id, {
       blocked: true,
       blockedReason: args.payload.text,
       // sent either way, so blocking someone again without one makes it permanent

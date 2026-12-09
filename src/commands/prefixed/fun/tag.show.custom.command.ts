@@ -2,7 +2,6 @@ import { Command, CommandClient } from 'detritus-client';
 
 import { RestResponsesRaw } from '../../../api/types';
 import { CommandCategories, GuildFeatures, UserFlags } from '../../../constants';
-import GuildSettingsStore from '../../../stores/guildsettings';
 import TagCustomCommandStore, { TagCustomCommandStored } from '../../../stores/tagcustomcommands';
 import UserStore from '../../../stores/users';
 import { recordUnknownPrefixCommand } from '../../../usageevents';

@@ -3,6 +3,8 @@ import { Command, Interaction, Structures } from 'detritus-client';
 import { fetchTagsExport } from '../../../api';
 import { getTranslator } from '../../i18n';
 import { StatusEmojis } from '../../../constants';
+import CommunitySettingsStore from '../../../stores/communitysettings';
+import UserStore from '../../../stores/users';
 import {
   displayReply,
 } from '../../../utils';
@@ -27,8 +29,6 @@ export async function createMessage(
     return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('tag_export.bots_do_not_have_tags')}`});
   }
 
-  const serverId = context.guildId || context.channelId!;
-
   if (!args.user || (args.user && args.user.id !== context.userId)) {
     let hasPermissionsToForceRemove = context.user.isClientOwner;
     if (!hasPermissionsToForceRemove) {
@@ -49,11 +49,21 @@ export async function createMessage(
     }
   }
 
+  const communityTarget = CommunitySettingsStore.getDiscordCommunityTarget(context);
+  const [community, targetUser] = await Promise.all([
+    (communityTarget) ? CommunitySettingsStore.getOrFetch(context, communityTarget.serverId, {kind: communityTarget.kind}) : Promise.resolve(null),
+    (args.user) ? UserStore.getOrFetch(context, args.user.id, {readOnly: args.user.id !== context.userId}) : Promise.resolve(null),
+  ]);
+  if (args.user && !targetUser) {
+    return displayReply(context, {description: translate('tag_export.this_server_has_no_tags_matching_the')});
+  }
+
   // the api builds and signs the file, so an import can check it was never edited
-  const response = await fetchTagsExport(context, serverId, {
+  const response = await fetchTagsExport(context, {
+    communityId: community?.id,
     content: args.content,
     name: args.name,
-    userId: (args.user) ? args.user.id : undefined,
+    userId: targetUser?.id,
   });
   if (response.count) {
     const file = {filename: response.filename, value: JSON.stringify(response.export)};

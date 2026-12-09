@@ -3,7 +3,7 @@ import { ClientEvents } from 'detritus-client/lib/constants';
 import { EventSubscription } from 'detritus-utils';
 
 import { isContentBlockedError } from './api/errors';
-import type { GuildSettingsRule } from './api/structures/guildsettings';
+import type { CommunitySettingsRule } from './api/structures/communitysettings';
 import type { UserWarningPending } from './api/structures/user';
 import type { DiscordSkuIds } from './constants';
 import { CommandRunCancelledError, InteractionExpiredError } from './utils/errors';
@@ -245,7 +245,7 @@ export type CommandGate = (
   // the server's discord command permissions for its slash version (prefixed)
   | {kind: 'command_permissions', message?: undefined}
   // one of the server's rules, `message` is the rule's own for prefixed (null without one)
-  | {kind: 'rule', message: null | string, rule: GuildSettingsRule}
+  | {kind: 'rule', message: null | string, rule: CommunitySettingsRule}
   // the server's settings couldn't be loaded and there's no older copy, so its rules can't be checked
   | {kind: 'settings_fetch_failed', message?: string}
   // a prefixed command after prefix commands ended (`PREFIX_COMMANDS_END`), the client's cancel hook replies with how

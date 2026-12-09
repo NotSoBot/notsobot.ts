@@ -21,7 +21,7 @@ export async function createMessage(
 ) {
   const { language, translate, translateMaybe } = await getTranslator(context);
 
-  const oldSettings = await UserSettingsStore.getOrFetch(context, context.userId);
+  const oldSettings = await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
 
   let text: string;
   if (args.personality || args.clear) {
@@ -39,7 +39,6 @@ export async function createMessage(
       const settings = await editUserSettings(context, context.userId, {
         mlLLMPersonality: args.personality,
       });
-      UserSettingsStore.insert(context.userId, settings);
 
       if (settings.ml_llm_personality) {
         text = translate('settings_set_ai_personality.ok_set_your_ai_personality_to', {ml_llm_personality: Markup.codeblock(settings.ml_llm_personality)});

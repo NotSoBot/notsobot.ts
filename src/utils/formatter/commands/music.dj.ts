@@ -3,7 +3,7 @@ import { Permissions } from 'detritus-client/lib/constants';
 
 import { editGuildMusic, fetchGuildMusic } from '../../../api';
 import { StatusEmojis } from '../../../constants';
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import { displayDetails, displayReply } from '../../../utils';
 import { getTranslator } from '../../i18n';
 
@@ -68,8 +68,8 @@ export async function createRoleMessage(context: Command.Context | Interaction.I
   if (!guild) {
     return displayReply(context, {description: translate('music.nothing_playing')});
   }
-  const settings = await GuildSettingsStore.getOrFetch(context, guild.id);
-  const savedId = (settings && settings.settings) ? settings.settings.musicDjRoleId : null;
+  const settings = await CommunitySettingsStore.getOrFetch(context, guild.id);
+  const savedId = (settings) ? settings.musicDjRoleId : null;
   const saved = (savedId) ? guild.roles.get(savedId) : undefined;
   const member = context.member;
   const canPick = !!member && (member.isOwner || member.isClientOwner || member.can(Permissions.MANAGE_GUILD));
@@ -77,8 +77,8 @@ export async function createRoleMessage(context: Command.Context | Interaction.I
   // saved for this cluster right away, the api sends everyone the settings again too
   const save = async (roleId: null | string) => {
     await editGuildMusic(context, guild.id, {djRoleId: roleId});
-    if (settings && settings.settings) {
-      settings.settings.musicDjRoleId = roleId;
+    if (settings && settings.discord && settings.discord.settings) {
+      settings.discord.settings.musicDjRoleId = roleId;
     }
   };
   const role = (id: string) => ({role: `<@&${id}>`});

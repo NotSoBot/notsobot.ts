@@ -163,13 +163,13 @@ class ReportMessagesListener extends Listener {
 
     let target: null | string = null;
     switch (report.type) {
-      case ReportTypes.USER: target = `<@${report.target_id}>`; break;
-      case ReportTypes.SERVER:
+      case ReportTypes.USER: target = (report.platform_user_id) ? `<@${report.platform_user_id}>` : Markup.codestring(report.target_id || ''); break;
+      case ReportTypes.SERVER: target = Markup.codestring(report.platform_community_id || report.target_id || ''); break;
       case ReportTypes.TAG: target = Markup.codestring(report.target_id || ''); break;
       case ReportTypes.MESSAGE: {
         // message reports store the reported message, not where the report was sent from
         if (report.channel_id && report.message_id) {
-          target = Markup.url(report.message_id, DiscordEndpoints.Routes.URL + DiscordEndpoints.Routes.MESSAGE(report.guild_id, report.channel_id, report.message_id));
+          target = Markup.url(report.message_id, DiscordEndpoints.Routes.URL + DiscordEndpoints.Routes.MESSAGE(report.platform_community_id, report.channel_id, report.message_id));
         } else if (report.message_id) {
           target = Markup.codestring(report.message_id);
         }
@@ -217,12 +217,19 @@ class ReportMessagesListener extends Listener {
       return;
     }
 
-    const { display, translator } = await fetchDmSettings(shard, payload.user_id);
+    const { display, translator } = await fetchDmSettings(
+      shard,
+      payload.discord_user_id || '',
+      {notsoUserId: payload.user_id},
+    );
     const message = this.createMessage(translator, display, payload);
 
     let channelId = payload.channel_id;
     if (!channelId) {
-      const channel = await shard.rest.createDm({recipientId: payload.user_id});
+      if (!payload.discord_user_id) {
+        return;
+      }
+      const channel = await shard.rest.createDm({recipientId: payload.discord_user_id});
       channelId = channel.id;
     }
     await shard.rest.createMessage(channelId, message);

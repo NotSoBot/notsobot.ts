@@ -3195,8 +3195,11 @@ export const Dutch: Translations = Object.freeze({
 
   'api_errors.bots_cannot_use_endpoint': 'Bots kunnen dit endpoint niet gebruiken.',
   'api_errors.code_execution_failed': 'Code uitvoeren mislukt.',
+  'api_errors.code_execution_failed_language': '{language}-code uitvoeren mislukt.',
   'api_errors.code_execution_timeout': 'Het uitvoeren van de code duurde te lang.',
+  'api_errors.code_execution_timeout_language': 'Het uitvoeren van de {language}-code duurde te lang.',
   'api_errors.code_execution_timeout_max_seconds': 'De code liep langer dan de limiet van {seconds} seconden.',
+  'api_errors.code_execution_timeout_language_max_seconds': 'De {language}-code liep langer dan de limiet van {seconds} seconden.',
   'api_errors.content_vision_failed': 'Analyseren van de afbeelding mislukt.',
   'api_errors.discord_api_error': 'Discord API-fout.',
   'api_errors.discord_fetch_failed': 'Gegevens ophalen van Discord mislukt.',

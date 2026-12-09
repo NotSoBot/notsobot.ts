@@ -6,6 +6,7 @@ import { getTranslator } from '../../i18n';
 import { RestResponsesRaw } from '../../../api/types';
 import { EmbedColors } from '../../../constants';
 import TagCustomSlashListener from '../../../listeners/tagcustomslash';
+import UserStore from '../../../stores/users';
 import {
   DisplayPayload,
   Paginator,
@@ -59,10 +60,12 @@ export async function createMessage(
 
   const showMeOnly = context.inDm || args.showMeOnly;
 
-  const serverId = (showMeOnly) ? context.userId : context.guildId!;
-  const fetchTags = (showMeOnly) ? fetchUserTagsCommands : fetchGuildTagsCommands;
-
-  const { count, tags } = await fetchTags(context, serverId);
+  const { count, tags } = (showMeOnly)
+    ? await (async () => {
+      const user = await UserStore.getOrFetch(context, context.userId);
+      return (user) ? fetchUserTagsCommands(context, user.id) : {count: 0, tags: []};
+    })()
+    : await fetchGuildTagsCommands(context, context.guildId!);
 
   const slugByTagId = new Map<string, string>();
   if (!showMeOnly && context.guildId) {

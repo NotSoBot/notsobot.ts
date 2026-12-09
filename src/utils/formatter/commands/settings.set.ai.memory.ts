@@ -23,10 +23,9 @@ export async function createMessage(
   let text: string;
   if (typeof(args.enabled) === 'boolean') {
     const settings = await editUserSettings(context, context.userId, {mlLLMMemoryDisabled: !args.enabled});
-    UserSettingsStore.insert(context.userId, settings);
     text = (settings.ml_llm_memory_disabled) ? translate('settings_set_ai_memory.turned_off') : translate('settings_set_ai_memory.turned_on');
   } else {
-    const settings = await UserSettingsStore.getOrFetch(context, context.userId);
+    const settings = await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
     text = (settings && settings.ml_llm_memory_disabled) ? translate('settings_set_ai_memory.memory_is_off') : translate('settings_set_ai_memory.memory_is_on');
   }
 

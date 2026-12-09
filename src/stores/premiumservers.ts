@@ -3,76 +3,74 @@ import { EventSubscription } from 'detritus-utils';
 
 import { Store } from './store';
 import UserStore from './users';
+import { loadSharedDiscordPremium } from './premiumusers';
 
-import { fetchPremiumServers } from '../api';
+import { RequestContext, fetchDiscordPremium } from '../api';
 import { UserFull } from '../api/structures/user';
+import { RestResponsesRaw } from '../api/types';
 import { RedisChannels } from '../constants';
 import { ApiEventsSpewer, ApiEventsSpewerEvents } from '../apievents';
 import { RedisPayloads } from '../types';
 import { LoadOnce } from '../utils/loadonce';
 
 
-// a failed load isn't retried on every message (custom commands check this for each one)
 const RETRY_LOAD_AFTER = 30 * 1000;
 
 
-// Stores the users that gave each server (guild or group dm) one of their premium server slots, server id -> user ids.
-// There's at most a couple of slots per premium plus subscriber, so every one of them is loaded once and kept up to date
-// from the api's events instead of asking for each server
+// Stores the Discord user IDs that gave each Discord guild (or group DM) a premium slot: DiscordGuildId -> Set<DiscordUserId>
 class PremiumServersStore extends Store<string, Collections.BaseSet<string>> {
   loader = new LoadOnce<string>(RETRY_LOAD_AFTER);
 
-  insert(serverId: string, userIds: Array<string>): void {
-    if (userIds.length) {
-      this.set(serverId, new Collections.BaseSet<string>(userIds));
+  insert(discordServerId: string, discordUserIds: Array<string>): void {
+    if (discordUserIds.length) {
+      this.set(discordServerId, new Collections.BaseSet<string>(discordUserIds));
     } else {
-      this.delete(serverId);
+      this.delete(discordServerId);
     }
   }
 
-  async load(context: Command.Context | Interaction.InteractionContext | Interaction.InteractionAutoCompleteContext): Promise<boolean> {
-    return this.loader.load(() => fetchPremiumServers(context), ({ items }, updatedWhileLoading) => {
-      const userIdsByServer = new Map<string, Array<string>>();
-      for (let item of items) {
-        if (!userIdsByServer.has(item.server_id)) {
-          userIdsByServer.set(item.server_id, []);
-        }
-        userIdsByServer.get(item.server_id)!.push(item.user_id);
+  private applySnapshot(data: RestResponsesRaw.FetchDiscordPremium, updatedWhileLoading: ReadonlySet<string>): void {
+    const byGuild = new Map<string, Array<string>>();
+    for (let item of data.communities) {
+      if (item.discord_guild_id) {
+        byGuild.set(item.discord_guild_id, item.discord_user_ids || []);
       }
-
-      for (let serverId of Array.from(this.keys())) {
-        if (!userIdsByServer.has(serverId) && !updatedWhileLoading.has(serverId)) {
-          this.delete(serverId);
-        }
+    }
+    for (let serverId of Array.from(this.keys())) {
+      if (!byGuild.has(serverId) && !updatedWhileLoading.has(serverId)) {
+        this.delete(serverId);
       }
-      for (let [serverId, userIds] of userIdsByServer) {
-        if (!updatedWhileLoading.has(serverId)) {
-          this.insert(serverId, userIds);
-        }
+    }
+    for (let [serverId, discordUserIds] of byGuild) {
+      if (!updatedWhileLoading.has(serverId)) {
+        this.insert(serverId, discordUserIds);
       }
-    });
+    }
   }
 
-  /**
-   * The users that gave this server one of their slots and still have premium plus to give, empty if the slots couldn't
-   * be loaded. The server's owner isn't included, check them separately
-   */
+  async load(context: Command.Context | Interaction.InteractionContext | Interaction.InteractionAutoCompleteContext | RequestContext): Promise<boolean> {
+    return this.loader.load(
+      () => loadSharedDiscordPremium(context),
+      (data, updatedWhileLoading) => this.applySnapshot(data, updatedWhileLoading),
+    );
+  }
+
   async getUsers(
     context: Command.Context | Interaction.InteractionContext | Interaction.InteractionAutoCompleteContext,
-    serverId?: null | string,
+    discordServerId?: null | string,
   ): Promise<Array<UserFull>> {
-    if (!serverId || !(await this.load(context))) {
+    if (!discordServerId || !(await this.load(context))) {
       return [];
     }
 
-    const userIds = this.get(serverId);
-    if (!userIds) {
+    const discordUserIds = this.get(discordServerId);
+    if (!discordUserIds) {
       return [];
     }
 
     const users: Array<UserFull> = [];
-    for (let userId of userIds) {
-      const user = await UserStore.getOrFetch(context, userId);
+    for (let discordUserId of discordUserIds) {
+      const user = await UserStore.getOrFetch(context, discordUserId);
       if (user && user.isPremiumPlus) {
         users.push(user);
       }
@@ -82,20 +80,20 @@ class PremiumServersStore extends Store<string, Collections.BaseSet<string>> {
 
   create(cluster: ClusterClient, apiEvents: ApiEventsSpewer) {
     const subscriptions: Array<EventSubscription> = [];
-    // an object made before `loader` existed (`.refresh` keeps it, only adding new fields) still has the old ones, and
-    // an old load still going would apply without seeing the events from here on. moving its generation on skips that
     if (typeof((this as any).generation) === 'number') {
       (this as any).generation++;
     }
     {
-      const subscription = apiEvents.subscribe(RedisChannels.PREMIUM_SERVERS_UPDATE, (payload: RedisPayloads.PremiumServersUpdate) => {
-        this.loader.markUpdated(payload.server_id);
-        this.insert(payload.server_id, payload.user_ids);
+      const subscription = apiEvents.subscribe(RedisChannels.PREMIUM_COMMUNITIES_UPDATE, (payload: RedisPayloads.PremiumCommunitiesUpdate) => {
+        if (!payload.discord_guild_id) {
+          return;
+        }
+        this.loader.markUpdated(payload.discord_guild_id);
+        this.insert(payload.discord_guild_id, payload.discord_user_ids || []);
       });
       subscriptions.push(subscription);
     }
     {
-      // events were missed, so the slots could be stale. load them all again on the next use
       const subscription = apiEvents.subscribe(ApiEventsSpewerEvents.RESYNC, () => {
         this.loader.reset();
       });

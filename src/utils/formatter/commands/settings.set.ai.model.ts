@@ -21,7 +21,7 @@ export async function createMessage(
 ) {
   const { language, translate, translateMaybe } = await getTranslator(context);
 
-  const oldSettings = await UserSettingsStore.getOrFetch(context, context.userId);
+  const oldSettings = await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
 
   let text: string;
   if (args.model || args.clear) {
@@ -39,7 +39,6 @@ export async function createMessage(
       const settings = await editUserSettings(context, context.userId, {
         mlLLMModel: args.model,
       });
-      UserSettingsStore.insert(context.userId, settings);
 
       if (settings.ml_llm_model) {
         text = translate('settings_set_ai_model.ok_set_your_ai_model_preference_to', {ml_llm_model: Markup.bold(settings.ml_llm_model)});

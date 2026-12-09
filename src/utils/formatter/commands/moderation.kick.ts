@@ -3,7 +3,7 @@ import { Permissions } from 'detritus-client/lib/constants';
 import { ComponentContext, Markup } from 'detritus-client/lib/utils';
 import { Timers } from 'detritus-utils';
 
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import { DateMomentLogFormat, EmbedColors, GuildModerationDmFlags, PermissionsText, StatusEmojis } from '../../../constants';
 import { Translator, getGuildTranslator, getTranslator, getTranslatorForUser } from '../../i18n';
 import { DisplayPayload, DisplayReplyOptions, Parameters, createTimestampMomentFromGuild, displayReply, formatDuration, formatUserTag } from '../../../utils';
@@ -101,7 +101,7 @@ export async function createMessage(
   const guild = context.guild;
   // dm'd before any of the kicks, they can't get it once they don't share a server with the bot anymore
   const dms = new Map<string, Structures.Message>();
-  if (guild && canEdit.length && await GuildSettingsStore.canModerationDm(context, guild.id, GuildModerationDmFlags.KICK)) {
+  if (guild && canEdit.length && await CommunitySettingsStore.canModerationDm(context, guild.id, GuildModerationDmFlags.KICK)) {
     for (let member of canEdit) {
       try {
         // in their language (or the server's), not the moderator's

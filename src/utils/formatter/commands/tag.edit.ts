@@ -2,7 +2,7 @@ import { Command, Interaction } from 'detritus-client';
 import { InteractionCallbackTypes, MessageComponentButtonStyles } from 'detritus-client/lib/constants';
 import { ComponentContext, Components, Markup } from 'detritus-client/lib/utils';
 
-import { putTag } from '../../../api';
+import { editTag, putTag } from '../../../api';
 import { Confirmer } from '../../confirmer';
 import { getTranslator } from '../../i18n';
 import { RestResponsesRaw } from '../../../api/types';
@@ -30,13 +30,15 @@ export async function createMessage(
   args: CommandArgs,
 ) {
   const { language, translate, translateMaybe } = await getTranslator(context);
-  // `Parameters.NotSoTag` also resolves directory tags by id from any server, and PUT /tags upserts by name + server_id,
-  // so write to the tag's own server, using the current one would create a copy here instead of editing it
-  const serverId = args.tag.server_id || context.guildId || context.channelId!;
+  // `Parameters.NotSoTag` also resolves directory tags by id, and PUT /tags upserts by name + community_id,
+  // so write to the tag's own community (or personal scope / directory tag id)
+  const tagCommunityId = args.tag.community_id || undefined;
 
   const { reference_tag: referenceTag } = args.tag;
   if (!referenceTag) {
-    const tag = await putTag(context, {content: args.content, name: args.tag.name, serverId});
+    const tag = (args.tag.is_on_directory)
+      ? await editTag(context, args.tag.id, {content: args.content})
+      : await putTag(context, {communityId: tagCommunityId, content: args.content, name: args.tag.name});
     return displayReply(context, {description: translate('tag_edit.successfully_edited_tag', {name: Markup.codestring(tag.name)})});
   }
 
@@ -44,8 +46,8 @@ export async function createMessage(
   const name = Markup.codestring(args.tag.name);
   const name2 = Markup.codestring(referenceTag.name);
   const canEditOriginal = (
-    referenceTag.user.id === context.userId &&
-    !!referenceTag.server_id &&
+    referenceTag.user.discord_id === context.userId &&
+    !referenceTag.is_on_directory &&
     !referenceTag.locked
   );
 
@@ -71,7 +73,7 @@ export async function createMessage(
         }
 
         return confirmer.run(ctx, async () => {
-          const tag = await putTag(context, {content: args.content, name: referenceTag.name, serverId: referenceTag.server_id!});
+          const tag = await putTag(context, {communityId: referenceTag.community_id || undefined, content: args.content, name: referenceTag.name});
           await displayReply(context, {
             description: translate('tag_edit.successfully_edited_tag', {name: Markup.codestring(tag.name)}),
           }, {replyTo: ctx});
@@ -89,7 +91,7 @@ export async function createMessage(
       }
 
       return confirmer.run(ctx, async () => {
-        const tag = await putTag(context, {content: args.content, name: args.tag.name, serverId});
+        const tag = await putTag(context, {communityId: tagCommunityId, content: args.content, name: args.tag.name});
         await displayReply(context, {
           description: translate('tag_edit.successfully_edited_tag', {name: Markup.codestring(tag.name)}),
         }, {replyTo: ctx});

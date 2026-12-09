@@ -40,6 +40,88 @@ export interface RequestOptions extends RequestTypes.Options {
 }
 
 
+async function applyAuthContextHeaders(
+  context: RequestContext | Interaction.InteractionContext | Command.Context,
+  options: RequestOptions,
+  headers: ReturnType<typeof createHeaders>,
+): Promise<void> {
+  headers.set(NotSoHeaders.PLATFORM, 'discord');
+  const { channelId, metadata, user } = context;
+  if (channelId) {
+    headers.set(NotSoHeaders.CHANNEL_ID, channelId);
+  }
+
+  if (metadata && metadata.tag) {
+    const tagId = (metadata.tag.reference_tag) ? metadata.tag.reference_tag.id : metadata.tag.id;
+    headers.set(NotSoHeaders.TAG_ID, tagId);
+  }
+
+  if (context instanceof Interaction.InteractionContext) {
+    const invokerMetadata = context.invoker.metadata;
+    const commandId = invokerMetadata.id || context.name.split(' ').join('.');
+    headers.set(NotSoHeaders.COMMAND_ID, commandId);
+    headers.set(NotSoHeaders.MESSAGE_TRIGGER_ID, context.interactionId);
+  } else if (context instanceof Command.Context) {
+    if (context.command && context.command.metadata) {
+      const commandMetadata = context.command.metadata;
+      const commandId = commandMetadata.id || context.command.fullName.split(' ').join('.');
+      headers.set(NotSoHeaders.COMMAND_ID, commandId);
+      headers.set(NotSoHeaders.MESSAGE_TRIGGER_ID, context.messageId);
+    }
+  }
+
+  const routePath = (options.route && options.route.path) || '';
+  if (
+    routePath.startsWith('/users/platforms/') ||
+    routePath.startsWith('/communities/platforms/') ||
+    routePath.startsWith('/platforms/')
+  ) {
+    return;
+  }
+
+  const UserStore = (require('../stores/users') as typeof import('../stores/users')).default;
+  const {
+    default: CommunitySettingsStore,
+    getDiscordCommunityTarget,
+  } = require('../stores/communitysettings') as typeof import('../stores/communitysettings');
+
+  const ctx = context as any;
+  const discordUserId: string | null = (user && user.id) || ctx.userId || null;
+  let notsoUser: import('./structures/user').UserFull | null = null;
+  if (discordUserId && !headers.has(NotSoHeaders.USER_ID)) {
+    notsoUser = await UserStore.getOrFetch(context as any, discordUserId);
+    if (notsoUser) {
+      headers.set(NotSoHeaders.USER_ID, notsoUser.id);
+    }
+  } else if (discordUserId) {
+    notsoUser = UserStore.getByDiscordId(discordUserId) || null;
+  }
+
+  const target = getDiscordCommunityTarget(ctx);
+  if (target) {
+    const community = await CommunitySettingsStore.getOrFetch(context as any, target.serverId, {kind: target.kind});
+    if (community) {
+      if (!headers.has(NotSoHeaders.COMMUNITY_ID)) {
+        headers.set(NotSoHeaders.COMMUNITY_ID, community.id);
+      }
+      // only send `x-community-owner-id` for group DMs (`kind === 'context'`); guilds use premium slots
+      if (target.kind === 'context' && !headers.has(NotSoHeaders.COMMUNITY_OWNER_ID) && target.ownerDiscordId) {
+        let ownerUserId: string | null = null;
+        if (target.ownerDiscordId === discordUserId && notsoUser) {
+          ownerUserId = notsoUser.id;
+        } else {
+          const owner = await UserStore.getOrFetch(context as any, target.ownerDiscordId, {readOnly: true});
+          ownerUserId = (owner) ? owner.id : null;
+        }
+        if (ownerUserId) {
+          headers.set(NotSoHeaders.COMMUNITY_OWNER_ID, ownerUserId);
+        }
+      }
+    }
+  }
+}
+
+
 export async function request(
   context: RequestContext | Interaction.InteractionContext | Command.Context,
   options: RequestOptions,
@@ -49,76 +131,20 @@ export async function request(
   // the host whose api surface serves this route (`apiSurface`)
   const host = ApiHosts[apiSurface((options.route && options.route.path) || '')];
   options.url = host.URL + Api.PATH;
-  options.headers = createHeaders(options.headers);
+  const headers = createHeaders(options.headers);
+  options.headers = headers;
 
   if (host.URL === (Domains.LOCALHOST as string)) {
-    options.headers.set('host', new URL(host.URL_PUBLIC).host);
+    headers.set('host', new URL(host.URL_PUBLIC).host);
   }
 
   const token = process.env.NOTSOBOT_API_TOKEN;
   if (token) {
-    options.headers.set(NotSoHeaders.AUTHORIZATION, `Bot ${token}`);
+    headers.set(NotSoHeaders.AUTHORIZATION, `Bot ${token}`);
   }
 
-  const { channel, channelId, client, guild, guildId, metadata, user } = context;
-  if (channelId) {
-    options.headers.set(NotSoHeaders.CHANNEL_ID, channelId);
-  }
-  if (guildId) {
-    options.headers.set(NotSoHeaders.GUILD_ID, guildId);
-  }
-
-  if (guildId || channelId) {
-    options.headers.set(NotSoHeaders.SERVER_ID, (guildId || channelId)!);
-  }
-
-  if (!guild && channel && channel.ownerId) {
-    const server = JSON.stringify(channel);
-    options.headers.set(NotSoHeaders.SERVER, Buffer.from(server).toString('base64'));
-    options.headers.set(NotSoHeaders.SERVER_ID, channel.id);
-    // a group dm gets its owner's premium, a guild's owner has to give it a premium server slot instead
-    options.headers.set(NotSoHeaders.SERVER_OWNER_ID, channel.ownerId);
-  }
-
-  if (user) {
-    options.headers.set(NotSoHeaders.USER_ID, user.id);
-    const bareUser = JSON.stringify({
-      avatar: user.avatar,
-      discriminator: user.discriminator,
-      channel_id: (context.inDm && context.isBotPresent) ? context.channelId : undefined,
-      bot: user.bot,
-      id: user.id,
-      username: user.username,
-    });
-    options.headers.set(NotSoHeaders.USER, Buffer.from(bareUser).toString('base64'));
-  }
-
-  if ('interaction' in context) {
-    const { interaction } = context;
-    if (interaction && interaction.entitlements && interaction.entitlements.length) {
-      const entitlements = JSON.stringify(interaction.entitlements);
-      options.headers.set(NotSoHeaders.ENTITLEMENTS, Buffer.from(entitlements).toString('base64'));
-    }
-  }
-
-  if (metadata && metadata.tag) {
-    const tagId = (metadata.tag.reference_tag) ? metadata.tag.reference_tag.id : metadata.tag.id;
-    options.headers.set(NotSoHeaders.TAG_ID, tagId);
-  }
-
-  if (context instanceof Interaction.InteractionContext) {
-    const metadata = context.invoker.metadata;
-    const commandId = metadata.id || context.name.split(' ').join('.');
-    options.headers.set(NotSoHeaders.COMMAND_ID, commandId);
-    options.headers.set(NotSoHeaders.MESSAGE_TRIGGER_ID, context.interactionId);
-  } else if (context instanceof Command.Context) {
-    if (context.command && context.command.metadata) {
-      const commandMetadata = context.command.metadata;
-      const commandId = commandMetadata.id || context.command.fullName.split(' ').join('.');
-      options.headers.set(NotSoHeaders.COMMAND_ID, commandId);
-      options.headers.set(NotSoHeaders.MESSAGE_TRIGGER_ID, context.messageId);
-    }
-  }
+  const { client } = context;
+  await applyAuthContextHeaders(context, options, headers);
 
   if (options.file) {
     // copy instead of unshift so the caller's array isn't mutated (retries would upload the file twice)
@@ -226,29 +252,29 @@ function getDefaultMaxFileSize(
 }
 
 
-export async function addGuildFeature(
+export async function addCommunityFeature(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   feature: string,
 ): Promise<RestResponsesRaw.AddGuildFeature> {
   const body = {
     feature,
   };
-  const params = {guildId};
+  const params = {communityId};
   return request(context, {
     body,
     route: {
       method: HTTPMethods.PUT,
-      path: Api.GUILD_FEATURES,
+      path: Api.COMMUNITY_FEATURES,
       params,
     },
   });
 }
 
 
-export async function createGuildLogger(
+export async function createCommunityLogger(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   options: RestOptions.CreateGuildLogger,
 ): Promise<RestResponsesRaw.CreateGuildLogger> {
   const body = {
@@ -257,30 +283,30 @@ export async function createGuildLogger(
     webhook_id: options.webhookId,
     webhook_token: options.webhookToken,
   };
-  const params = {guildId};
+  const params = {communityId};
   return request(context, {
     body,
     route: {
       method: HTTPMethods.PUT,
-      path: Api.GUILD_LOGGERS,
+      path: Api.COMMUNITY_DISCORD_LOGGERS,
       params,
     },
   });
 }
 
 
-export async function createGuildPrefix(
+export async function createCommunityPrefix(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   prefix: string,
 ): Promise<RestResponsesRaw.CreateGuildPrefix> {
   const body = {prefix};
-  const params = {guildId};
+  const params = {communityId};
   return request(context, {
     body,
     route: {
       method: HTTPMethods.PUT,
-      path: Api.GUILD_PREFIXES,
+      path: Api.COMMUNITY_DISCORD_PREFIXES,
       params,
     },
   });
@@ -293,10 +319,11 @@ export async function createReminder(
 ): Promise<RestResponsesRaw.CreateReminder> {
   const body = {
     channel_id: options.channelId,
+    community_id: options.communityId,
     content: options.content,
-    guild_id: options.guildId,
     is_all_day: options.isAllDay,
     message_id: options.messageId,
+    platform: 'discord',
     timestamp_end: options.timestampEnd,
     timestamp_start: options.timestampStart,
   };
@@ -310,20 +337,20 @@ export async function createReminder(
 }
 
 
-export async function createGuildLLMKnowledge(
+export async function createCommunityLLMKnowledge(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   options: RestOptions.CreateGuildLLMKnowledge,
 ): Promise<RestResponsesRaw.CreateGuildLLMKnowledge> {
   const body = {
     content: options.content,
   };
-  const params = {guildId};
+  const params = {communityId};
   return request(context, {
     body,
     route: {
       method: HTTPMethods.POST,
-      path: Api.GUILD_LLM_KNOWLEDGE,
+      path: Api.COMMUNITY_LLM_KNOWLEDGE,
       params,
     },
   });
@@ -357,9 +384,12 @@ export async function createReport(
 ): Promise<RestResponsesRaw.CreateReport> {
   const body = {
     channel_id: options.channelId,
+    community_id: options.communityId,
     content: options.content,
-    guild_id: options.guildId,
     message_id: options.messageId,
+    platform: options.platform ?? 'discord',
+    platform_community_id: options.platformCommunityId,
+    platform_user_id: options.platformUserId,
     tag_id: options.tagId,
     target_id: options.targetId,
     type: options.type,
@@ -400,7 +430,7 @@ export async function createTagUse(
   options: RestOptions.CreateTagUse,
 ): Promise<RestResponsesRaw.CreateTagUse> {
   const body = {
-    server_id: options.serverId,
+    community_id: options.communityId,
     timestamp: options.timestamp,
     user_id: options.userId,
   };
@@ -441,11 +471,11 @@ export async function createUserCommand(
   const body = {
     channel_id: options.channelId,
     command_type: options.commandType,
+    community_id: options.communityId,
     context: options.contextType || undefined,
     duration: options.duration,
     edited: options.edited || undefined,
     extra_response_ids: (options.extraResponseIds && options.extraResponseIds.length) ? options.extraResponseIds : undefined,
-    guild_id: options.guildId,
     install: options.install || undefined,
     llm_response_id: options.llmResponseId,
     locale: options.locale || undefined,
@@ -506,7 +536,7 @@ export async function createSavedFont(
   options: RestOptions.CreateSavedFont,
 ): Promise<RestResponsesRaw.CreateSavedFont> {
   const body = {
-    guild_id: options.guildId,
+    community_id: options.communityId,
     name: options.name,
     url: options.url,
   };
@@ -527,7 +557,7 @@ export async function deleteSavedFont(
   options: RestOptions.DeleteSavedFont = {},
 ): Promise<RestResponsesRaw.DeleteSavedFont> {
   const query = {
-    guild_id: options.guildId,
+    community_id: options.communityId,
   };
   const params = {fontName};
   return request(context, {
@@ -547,7 +577,7 @@ export async function editSavedFont(
   options: RestOptions.EditSavedFont,
 ): Promise<RestResponsesRaw.EditSavedFont> {
   const body = {
-    guild_id: options.guildId,
+    community_id: options.communityId,
     name: options.name,
   };
   const params = {fontName};
@@ -564,8 +594,13 @@ export async function editSavedFont(
 
 export async function fetchSavedFonts(
   context: RequestContext,
+  options: RestOptions.FetchSavedFonts = {},
 ): Promise<RestResponsesRaw.FetchSavedFonts> {
+  const query = {
+    community_id: options.communityId,
+  };
   return request(context, {
+    query,
     route: {
       method: HTTPMethods.GET,
       path: Api.FONTS,
@@ -647,62 +682,62 @@ export async function deleteFile(
 }
 
 
-export async function deleteGuildLogger(
+export async function deleteCommunityLogger(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   options: RestOptions.DeleteGuildLogger,
 ): Promise<RestResponsesRaw.DeleteGuildLogger> {
   const body = {
     channel_id: options.channelId,
     type: options.type,
   };
-  const params = {guildId};
+  const params = {communityId};
   return request(context, {
     body,
     route: {
       method: HTTPMethods.POST,
-      path: Api.GUILD_LOGGERS_DELETE,
+      path: Api.COMMUNITY_DISCORD_LOGGERS_DELETE,
       params,
     },
   });
 }
 
 
-export async function deleteGuildPrefix(
+export async function deleteCommunityPrefix(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   prefix: string,
 ): Promise<RestResponsesRaw.DeleteGuildPrefix> {
   const body = {prefix};
-  const params = {guildId};
+  const params = {communityId};
   return request(context, {
     body,
     route: {
       method: HTTPMethods.POST,
-      path: Api.GUILD_PREFIXES_DELETE,
+      path: Api.COMMUNITY_DISCORD_PREFIXES_DELETE,
       params,
     },
   });
 }
 
 
-export async function clearGuildRules(
+export async function clearCommunityRules(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
 ): Promise<RestResponsesRaw.DeleteGuildRules> {
   return request(context, {
     route: {
       method: HTTPMethods.DELETE,
-      path: Api.GUILD_RULES,
-      params: {guildId},
+      path: Api.COMMUNITY_DISCORD_RULES,
+      params: {communityId},
     },
   });
 }
 
 
-export async function deleteGuildRules(
+export async function deleteCommunityRules(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   ruleIds: Array<string>,
 ): Promise<RestResponsesRaw.DeleteGuildRules> {
   const body = {ids: ruleIds};
@@ -710,16 +745,16 @@ export async function deleteGuildRules(
     body,
     route: {
       method: HTTPMethods.POST,
-      path: Api.GUILD_RULES_DELETE,
-      params: {guildId},
+      path: Api.COMMUNITY_DISCORD_RULES_DELETE,
+      params: {communityId},
     },
   });
 }
 
 
-export async function editGuildLogger(
+export async function editCommunityLogger(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   options: RestOptions.EditGuildLogger,
 ): Promise<RestResponsesRaw.EditGuildLogger> {
   const body = {
@@ -731,16 +766,16 @@ export async function editGuildLogger(
     body,
     route: {
       method: HTTPMethods.PATCH,
-      path: Api.GUILD_LOGGERS,
-      params: {guildId},
+      path: Api.COMMUNITY_DISCORD_LOGGERS,
+      params: {communityId},
     },
   });
 }
 
 
-export async function editGuildRule(
+export async function editCommunityRule(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   ruleId: string,
   options: RestOptions.EditGuildRule,
 ): Promise<RestResponsesRaw.EditGuildRule> {
@@ -752,16 +787,16 @@ export async function editGuildRule(
     body,
     route: {
       method: HTTPMethods.PATCH,
-      path: Api.GUILD_RULE,
-      params: {guildId, ruleId},
+      path: Api.COMMUNITY_DISCORD_RULE,
+      params: {communityId, ruleId},
     },
   });
 }
 
 
-export async function putGuildRules(
+export async function putCommunityRules(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   rules: Array<RestOptions.PutGuildRule>,
 ): Promise<RestResponsesRaw.PutGuildRules> {
   const body = {
@@ -781,8 +816,8 @@ export async function putGuildRules(
     body,
     route: {
       method: HTTPMethods.PUT,
-      path: Api.GUILD_RULES,
-      params: {guildId},
+      path: Api.COMMUNITY_DISCORD_RULES,
+      params: {communityId},
     },
   });
 }
@@ -832,21 +867,21 @@ export async function deleteUserLLMMemories(
 }
 
 
-export async function deleteGuildLLMKnowledge(
+export async function deleteCommunityLLMKnowledge(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   position: number | string,
   options: RestOptions.DeleteGuildLLMKnowledge = {},
 ): Promise<RestResponsesRaw.DeleteGuildLLMKnowledge> {
   const query = {
     id: options.id,
   };
-  const params = {guildId, position};
+  const params = {communityId, position};
   return request(context, {
     query,
     route: {
       method: HTTPMethods.DELETE,
-      path: Api.GUILD_LLM_KNOWLEDGE_ITEM,
+      path: Api.COMMUNITY_LLM_KNOWLEDGE_ITEM,
       params,
     },
   });
@@ -879,8 +914,8 @@ export async function deleteTag(
   options: RestOptions.DeleteTagSearch,
 ): Promise<RestResponsesRaw.DeleteTagSearch> {
   const query = {
+    community_id: options.communityId,
     name: options.name,
-    server_id: options.serverId,
   };
   return request(context, {
     query,
@@ -906,16 +941,14 @@ export async function deleteTagsDirectoryTagVerification(
   });
 }
 
-// rename
-export async function deleteTagsServer(
+export async function deleteTags(
   context: RequestContext,
-  serverId: string,
-  options: RestOptions.DeleteTags = {},
+  options: RestOptions.DeleteTags & {communityId?: null | string} = {},
 ): Promise<{count: number}> {
   const query = {
+    community_id: options.communityId || undefined,
     content: options.content,
     name: options.name,
-    server_id: serverId,
     user_id: options.userId,
   };
   return request(context, {
@@ -964,74 +997,157 @@ export async function deleteVoice(
 }
 
 
-export async function editGuildSettings(
+export async function fetchPlatformDiscordUser(
   context: RequestContext,
-  guildId: string,
-  options: RestOptions.EditGuildSettings = {},
-): Promise<RestResponsesRaw.EditGuildSettings> {
-  const body = {
-    auto_embed: options.autoEmbed,
-    auto_embed_gallery: options.autoEmbedGallery,
-    auto_embed_members: options.autoEmbedMembers,
-    auto_embed_screenshot: options.autoEmbedScreenshot,
-    auto_embed_text: options.autoEmbedText,
-    ban_clean: options.banClean,
-    blocked: options.blocked,
-    blocked_reason: options.blockedReason,
-    blocked_until: options.blockedUntil,
-    locale: options.locale,
-    media_font: options.mediaFont,
-    ml_diffusion_model: options.mlDiffusionModel,
-    ml_llm_model: options.mlLLMModel,
-    ml_llm_personality: options.mlLLMPersonality,
-    moderation_dm_disabled: options.moderationDmDisabled,
-    post_gallery: options.postGallery,
-    prefix_command_permissions: options.prefixCommandPermissions,
-    prefixes: options.prefixes,
-    response_display: options.responseDisplay,
-    rules_admin_bypass: options.rulesAdminBypass,
-    search_provider_images: options.searchProviderImages,
-    search_provider_web: options.searchProviderWeb,
-    timezone: options.timezone,
-    warnings_actions: options.warningsActions,
-    warnings_auto: options.warningsAuto,
-    warnings_auto_exempt: options.warningsAutoExempt,
-    warnings_expire: options.warningsExpire,
-    warnings_window: options.warningsWindow,
-  };
-  const params = {guildId};
+  platformUserId: string,
+): Promise<RestResponsesRaw.User> {
   return request(context, {
-    body,
     route: {
-      method: HTTPMethods.PATCH,
-      path: Api.GUILD,
-      params,
+      method: HTTPMethods.GET,
+      path: Api.USERS_PLATFORM,
+      params: {platform: 'discord', platformUserId},
     },
   });
 }
 
 
-export async function editServerSettings(
+export async function putPlatformDiscordUser(
   context: RequestContext,
-  serverId: string,
-  options: RestOptions.EditServerSettings = {},
-): Promise<RestResponsesRaw.EditServerSettings> {
-  const body = {
-    blocked: options.blocked,
-    blocked_reason: options.blockedReason,
-    media_font: options.mediaFont,
-    ml_diffusion_model: options.mlDiffusionModel,
-    ml_llm_model: options.mlLLMModel,
-    ml_llm_personality: options.mlLLMPersonality,
-    timezone: options.timezone,
-  };
-  const params = {serverId};
+  platformUserId: string,
+  options: RestOptions.PutPlatformDiscordUser,
+): Promise<RestResponsesRaw.PutPlatformUserResponse> {
+  const body: Record<string, unknown> = {};
+  if (options.accentColor !== undefined) {
+    body.accent_color = options.accentColor;
+  }
+  if (options.avatar !== undefined) {
+    body.avatar = options.avatar;
+  }
+  if (options.blocked !== undefined) {
+    body.blocked = options.blocked;
+  }
+  if (options.blockedReason !== undefined) {
+    body.blocked_reason = options.blockedReason;
+  }
+  if (options.bot !== undefined) {
+    body.bot = options.bot;
+  }
+  if (options.discriminator !== undefined) {
+    body.discriminator = options.discriminator;
+  }
+  if (options.dmChannelId !== undefined) {
+    body.dm_channel_id = options.dmChannelId;
+  }
+  if (options.entitlements !== undefined) {
+    body.entitlements = options.entitlements;
+  }
+  if (options.globalName !== undefined) {
+    body.global_name = options.globalName;
+  }
+  if (options.username !== undefined) {
+    body.username = options.username;
+  }
   return request(context, {
     body,
     route: {
+      method: HTTPMethods.PUT,
+      path: Api.USERS_PLATFORM,
+      params: {platform: 'discord', platformUserId},
+    },
+  });
+}
+
+
+export async function fetchPlatformDiscordCommunity(
+  context: RequestContext,
+  platformServerId: string,
+): Promise<RestResponsesRaw.CommunitySettings> {
+  return request(context, {
+    route: {
+      method: HTTPMethods.GET,
+      path: Api.COMMUNITIES_PLATFORM,
+      params: {platform: 'discord', platformServerId},
+    },
+  });
+}
+
+
+export async function putPlatformDiscordCommunity(
+  context: RequestContext,
+  platformServerId: string,
+  options: RestOptions.PutPlatformDiscordCommunity,
+): Promise<RestResponsesRaw.CommunitySettings> {
+  const body: Record<string, unknown> = {};
+  if (options.features !== undefined) {
+    body.features = options.features;
+  }
+  if (options.icon !== undefined) {
+    body.icon = options.icon;
+  }
+  if (options.kind !== undefined) {
+    body.kind = options.kind;
+  }
+  if (options.memberCount !== undefined) {
+    body.member_count = options.memberCount;
+  }
+  if (options.name !== undefined) {
+    body.name = options.name;
+  }
+  if (options.ownerId !== undefined) {
+    body.owner_id = options.ownerId;
+  }
+  return request(context, {
+    body,
+    route: {
+      method: HTTPMethods.PUT,
+      path: Api.COMMUNITIES_PLATFORM,
+      params: {platform: 'discord', platformServerId},
+    },
+  });
+}
+
+
+export async function fetchCommunity(
+  context: RequestContext,
+  communityId: string,
+): Promise<RestResponsesRaw.CommunitySettings> {
+  return request(context, {
+    route: {
+      method: HTTPMethods.GET,
+      path: Api.COMMUNITY,
+      params: {communityId},
+    },
+  });
+}
+
+
+export async function patchCommunity(
+  context: RequestContext,
+  communityId: string,
+  options: Record<string, unknown> = {},
+): Promise<RestResponsesRaw.CommunitySettings> {
+  return request(context, {
+    body: options,
+    route: {
       method: HTTPMethods.PATCH,
-      path: Api.SERVER,
-      params,
+      path: Api.COMMUNITY,
+      params: {communityId},
+    },
+  });
+}
+
+
+export async function patchCommunityDiscord(
+  context: RequestContext,
+  communityId: string,
+  options: Record<string, unknown> = {},
+): Promise<RestResponsesRaw.DiscordGuildSettings> {
+  return request(context, {
+    body: options,
+    route: {
+      method: HTTPMethods.PATCH,
+      path: Api.COMMUNITY_DISCORD,
+      params: {communityId},
     },
   });
 }
@@ -1077,8 +1193,8 @@ export async function editReminder(
   // undefined fields are left out of the json, null clears them
   const body = {
     channel_id: options.channelId,
+    community_id: options.communityId,
     content: options.content,
-    guild_id: options.guildId,
     message_id: options.messageId,
     timestamp_end: options.timestampEnd,
     timestamp_start: options.timestampStart,
@@ -1251,9 +1367,9 @@ export async function deleteEditorBannedUserRooms(
 }
 
 
-export async function editGuildLLMKnowledge(
+export async function editCommunityLLMKnowledge(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   position: number | string,
   options: RestOptions.EditGuildLLMKnowledge,
 ): Promise<RestResponsesRaw.EditGuildLLMKnowledge> {
@@ -1261,12 +1377,12 @@ export async function editGuildLLMKnowledge(
     content: options.content,
     id: options.id,
   };
-  const params = {guildId, position};
+  const params = {communityId, position};
   return request(context, {
     body,
     route: {
       method: HTTPMethods.PATCH,
-      path: Api.GUILD_LLM_KNOWLEDGE_ITEM,
+      path: Api.COMMUNITY_LLM_KNOWLEDGE_ITEM,
       params,
     },
   });
@@ -1370,7 +1486,7 @@ export async function fetchCommandsUsage(
     channel_id: options.channelId,
     command_id: options.commandId,
     command_type: options.commandType,
-    guild_id: options.guildId,
+    community_id: options.communityId,
     limit: options.limit,
     since: options.since,
     user_id: options.userId,
@@ -1415,30 +1531,15 @@ export async function fetchFileVanity(
 }
 
 
-export async function fetchGuildSettings(
+export async function fetchCommunityTagsCommands(
   context: RequestContext,
-  guildId: string,
-): Promise<RestResponsesRaw.FetchGuildSettings> {
-  const params = {guildId};
-  return request(context, {
-    route: {
-      method: HTTPMethods.GET,
-      path: Api.GUILD,
-      params,
-    },
-  });
-}
-
-
-export async function fetchGuildTagsCommands(
-  context: RequestContext,
-  guildId: string,
+  communityId: string,
 ): Promise<RestResponsesRaw.FetchGuildTagsCommands> {
-  const params = {guildId};
+  const params = {communityId};
   return request(context, {
     route: {
       method: HTTPMethods.GET,
-      path: Api.GUILD_TAGS_COMMANDS,
+      path: Api.COMMUNITY_TAGS_COMMANDS,
       params,
     },
   });
@@ -1482,8 +1583,9 @@ export async function fetchReminders(
   const query = {
     after: options.after,
     before: options.before,
-    guild_id: options.guildId,
+    community_id: options.communityId,
     limit: options.limit,
+    platform: options.platform,
     timestamp_max: options.timestampMax,
     timestamp_min: options.timestampMin,
     user_id: options.userId,
@@ -1746,23 +1848,23 @@ export async function searchMusic(
 }
 
 
-export async function fetchGuildMusic(
+export async function fetchCommunityMusic(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
 ): Promise<RestResponsesRaw.FetchGuildMusic> {
   return request(context, {
     route: {
       method: HTTPMethods.GET,
-      path: Api.MUSIC_QUEUE,
-      params: {guildId},
+      path: Api.COMMUNITY_DISCORD_MUSIC_QUEUE,
+      params: {communityId},
     },
   });
 }
 
 
-export async function editGuildMusic(
+export async function editCommunityMusic(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   options: RestOptions.EditGuildMusic,
 ): Promise<RestResponsesRaw.EditGuildMusic> {
   const body = {
@@ -1784,16 +1886,16 @@ export async function editGuildMusic(
     body,
     route: {
       method: HTTPMethods.PATCH,
-      path: Api.MUSIC_QUEUE,
-      params: {guildId},
+      path: Api.COMMUNITY_DISCORD_MUSIC_QUEUE,
+      params: {communityId},
     },
   });
 }
 
 
-export async function fetchGuildMusicHistory(
+export async function fetchCommunityMusicHistory(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   options: RestOptions.FetchGuildMusicHistory = {},
 ): Promise<RestResponsesRaw.FetchGuildMusicHistory> {
   const query = {
@@ -1804,16 +1906,16 @@ export async function fetchGuildMusicHistory(
     query,
     route: {
       method: HTTPMethods.GET,
-      path: Api.MUSIC_QUEUE_HISTORY,
-      params: {guildId},
+      path: Api.COMMUNITY_DISCORD_MUSIC_QUEUE_HISTORY,
+      params: {communityId},
     },
   });
 }
 
 
-export async function fetchGuildMusicStats(
+export async function fetchCommunityMusicStats(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   options: RestOptions.FetchGuildMusicStats = {},
 ): Promise<RestResponsesRaw.FetchGuildMusicStats> {
   const query = {
@@ -1825,22 +1927,22 @@ export async function fetchGuildMusicStats(
     query,
     route: {
       method: HTTPMethods.GET,
-      path: Api.MUSIC_QUEUE_STATS,
-      params: {guildId},
+      path: Api.COMMUNITY_DISCORD_MUSIC_QUEUE_STATS,
+      params: {communityId},
     },
   });
 }
 
 
-export async function deleteGuildMusic(
+export async function deleteCommunityMusic(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
 ): Promise<RestResponsesRaw.DeleteGuildMusic> {
   return request(context, {
     route: {
       method: HTTPMethods.DELETE,
-      path: Api.MUSIC_QUEUE,
-      params: {guildId},
+      path: Api.COMMUNITY_DISCORD_MUSIC_QUEUE,
+      params: {communityId},
     },
   });
 }
@@ -1922,9 +2024,9 @@ export async function editGuildMusicSession(
 }
 
 
-export async function editGuildMusicSound(
+export async function editCommunityMusicSound(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   options: RestOptions.EditGuildMusicSound,
 ): Promise<void> {
   const body = {
@@ -1936,8 +2038,8 @@ export async function editGuildMusicSound(
     body,
     route: {
       method: HTTPMethods.PATCH,
-      path: Api.MUSIC_QUEUE_SOUND,
-      params: {guildId},
+      path: Api.COMMUNITY_DISCORD_MUSIC_SOUND,
+      params: {communityId},
     },
   });
 }
@@ -1977,23 +2079,23 @@ export async function deleteGuildMusicSession(
 }
 
 
-export async function fetchGuildTabletopBoard(
+export async function fetchCommunityTabletopBoard(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
 ): Promise<RestResponsesRaw.FetchGuildTabletopBoard> {
   return request(context, {
     route: {
       method: HTTPMethods.GET,
-      path: Api.MUSIC_TABLETOP,
-      params: {guildId},
+      path: Api.COMMUNITY_DISCORD_TABLETOP,
+      params: {communityId},
     },
   });
 }
 
 
-export async function postGuildTabletopSfx(
+export async function postCommunityTabletopSfx(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   options: RestOptions.PostGuildTabletopSfx,
 ): Promise<RestResponsesRaw.PostGuildTabletopSfx> {
   return request(context, {
@@ -2007,16 +2109,16 @@ export async function postGuildTabletopSfx(
     },
     route: {
       method: HTTPMethods.POST,
-      path: Api.MUSIC_TABLETOP_SFX,
-      params: {guildId},
+      path: Api.COMMUNITY_DISCORD_TABLETOP_SFX,
+      params: {communityId},
     },
   });
 }
 
 
-export async function postGuildTabletopMusicNext(
+export async function postCommunityTabletopMusicNext(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   options: RestOptions.PostGuildTabletopMusicNext,
 ): Promise<RestResponsesRaw.PostGuildTabletopMusicNext> {
   return request(context, {
@@ -2027,16 +2129,16 @@ export async function postGuildTabletopMusicNext(
     },
     route: {
       method: HTTPMethods.POST,
-      path: Api.MUSIC_TABLETOP_MUSIC_NEXT,
-      params: {guildId},
+      path: Api.COMMUNITY_DISCORD_TABLETOP_MUSIC_NEXT,
+      params: {communityId},
     },
   });
 }
 
 
-export async function postGuildTabletopScene(
+export async function postCommunityTabletopScene(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   options: RestOptions.PostGuildTabletopScene,
 ): Promise<RestResponsesRaw.FetchGuildTabletopBoard> {
   return request(context, {
@@ -2049,16 +2151,16 @@ export async function postGuildTabletopScene(
     },
     route: {
       method: HTTPMethods.POST,
-      path: Api.MUSIC_TABLETOP_SCENE,
-      params: {guildId},
+      path: Api.COMMUNITY_DISCORD_TABLETOP_SCENE,
+      params: {communityId},
     },
   });
 }
 
 
-export async function patchGuildTabletopTrack(
+export async function patchCommunityTabletopTrack(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   options: RestOptions.PatchGuildTabletopTrack,
 ): Promise<{ok: boolean}> {
   return request(context, {
@@ -2071,16 +2173,16 @@ export async function patchGuildTabletopTrack(
     },
     route: {
       method: HTTPMethods.PATCH,
-      path: Api.MUSIC_TABLETOP_TRACK,
-      params: {guildId},
+      path: Api.COMMUNITY_DISCORD_TABLETOP_TRACK,
+      params: {communityId},
     },
   });
 }
 
 
-export async function putGuildMusicQueue(
+export async function putCommunityMusicQueue(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   options: RestOptions.PutGuildMusicQueue,
 ): Promise<RestResponsesRaw.PutGuildMusicQueue> {
   const body = {
@@ -2093,16 +2195,16 @@ export async function putGuildMusicQueue(
     body,
     route: {
       method: HTTPMethods.PUT,
-      path: Api.MUSIC_QUEUE,
-      params: {guildId},
+      path: Api.COMMUNITY_DISCORD_MUSIC_QUEUE,
+      params: {communityId},
     },
   });
 }
 
 
-export async function putGuildMusicQueueBatch(
+export async function putCommunityMusicQueueBatch(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   options: RestOptions.PutGuildMusicQueueBatch,
 ): Promise<RestResponsesRaw.PutGuildMusicQueueBatch> {
   const body = {
@@ -2114,16 +2216,16 @@ export async function putGuildMusicQueueBatch(
     body,
     route: {
       method: HTTPMethods.PUT,
-      path: Api.MUSIC_QUEUE_BATCH,
-      params: {guildId},
+      path: Api.COMMUNITY_DISCORD_MUSIC_QUEUE_BATCH,
+      params: {communityId},
     },
   });
 }
 
 
-export async function editGuildMusicQueueItem(
+export async function editCommunityMusicQueueItem(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   itemId: string,
   options: RestOptions.EditGuildMusicQueueItem,
 ): Promise<RestResponsesRaw.EditGuildMusicQueueItem> {
@@ -2134,31 +2236,31 @@ export async function editGuildMusicQueueItem(
     body,
     route: {
       method: HTTPMethods.PATCH,
-      path: Api.MUSIC_QUEUE_POSITION,
-      params: {guildId, itemId},
+      path: Api.COMMUNITY_DISCORD_MUSIC_QUEUE_POSITION,
+      params: {communityId, itemId},
     },
   });
 }
 
 
-export async function deleteGuildMusicQueueItem(
+export async function deleteCommunityMusicQueueItem(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   itemId: string,
 ): Promise<RestResponsesRaw.DeleteGuildMusicQueueItem> {
   return request(context, {
     route: {
       method: HTTPMethods.DELETE,
-      path: Api.MUSIC_QUEUE_POSITION,
-      params: {guildId, itemId},
+      path: Api.COMMUNITY_DISCORD_MUSIC_QUEUE_POSITION,
+      params: {communityId, itemId},
     },
   });
 }
 
 
-export async function deleteGuildMusicQueue(
+export async function deleteCommunityMusicQueue(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   options: RestOptions.DeleteGuildMusicQueue = {},
 ): Promise<RestResponsesRaw.DeleteGuildMusicQueue> {
   const body = {
@@ -2170,8 +2272,8 @@ export async function deleteGuildMusicQueue(
     body,
     route: {
       method: HTTPMethods.DELETE,
-      path: Api.MUSIC_QUEUE_POSITIONS,
-      params: {guildId},
+      path: Api.COMMUNITY_DISCORD_MUSIC_QUEUE_POSITIONS,
+      params: {communityId},
     },
   });
 }
@@ -2250,9 +2352,9 @@ export async function fetchGuildTimedBans(
 }
 
 
-export async function putGuildWarnings(
+export async function putCommunityWarnings(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   options: RestOptions.PutGuildWarnings,
 ): Promise<RestResponsesRaw.PutGuildWarnings> {
   const body = {
@@ -2266,16 +2368,16 @@ export async function putGuildWarnings(
     body,
     route: {
       method: HTTPMethods.PUT,
-      path: Api.GUILD_WARNINGS,
-      params: {guildId},
+      path: Api.COMMUNITY_DISCORD_WARNINGS,
+      params: {communityId},
     },
   });
 }
 
 
-export async function fetchGuildWarnings(
+export async function fetchCommunityWarnings(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   options: RestOptions.FetchGuildWarnings = {},
 ): Promise<RestResponsesRaw.FetchGuildWarnings> {
   const query = {
@@ -2287,31 +2389,31 @@ export async function fetchGuildWarnings(
     query,
     route: {
       method: HTTPMethods.GET,
-      path: Api.GUILD_WARNINGS,
-      params: {guildId},
+      path: Api.COMMUNITY_DISCORD_WARNINGS,
+      params: {communityId},
     },
   });
 }
 
 
-export async function deleteGuildWarning(
+export async function deleteCommunityWarning(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   warningId: string,
 ): Promise<RestResponsesRaw.DeleteGuildWarning> {
   return request(context, {
     route: {
       method: HTTPMethods.DELETE,
-      path: Api.GUILD_WARNING,
-      params: {guildId, warningId},
+      path: Api.COMMUNITY_DISCORD_WARNING,
+      params: {communityId, warningId},
     },
   });
 }
 
 
-export async function deleteGuildWarnings(
+export async function deleteCommunityWarnings(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   options: RestOptions.DeleteGuildWarnings,
 ): Promise<RestResponsesRaw.DeleteGuildWarnings> {
   const body = {
@@ -2321,16 +2423,16 @@ export async function deleteGuildWarnings(
     body,
     route: {
       method: HTTPMethods.POST,
-      path: Api.GUILD_WARNINGS_DELETE,
-      params: {guildId},
+      path: Api.COMMUNITY_DISCORD_WARNINGS_DELETE,
+      params: {communityId},
     },
   });
 }
 
 
-export async function createGuildReport(
+export async function createCommunityReport(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   options: RestOptions.CreateGuildReport,
 ): Promise<RestResponsesRaw.GuildReport> {
   const body = {
@@ -2346,8 +2448,8 @@ export async function createGuildReport(
     body,
     route: {
       method: HTTPMethods.POST,
-      path: Api.GUILD_REPORTS,
-      params: {guildId},
+      path: Api.COMMUNITY_DISCORD_REPORTS,
+      params: {communityId},
     },
   });
 }
@@ -2355,9 +2457,9 @@ export async function createGuildReport(
 
 // a message report's message drawn like `quote`, kept for the dashboard. when the api's scan flags it, it's kept drawn
 // without its images
-export async function putGuildReportQuote(
+export async function putCommunityReportQuote(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   reportId: string,
   options: RestOptions.MediaICreateQuote,
 ): Promise<RestResponsesRaw.PutGuildReportQuote> {
@@ -2365,17 +2467,17 @@ export async function putGuildReportQuote(
     body: quoteBody(options),
     route: {
       method: HTTPMethods.PUT,
-      path: Api.GUILD_REPORT_QUOTE,
-      params: {guildId, reportId},
+      path: Api.COMMUNITY_DISCORD_REPORT_QUOTE,
+      params: {communityId, reportId},
     },
   });
 }
 
 
 // the reporter turning the bot's DMs about their report off (the Stop DMs button), only on their own report
-export async function putGuildReportReporterMuted(
+export async function putCommunityReportReporterMuted(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   reportId: string,
   options: {muted: boolean, userId: string},
 ): Promise<RestResponsesRaw.GuildReport> {
@@ -2383,8 +2485,8 @@ export async function putGuildReportReporterMuted(
     body: {muted: options.muted, user_id: options.userId},
     route: {
       method: HTTPMethods.PUT,
-      path: Api.GUILD_REPORT_REPORTER_MUTED,
-      params: {guildId, reportId},
+      path: Api.COMMUNITY_DISCORD_REPORT_REPORTER_MUTED,
+      params: {communityId, reportId},
     },
   });
 }
@@ -2415,8 +2517,8 @@ export async function awardGamePoints(
   options: RestOptions.AwardGamePoints,
 ): Promise<RestResponsesRaw.AwardGamePoints> {
   const body = {
+    community_id: options.communityId || undefined,
     game: options.game,
-    guild_id: options.guildId || undefined,
     points: options.points,
     source: options.source,
     user_id: options.userId,
@@ -2436,8 +2538,8 @@ export async function fetchGamePointsLeaderboard(
   options: RestOptions.FetchGamePointsLeaderboard,
 ): Promise<RestResponsesRaw.FetchGamePointsLeaderboard> {
   const query = {
+    community_id: options.communityId || undefined,
     game: options.game,
-    guild_id: options.guildId || undefined,
     limit: options.limit,
     period: options.period,
     scope: options.scope,
@@ -2458,7 +2560,7 @@ export async function fetchGamePointsUser(
   options: RestOptions.FetchGamePointsUser = {},
 ): Promise<RestResponsesRaw.FetchGamePointsUser> {
   const query = {
-    guild_id: options.guildId || undefined,
+    community_id: options.communityId || undefined,
   };
   const params = {userId};
   return request(context, {
@@ -2478,7 +2580,7 @@ export async function fetchGamePondUser(
   options: RestOptions.FetchGamePondUser = {},
 ): Promise<RestResponsesRaw.FetchGamePondUser> {
   const query = {
-    guild_id: options.guildId || undefined,
+    community_id: options.communityId || undefined,
   };
   const params = {userId};
   return request(context, {
@@ -2549,17 +2651,17 @@ export async function postBotUserCharacterRoll(
 
 
 // the saved quote's png, `UNKNOWN_GUILD_REPORT` when the report has none
-export async function fetchGuildReportQuote(
+export async function fetchCommunityReportQuote(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   reportId: string,
 ): Promise<Buffer> {
   const response = await request(context, {
     dataOnly: false,
     route: {
       method: HTTPMethods.GET,
-      path: Api.GUILD_REPORT_QUOTE,
-      params: {guildId, reportId},
+      path: Api.COMMUNITY_DISCORD_REPORT_QUOTE,
+      params: {communityId, reportId},
     },
   });
   return response.buffer();
@@ -2567,9 +2669,9 @@ export async function fetchGuildReportQuote(
 
 
 // the reported member drawn as they look (both kinds of report), kept for the dashboard like the message's image
-export async function putGuildReportMember(
+export async function putCommunityReportMember(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   reportId: string,
   options: RestOptions.MediaICreateQuoteMember,
 ): Promise<RestResponsesRaw.PutGuildReportQuote> {
@@ -2581,16 +2683,16 @@ export async function putGuildReportMember(
     },
     route: {
       method: HTTPMethods.PUT,
-      path: Api.GUILD_REPORT_MEMBER,
-      params: {guildId, reportId},
+      path: Api.COMMUNITY_DISCORD_REPORT_MEMBER,
+      params: {communityId, reportId},
     },
   });
 }
 
 
-export async function createGuildReportMessage(
+export async function createCommunityReportMessage(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   reportId: string,
   options: RestOptions.CreateGuildReportMessage,
 ): Promise<RestResponsesRaw.GuildReportMessage> {
@@ -2603,24 +2705,24 @@ export async function createGuildReportMessage(
     body,
     route: {
       method: HTTPMethods.POST,
-      path: Api.GUILD_REPORT_MESSAGES,
-      params: {guildId, reportId},
+      path: Api.COMMUNITY_DISCORD_REPORT_MESSAGES,
+      params: {communityId, reportId},
     },
   });
 }
 
 
-export async function postGuildReportMessageDelivered(
+export async function postCommunityReportMessageDelivered(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   reportId: string,
   messageId: string,
 ): Promise<RestResponsesRaw.PostGuildReportMessageDelivered> {
   return request(context, {
     route: {
       method: HTTPMethods.POST,
-      path: Api.GUILD_REPORT_MESSAGE_DELIVERED,
-      params: {guildId, messageId, reportId},
+      path: Api.COMMUNITY_DISCORD_REPORT_MESSAGE_DELIVERED,
+      params: {communityId, messageId, reportId},
     },
   });
 }
@@ -2638,9 +2740,9 @@ export async function fetchGuildReportMessagesUndelivered(
 }
 
 
-export async function fetchGuildReports(
+export async function fetchCommunityReports(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   options: RestOptions.FetchGuildReports = {},
 ): Promise<RestResponsesRaw.FetchGuildReports> {
   const query = {
@@ -2652,16 +2754,16 @@ export async function fetchGuildReports(
     query,
     route: {
       method: HTTPMethods.GET,
-      path: Api.GUILD_REPORTS,
-      params: {guildId},
+      path: Api.COMMUNITY_DISCORD_REPORTS,
+      params: {communityId},
     },
   });
 }
 
 
-export async function editGuildReport(
+export async function editCommunityReport(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   reportId: string,
   options: RestOptions.EditGuildReport,
 ): Promise<RestResponsesRaw.EditGuildReport> {
@@ -2673,16 +2775,16 @@ export async function editGuildReport(
     body,
     route: {
       method: HTTPMethods.PATCH,
-      path: Api.GUILD_REPORT,
-      params: {guildId, reportId},
+      path: Api.COMMUNITY_DISCORD_REPORT,
+      params: {communityId, reportId},
     },
   });
 }
 
 
-export async function editGuildReportLogMessages(
+export async function editCommunityReportLogMessages(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   reportId: string,
   options: RestOptions.EditGuildReportLogMessages,
 ): Promise<null> {
@@ -2693,8 +2795,8 @@ export async function editGuildReportLogMessages(
     body,
     route: {
       method: HTTPMethods.PUT,
-      path: Api.GUILD_REPORT_LOG_MESSAGES,
-      params: {guildId, reportId},
+      path: Api.COMMUNITY_DISCORD_REPORT_LOG_MESSAGES,
+      params: {communityId, reportId},
     },
   });
 }
@@ -2755,16 +2857,17 @@ export async function fetchReports(
 }
 
 
-export async function fetchServerSettings(
+export async function deleteCommunityReminderPositional(
   context: RequestContext,
-  serverId: string,
-): Promise<RestResponsesRaw.FetchServerSettings> {
-  const params = {serverId};
+  communityId: string,
+  userId: string,
+  position: number | string,
+): Promise<RestResponsesRaw.DeleteReminder> {
   return request(context, {
     route: {
-      method: HTTPMethods.GET,
-      path: Api.SERVER,
-      params,
+      method: HTTPMethods.DELETE,
+      path: Api.COMMUNITY_REMINDER_POSITIONAL,
+      params: {communityId, position, userId},
     },
   });
 }
@@ -2776,8 +2879,8 @@ export async function fetchTag(
   options: RestOptions.FetchTagSearch,
 ): Promise<RestResponsesRaw.FetchTagSearch> {
   const query = {
+    community_id: options.communityId,
     name: options.name,
-    server_id: options.serverId,
   };
   return request(context, {
     query,
@@ -2810,9 +2913,9 @@ export async function fetchTagRandom(
   options: RestOptions.FetchTagSearchRandom = {},
 ): Promise<RestResponsesRaw.FetchTagSearchRandom> {
   const query = {
+    community_id: options.communityId,
     content: options.content,
     name: options.name,
-    server_id: options.serverId,
     user_id: options.userId,
   };
   return request(context, {
@@ -2845,19 +2948,17 @@ export async function fetchTagsDirectory(
 }
 
 
-// rename
-export async function fetchTagsServer(
+export async function fetchTags(
   context: RequestContext,
-  serverId: string,
   options: RestOptions.FetchTags = {},
 ): Promise<RestResponsesRaw.FetchTags> {
   const query = {
     after: options.after,
     before: options.before,
+    community_id: options.communityId,
     content: options.content,
     limit: options.limit,
     name: options.name,
-    server_id: serverId,
     sort_by: options.sortBy,
     user_id: options.userId,
   };
@@ -2873,14 +2974,12 @@ export async function fetchTagsServer(
 
 export async function postTagsImport(
   context: RequestContext,
-  serverId: string,
   options: RestOptions.PostTagsImport,
 ): Promise<RestResponsesRaw.PostTagsImport> {
   const body = {
     can_manage: options.canManage,
-    guild_id: options.guildId,
+    community_id: options.communityId || undefined,
     overwrite: options.overwrite,
-    server_id: serverId,
     url: options.url,
   };
   return request(context, {
@@ -2895,13 +2994,12 @@ export async function postTagsImport(
 
 export async function fetchTagsExport(
   context: RequestContext,
-  serverId: string,
-  options: RestOptions.FetchTagsExport = {},
+  options: RestOptions.FetchTagsExport & {communityId?: null | string} = {},
 ): Promise<RestResponsesRaw.FetchTagsExport> {
   const query = {
+    community_id: options.communityId || undefined,
     content: options.content,
     name: options.name,
-    server_id: serverId,
     user_id: options.userId,
   };
   return request(context, {
@@ -2922,7 +3020,7 @@ export async function fetchTagBlobs(
   const params = {tagId};
   const query = {
     channel_id: options.channelId,
-    guild_id: options.guildId,
+    community_id: options.communityId,
     user_id: options.userId,
   };
   return request(context, {
@@ -2944,8 +3042,8 @@ export async function fetchTagStorage(
   const maxFileSize = getDefaultMaxFileSize(context, options);
   const params = {tagId};
   const query = {
+    community_id: options.communityId || undefined,
     max_file_size: maxFileSize,
-    server_id: options.serverId,
   };
   return request(context, {
     query,
@@ -2988,7 +3086,7 @@ export async function fetchTagVariables(
   const params = {tagId};
   const query = {
     channel_id: options.channelId,
-    guild_id: options.guildId,
+    community_id: options.communityId,
     user_id: options.userId,
   };
   return request(context, {
@@ -3026,7 +3124,7 @@ export async function fetchUserReminders(
   const query = {
     after: options.after,
     before: options.before,
-    guild_id: options.guildId,
+    community_id: options.communityId,
     limit: options.limit,
   };
   return request(context, {
@@ -3055,7 +3153,7 @@ export async function fetchUserLLMMemories(
 }
 
 
-export async function fetchUserPremiumServers(
+export async function fetchUserPremiumCommunities(
   context: RequestContext,
   userId: string,
 ): Promise<RestResponsesRaw.FetchUserPremiumServers> {
@@ -3063,39 +3161,39 @@ export async function fetchUserPremiumServers(
   return request(context, {
     route: {
       method: HTTPMethods.GET,
-      path: Api.USER_PREMIUM_SERVERS,
+      path: Api.USER_PREMIUM_COMMUNITIES,
       params,
     },
   });
 }
 
 
-export async function putUserPremiumServer(
+export async function putUserPremiumCommunity(
   context: RequestContext,
   userId: string,
-  serverId: string,
+  communityId: string,
 ): Promise<RestResponsesRaw.PutUserPremiumServer> {
-  const params = {serverId, userId};
+  const params = {communityId, userId};
   return request(context, {
     route: {
       method: HTTPMethods.PUT,
-      path: Api.USER_PREMIUM_SERVER,
+      path: Api.USER_PREMIUM_COMMUNITY,
       params,
     },
   });
 }
 
 
-export async function deleteUserPremiumServer(
+export async function deleteUserPremiumCommunity(
   context: RequestContext,
   userId: string,
-  serverId: string,
+  communityId: string,
 ): Promise<RestResponsesRaw.DeleteUserPremiumServer> {
-  const params = {serverId, userId};
+  const params = {communityId, userId};
   return request(context, {
     route: {
       method: HTTPMethods.DELETE,
-      path: Api.USER_PREMIUM_SERVER,
+      path: Api.USER_PREMIUM_COMMUNITY,
       params,
     },
   });
@@ -3140,25 +3238,13 @@ export async function postPremiumCreditsGive(
 }
 
 
-export async function fetchPremiumServers(
+export async function fetchDiscordPremium(
   context: RequestContext,
-): Promise<RestResponsesRaw.FetchPremiumServers> {
+): Promise<RestResponsesRaw.FetchDiscordPremium> {
   return request(context, {
     route: {
       method: HTTPMethods.GET,
-      path: Api.PREMIUM_SERVERS,
-    },
-  });
-}
-
-
-export async function fetchPremiumUsers(
-  context: RequestContext,
-): Promise<RestResponsesRaw.FetchPremiumUsers> {
-  return request(context, {
-    route: {
-      method: HTTPMethods.GET,
-      path: Api.PREMIUM_USERS,
+      path: Api.DISCORD_PREMIUM,
     },
   });
 }
@@ -16226,27 +16312,6 @@ export async function putGeneratedTagError(
 }
 
 
-export async function putGuildSettings(
-  context: RequestContext,
-  guildId: string,
-  options: RestOptions.PutGuildSettings,
-): Promise<RestResponsesRaw.EditGuildSettings> {
-  const body = {
-    icon: options.icon,
-    name: options.name,
-  };
-  const params = {guildId};
-  return request(context, {
-    body,
-    route: {
-      method: HTTPMethods.PUT,
-      path: Api.GUILD,
-      params,
-    },
-  });
-}
-
-
 export async function putInfoDiscord(
   context: RequestContext,
   options: RestOptions.PutInfoDiscord,
@@ -16351,33 +16416,15 @@ export async function postInfoDiscordGuildsChanges(
 }
 
 
-export async function putServerSettings(
-  context: RequestContext,
-  serverId: string,
-  options: RestOptions.PutServerSettings,
-): Promise<RestResponsesRaw.EditServerSettings> {
-  const body = {};
-  const params = {serverId};
-  return request(context, {
-    body,
-    route: {
-      method: HTTPMethods.PUT,
-      path: Api.SERVER,
-      params,
-    },
-  });
-}
-
-
 export async function putTag(
   context: RequestContext,
   options: RestOptions.PutTag,
 ): Promise<RestResponsesRaw.PutTag> {
   const body = {
+    community_id: options.communityId,
     content: options.content,
     name: options.name,
     reference_tag_id: options.referenceTagId,
-    server_id: options.serverId,
   };
   return request(context, {
     body,
@@ -16426,7 +16473,7 @@ export async function putTagBlobs(
       };
     }),
     channel_id: options.channelId,
-    guild_id: options.guildId,
+    community_id: options.communityId,
     user_id: options.userId,
   };
   const params = {tagId};
@@ -16471,7 +16518,7 @@ export async function putTagVariables(
 ): Promise<RestResponsesRaw.PutTagVariables> {
   const body = {
     channel_id: options.channelId,
-    guild_id: options.guildId,
+    community_id: options.communityId,
     user_id: options.userId,
     variables: options.variables.map((x) => {
       return {
@@ -16494,46 +16541,20 @@ export async function putTagVariables(
 }
 
 
-export async function putUser(
+export async function removeCommunityFeature(
   context: RequestContext,
-  userId: string,
-  options: RestOptions.PutUser,
-): Promise<RestResponsesRaw.PutUser> {
-  const body = {
-    avatar: options.avatar,
-    bot: options.bot,
-    blocked: options.blocked,
-    blocked_reason: options.blockedReason,
-    channel_id: options.channelId,
-    discriminator: options.discriminator,
-    username: options.username,
-  };
-  const params = {userId};
-  return request(context, {
-    body,
-    route: {
-      method: HTTPMethods.PUT,
-      path: Api.USER,
-      params,
-    },
-  });
-}
-
-
-export async function removeGuildFeature(
-  context: RequestContext,
-  guildId: string,
+  communityId: string,
   feature: string,
 ): Promise<RestResponsesRaw.RemoveGuildFeature> {
   const body = {
     feature,
   };
-  const params = {guildId};
+  const params = {communityId};
   return request(context, {
     body,
     route: {
       method: HTTPMethods.POST,
-      path: Api.GUILD_FEATURES_REMOVE,
+      path: Api.COMMUNITY_FEATURES_REMOVE,
       params,
     },
   });

@@ -3195,8 +3195,11 @@ export const Japanese: Translations = Object.freeze({
 
   'api_errors.bots_cannot_use_endpoint': 'Botはこのエンドポイントを使えません。',
   'api_errors.code_execution_failed': 'コードの実行に失敗しました。',
+  'api_errors.code_execution_failed_language': '{language}コードの実行に失敗しました。',
   'api_errors.code_execution_timeout': 'コードの実行に時間がかかりすぎました。',
+  'api_errors.code_execution_timeout_language': '{language}コードの実行に時間がかかりすぎました。',
   'api_errors.code_execution_timeout_max_seconds': 'コードが{seconds}秒の制限時間を超えました。',
+  'api_errors.code_execution_timeout_language_max_seconds': '{language}コードが{seconds}秒の制限時間を超えました。',
   'api_errors.content_vision_failed': '画像の解析に失敗しました。',
   'api_errors.discord_api_error': 'Discord APIエラー。',
   'api_errors.discord_fetch_failed': 'Discordからのデータ取得に失敗しました。',

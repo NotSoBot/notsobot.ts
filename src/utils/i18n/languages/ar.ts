@@ -3195,8 +3195,11 @@ export const Arabic: Translations = Object.freeze({
 
   'api_errors.bots_cannot_use_endpoint': 'لا يمكن للبوتات استخدام نقطة النهاية هذه.',
   'api_errors.code_execution_failed': 'فشل تنفيذ الكود.',
+  'api_errors.code_execution_failed_language': 'فشل تنفيذ كود {language}.',
   'api_errors.code_execution_timeout': 'استغرق تشغيل الكود وقتًا طويلاً.',
+  'api_errors.code_execution_timeout_language': 'استغرق تشغيل كود {language} وقتًا طويلاً.',
   'api_errors.code_execution_timeout_max_seconds': 'تجاوز الكود حده البالغ {seconds} ثانية.',
+  'api_errors.code_execution_timeout_language_max_seconds': 'تجاوز كود {language} حده البالغ {seconds} ثانية.',
   'api_errors.content_vision_failed': 'فشل تحليل الصورة.',
   'api_errors.discord_api_error': 'خطأ في واجهة Discord البرمجية.',
   'api_errors.discord_fetch_failed': 'فشل جلب البيانات من Discord.',

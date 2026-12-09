@@ -3195,8 +3195,11 @@ export const Korean: Translations = Object.freeze({
 
   'api_errors.bots_cannot_use_endpoint': '봇은 이 엔드포인트를 사용할 수 없어요.',
   'api_errors.code_execution_failed': '코드 실행에 실패했어요.',
+  'api_errors.code_execution_failed_language': '{language} 코드 실행에 실패했어요.',
   'api_errors.code_execution_timeout': '코드 실행 시간이 너무 오래 걸렸습니다.',
+  'api_errors.code_execution_timeout_language': '{language} 코드 실행 시간이 너무 오래 걸렸습니다.',
   'api_errors.code_execution_timeout_max_seconds': '코드가 {seconds}초 제한을 넘겼습니다.',
+  'api_errors.code_execution_timeout_language_max_seconds': '{language} 코드가 {seconds}초 제한을 넘겼습니다.',
   'api_errors.content_vision_failed': '이미지 분석에 실패했어요.',
   'api_errors.discord_api_error': 'Discord API 오류가 발생했어요.',
   'api_errors.discord_fetch_failed': 'Discord에서 데이터를 가져오지 못했어요.',

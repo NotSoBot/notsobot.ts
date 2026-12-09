@@ -5,8 +5,9 @@ import { Markup } from 'detritus-client/lib/utils';
 import MiniSearch from 'minisearch';
 
 import { ErrorPayload, warning } from '../../../commands/errors';
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import { getPremiumServerId } from '../../../stores/premiumservers';
+import UserStore from '../../../stores/users';
 import { fetchPremiumCredits, fetchServerVoices, fetchUserVoices } from '../../../api';
 import { getTranslator } from '../../i18n';
 import { RestResponsesRaw } from '../../../api/types';
@@ -110,7 +111,7 @@ export async function voiceCloneAccessProblem(
       return null;
     }
     if (context.guildId) {
-      const settings = await GuildSettingsStore.getOrFetch(context, context.guildId);
+      const settings = await CommunitySettingsStore.getOrFetch(context, context.guildId);
       if (settings && settings.features.has(GuildFeatures.VOICE_CLONE_ACCESS)) {
         return null;
       }
@@ -137,10 +138,18 @@ export async function fetchVoices(
   server?: boolean,
 ): Promise<{limit: null | number, voices: Array<RestResponsesRaw.Voice>}> {
   if (server) {
+    const target = CommunitySettingsStore.getDiscordCommunityTarget(context);
+    if (target) {
+      await CommunitySettingsStore.getOrFetch(context, target.serverId, {kind: target.kind});
+    }
     const { limit, voices } = await fetchServerVoices(context);
     return {limit, voices};
   }
-  const { limit, voices } = await fetchUserVoices(context, context.userId);
+  const user = await UserStore.getOrFetch(context, context.userId);
+  if (!user) {
+    return {limit: null, voices: []};
+  }
+  const { limit, voices } = await fetchUserVoices(context, user.id);
   return {limit: limit ?? null, voices};
 }
 

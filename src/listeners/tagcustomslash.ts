@@ -7,7 +7,7 @@ import { ApiEventsSpewer, ApiEventsSpewerEvents } from '../apievents';
 import { RestResponsesRaw } from '../api/types';
 import { GuildFeatures, RedisChannels } from '../constants';
 import { log } from '../log';
-import GuildSettingsStore from '../stores/guildsettings';
+import CommunitySettingsStore from '../stores/communitysettings';
 import PremiumServersStore from '../stores/premiumservers';
 import TagCustomCommandStore from '../stores/tagcustomcommands';
 import { RedisPayloads } from '../types';
@@ -150,7 +150,7 @@ class TagCustomSlashListener extends Listener {
     if (!shard) {
       return false;
     }
-    return shard.guilds.has(serverId) || GuildSettingsStore.getForUpdate(serverId) !== undefined;
+    return shard.guilds.has(serverId) || CommunitySettingsStore.getForUpdateByDiscordId(serverId) !== undefined;
   }
 
   hasSyncedGuild(guildId: string): boolean {
@@ -454,8 +454,8 @@ class TagCustomSlashListener extends Listener {
           candidates.add(serverId);
         }
       }
-      for (const guildId of GuildSettingsStore.keys()) {
-        const settings = GuildSettingsStore.get(guildId);
+      for (const [guildId, communityId] of CommunitySettingsStore.discordServerIds) {
+        const settings = CommunitySettingsStore.getById(communityId);
         if (settings && settings.features.has(GuildFeatures.FREE_CUSTOM_COMMANDS)) {
           const shard = this.getOwningShard(cluster, guildId);
           if (shard && shard.guilds.has(guildId)) {
@@ -513,15 +513,16 @@ class TagCustomSlashListener extends Listener {
 
     {
       const subscription = apiEvents.subscribe(RedisChannels.TAG_UPDATE, (payload: RedisPayloads.TagUpdate) => {
-        if (!payload.guild_id || !this.getOwningShard(cluster, payload.guild_id)) {
+        const guildId = payload.discord_guild_id || (payload.community_id && CommunitySettingsStore.getById(payload.community_id)?.discordGuildId) || null;
+        if (!guildId || !this.getOwningShard(cluster, guildId)) {
           return;
         }
         if (payload.is_command) {
-          this.scheduleSync(cluster, payload.guild_id, 1000);
+          this.scheduleSync(cluster, guildId, 1000);
         } else {
-          const cached = this.syncedByGuild.get(payload.guild_id);
+          const cached = this.syncedByGuild.get(guildId);
           if (!cached || cached.has(payload.id)) {
-            this.scheduleSync(cluster, payload.guild_id, 1000, {forceRemoteCheck: true});
+            this.scheduleSync(cluster, guildId, 1000, {forceRemoteCheck: true});
           }
         }
       });
@@ -529,8 +530,9 @@ class TagCustomSlashListener extends Listener {
     }
     {
       const subscription = apiEvents.subscribe(RedisChannels.TAG_DELETE, (payload: RedisPayloads.TagDelete) => {
-        if (payload.guild_id && payload.is_command && this.getOwningShard(cluster, payload.guild_id)) {
-          this.scheduleSync(cluster, payload.guild_id, 500, {forceRemoteCheck: true});
+        const guildId = payload.discord_guild_id || (payload.community_id && CommunitySettingsStore.getById(payload.community_id)?.discordGuildId) || null;
+        if (guildId && payload.is_command && this.getOwningShard(cluster, guildId)) {
+          this.scheduleSync(cluster, guildId, 500, {forceRemoteCheck: true});
         }
       });
       subscriptions.push(subscription);
@@ -540,25 +542,27 @@ class TagCustomSlashListener extends Listener {
         if (!payload.tag_ids.length) {
           return;
         }
-        const guildId = payload.guild_id || (!payload.dm_user_id && this.isKnownGuildOnCluster(cluster, payload.server_id) ? payload.server_id : null);
-        if (guildId && this.getOwningShard(cluster, guildId)) {
+        const guildId = payload.discord_guild_id || (payload.community_id && CommunitySettingsStore.getById(payload.community_id)?.discordGuildId) || null;
+        if (guildId && this.isKnownGuildOnCluster(cluster, guildId) && this.getOwningShard(cluster, guildId)) {
           this.scheduleSync(cluster, guildId, 500, {forceRemoteCheck: true});
         }
       });
       subscriptions.push(subscription);
     }
     {
-      const subscription = apiEvents.subscribe(RedisChannels.PREMIUM_SERVERS_UPDATE, (payload: RedisPayloads.PremiumServersUpdate) => {
-        if (this.isKnownGuildOnCluster(cluster, payload.server_id)) {
-          this.scheduleSync(cluster, payload.server_id, 1000, {forceRemoteCheck: !payload.user_ids.length});
+      const subscription = apiEvents.subscribe(RedisChannels.PREMIUM_COMMUNITIES_UPDATE, (payload: RedisPayloads.PremiumCommunitiesUpdate) => {
+        const guildId = payload.discord_guild_id || CommunitySettingsStore.getById(payload.community_id)?.discordGuildId || null;
+        if (guildId && this.isKnownGuildOnCluster(cluster, guildId)) {
+          this.scheduleSync(cluster, guildId, 1000, {forceRemoteCheck: !payload.user_ids.length});
         }
       });
       subscriptions.push(subscription);
     }
     {
-      const subscription = apiEvents.subscribe(RedisChannels.GUILD_FEATURES_UPDATE, (payload: RedisPayloads.GuildFeaturesUpdate) => {
-        if (this.getOwningShard(cluster, payload.id)) {
-          this.scheduleSync(cluster, payload.id, 1000, {
+      const subscription = apiEvents.subscribe(RedisChannels.COMMUNITY_FEATURES_UPDATE, (payload: RedisPayloads.CommunityFeaturesUpdate) => {
+        const guildId = payload.discord_guild_id || CommunitySettingsStore.getById(payload.community_id)?.discordGuildId || null;
+        if (guildId && this.getOwningShard(cluster, guildId)) {
+          this.scheduleSync(cluster, guildId, 1000, {
             forceRemoteCheck: !payload.features.includes(GuildFeatures.FREE_CUSTOM_COMMANDS),
           });
         }
@@ -567,8 +571,11 @@ class TagCustomSlashListener extends Listener {
     }
     {
       const subscription = apiEvents.subscribe(RedisChannels.USER_UPDATE, (payload: RedisPayloads.UserUpdate) => {
+        if (!payload.discord_id) {
+          return;
+        }
         for (const [serverId, userIds] of PremiumServersStore) {
-          if (userIds.has(payload.id) && this.isKnownGuildOnCluster(cluster, serverId)) {
+          if (userIds.has(payload.discord_id) && this.isKnownGuildOnCluster(cluster, serverId)) {
             this.scheduleSync(cluster, serverId, 2000, {forceRemoteCheck: !payload.premium_type});
           }
         }

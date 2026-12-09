@@ -3195,8 +3195,11 @@ export const Greek: Translations = Object.freeze({
 
   'api_errors.bots_cannot_use_endpoint': 'Τα bots δεν μπορούν να χρησιμοποιήσουν αυτό το endpoint.',
   'api_errors.code_execution_failed': 'Η εκτέλεση του κώδικα απέτυχε.',
+  'api_errors.code_execution_failed_language': 'Η εκτέλεση του κώδικα {language} απέτυχε.',
   'api_errors.code_execution_timeout': 'Η εκτέλεση του κώδικα κράτησε πολύ.',
+  'api_errors.code_execution_timeout_language': 'Η εκτέλεση του κώδικα {language} κράτησε πολύ.',
   'api_errors.code_execution_timeout_max_seconds': 'Ο κώδικας ξεπέρασε το όριο των {seconds} δευτερολέπτων.',
+  'api_errors.code_execution_timeout_language_max_seconds': 'Ο κώδικας {language} ξεπέρασε το όριο των {seconds} δευτερολέπτων.',
   'api_errors.content_vision_failed': 'Η ανάλυση της εικόνας απέτυχε.',
   'api_errors.discord_api_error': 'Σφάλμα API του Discord.',
   'api_errors.discord_fetch_failed': 'Αποτυχία λήψης δεδομένων από το Discord.',

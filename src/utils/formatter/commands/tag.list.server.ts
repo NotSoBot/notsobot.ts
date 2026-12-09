@@ -1,10 +1,12 @@
 import { Command, Interaction, Structures } from 'detritus-client';
 import { Markup } from 'detritus-client/lib/utils';
 
-import { fetchTagsServer } from '../../../api';
+import { fetchTags } from '../../../api';
 import { getTranslator } from '../../i18n';
 import { RestResponsesRaw } from '../../../api/types';
 import { EmbedColors, StatusEmojis } from '../../../constants';
+import CommunitySettingsStore from '../../../stores/communitysettings';
+import UserStore from '../../../stores/users';
 import {
   DisplayPayload,
   Paginator,
@@ -30,7 +32,7 @@ export interface FetchTagsServerSearch {
 
 export async function fetchTagsServerSearch(
   context: Command.Context | Interaction.InteractionContext,
-  serverId: string,
+  communityId: string | undefined,
   options: FetchTagsServerSearch = {},
 ): Promise<Array<RestResponsesRaw.Tag>> {
   let before: string | undefined;
@@ -38,8 +40,9 @@ export async function fetchTagsServerSearch(
   let fetched: number = 0;
   const chunks: Array<Array<RestResponsesRaw.Tag>> = [];
   for (let i = 0; i < MAX_FETCHES; i++) {
-    const response = await fetchTagsServer(context, serverId, {
+    const response = await fetchTags(context, {
       before,
+      communityId,
       content: options.content,
       name: options.name,
       userId: options.userId,
@@ -78,13 +81,19 @@ export async function createMessage(
     return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('tag_list_server.bots_do_not_have_tags')}`});
   }
 
-  const serverId = context.guildId || context.channelId!;
+  const communityTarget = CommunitySettingsStore.getDiscordCommunityTarget(context);
+  const [community, targetUser] = await Promise.all([
+    (communityTarget) ? CommunitySettingsStore.getOrFetch(context, communityTarget.serverId, {kind: communityTarget.kind}) : Promise.resolve(null),
+    (args.user) ? UserStore.getOrFetch(context, args.user.id, {readOnly: args.user.id !== context.userId}) : Promise.resolve(null),
+  ]);
 
-  const tags = await fetchTagsServerSearch(context, serverId, {
-    content: args.content,
-    name: args.name,
-    userId: (args.user) ? args.user.id : undefined,
-  });
+  const tags = (args.user && !targetUser)
+    ? []
+    : await fetchTagsServerSearch(context, community?.id, {
+      content: args.content,
+      name: args.name,
+      userId: targetUser?.id,
+    });
 
   const pages = chunkArray<RestResponsesRaw.Tag>(tags, RESULTS_PER_PAGE);
   if (pages.length) {

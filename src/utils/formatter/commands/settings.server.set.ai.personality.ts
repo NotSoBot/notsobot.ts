@@ -1,7 +1,7 @@
 import { Command, Interaction } from 'detritus-client';
 import { Markup } from 'detritus-client/lib/utils';
 
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import { getTranslator } from '../../i18n';
 
 import { editGuildSettings } from '../../../api';
@@ -21,7 +21,7 @@ export async function createMessage(
 ) {
   const { language, translate, translateMaybe } = await getTranslator(context);
 
-  const guildSettings = await GuildSettingsStore.getOrFetch(context, context.guildId!);
+  const guildSettings = await CommunitySettingsStore.getOrFetch(context, context.guildId!);
 
   let text: string;
   if (args.personality || args.clear) {

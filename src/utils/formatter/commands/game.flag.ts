@@ -18,6 +18,7 @@ import { EventSubscription, Timers } from 'detritus-utils';
 import { awardGamePoints, fetchGameFlag } from '../../../api';
 import { EmbedColors, GameFlagDifficulties, GamePointsGames, MessageComponentCustomIds, StatusEmojis } from '../../../constants';
 import { log } from '../../../log';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import UserSettingsStore from '../../../stores/usersettings';
 import UserStore from '../../../stores/users';
 import { captureError } from '../../../sentry';
@@ -587,7 +588,7 @@ function createGameComponents(game: Game): Components {
       }
       // a modal has to be the press's first answer, within 3 seconds: in their own language when their settings are in
       // memory, the game's otherwise. Getting them from the api first (5 seconds when it's slow) lost the modal
-      const translator = (UserSettingsStore.has(ctx.userId)) ? getCachedTranslator(ctx) : game.translator;
+      const translator = (UserSettingsStore.hasByDiscordId(ctx.userId)) ? getCachedTranslator(ctx) : game.translator;
       return ctx.respond(createGuessModal(game, translator));
     },
   });
@@ -790,14 +791,25 @@ function scheduleHint(game: Game): void {
 // the game, its total only shows when the answer is back before the result's edit renders. The scorer goes as the
 // acting user so the api knows them even if they never used a command
 function awardPoints(game: Game, user: Structures.User, points: number): void {
-  awardGamePoints({client: game.context.client, user}, {
-    game: GamePointsGames.FLAG_GUESSER,
-    guildId: game.context.guildId || null,
-    points,
-    source: 'chat',
-    userId: user.id,
+  const reqContext = {client: game.context.client, user};
+  Promise.all([
+    UserStore.getOrFetch(reqContext, user.id),
+    (game.context.guildId) ? CommunitySettingsStore.getOrFetch(game.context, game.context.guildId) : Promise.resolve(null),
+  ]).then(([notsoUser, community]) => {
+    if (!notsoUser) {
+      return;
+    }
+    return awardGamePoints(reqContext, {
+      communityId: community?.id || null,
+      game: GamePointsGames.FLAG_GUESSER,
+      points,
+      source: 'chat',
+      userId: notsoUser.id,
+    });
   }).then((response) => {
-    game.pointsTotal = response.total;
+    if (response) {
+      game.pointsTotal = response.total;
+    }
   }).catch((error) => log.warn('flag guesser points award', error));
 }
 

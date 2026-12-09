@@ -3195,8 +3195,11 @@ export const Czech: Translations = Object.freeze({
 
   'api_errors.bots_cannot_use_endpoint': 'Boti nemůžou používat tento endpoint.',
   'api_errors.code_execution_failed': 'Spuštění kódu selhalo.',
+  'api_errors.code_execution_failed_language': 'Spuštění kódu {language} selhalo.',
   'api_errors.code_execution_timeout': 'Spuštění kódu trvalo příliš dlouho.',
+  'api_errors.code_execution_timeout_language': 'Spuštění kódu {language} trvalo příliš dlouho.',
   'api_errors.code_execution_timeout_max_seconds': 'Kód běžel déle než jeho limit {seconds} s.',
+  'api_errors.code_execution_timeout_language_max_seconds': 'Kód {language} běžel déle než jeho limit {seconds} s.',
   'api_errors.content_vision_failed': 'Analýza obrázku selhala.',
   'api_errors.discord_api_error': 'Chyba Discord API.',
   'api_errors.discord_fetch_failed': 'Načtení dat z Discordu selhalo.',

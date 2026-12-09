@@ -1,7 +1,7 @@
 import { Command, Interaction } from 'detritus-client';
 import { Markup } from 'detritus-client/lib/utils';
 
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import { editGuildSettings } from '../../../api';
 import { getTranslator } from '../../i18n';
 import { displayReply, timezoneCodeToText } from '../..';
@@ -22,7 +22,7 @@ export async function createMessage(
 ) {
   const { translate } = await getTranslator(context);
 
-  const oldSettings = await GuildSettingsStore.getOrFetch(context, context.guildId!);
+  const oldSettings = await CommunitySettingsStore.getOrFetch(context, context.guildId!);
 
   let text: string;
   if (args.timezone || args.clear) {

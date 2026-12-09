@@ -23,7 +23,7 @@ export async function createMessage(
 
   let text: string = translate('settings_set_file_upload_type.unknown_error_sorry');
   if (args.type === undefined) {
-    const settings = await UserSettingsStore.getOrFetch(context, context.userId);
+    const settings = await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
     if (settings) {
       switch (settings.file_upload_type) {
         case UserSettingsUploadTypes.AUTOMATIC: {

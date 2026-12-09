@@ -7,6 +7,8 @@ import { fetchUserReminders } from '../../../api';
 import { getTranslator } from '../../i18n';
 import { RestResponsesRaw } from '../../../api/types';
 import { EmbedColors } from '../../../constants';
+import CommunitySettingsStore from '../../../stores/communitysettings';
+import UserStore from '../../../stores/users';
 import {
   DisplayPayload,
   Paginator,
@@ -22,8 +24,8 @@ export function reminderJumpLink(reminder: RestResponsesRaw.Reminder): null | st
     return null;
   }
   const path = (reminder.message_id) ?
-    Endpoints.Routes.MESSAGE(reminder.guild_id, reminder.channel_id, reminder.message_id) :
-    Endpoints.Routes.CHANNEL(reminder.guild_id, reminder.channel_id);
+    Endpoints.Routes.MESSAGE(reminder.discord_guild_id, reminder.channel_id, reminder.message_id) :
+    Endpoints.Routes.CHANNEL(reminder.discord_guild_id, reminder.channel_id);
   return Endpoints.Routes.URL + path;
 }
 
@@ -40,9 +42,14 @@ export async function createMessage(
   const { language, translate } = await getTranslator(context);
 
   const serverId = context.guildId || null;
-  const guildId = (args.global) ? undefined : (serverId || 0);
+  const communityTarget = (!args.global) ? CommunitySettingsStore.getDiscordCommunityTarget(context) : null;
+  const [user, community] = await Promise.all([
+    UserStore.getOrFetch(context, context.user.id),
+    (communityTarget) ? CommunitySettingsStore.getOrFetch(context, communityTarget.serverId, {kind: communityTarget.kind}) : Promise.resolve(null),
+  ]);
+  const communityId = (args.global) ? undefined : (community?.id || 0);
 
-  const result = await fetchUserReminders(context, context.user.id, {guildId});
+  const result = await fetchUserReminders(context, user!.id, {communityId});
   const results = result.reminders.reverse();
 
   const pages = chunkArray<RestResponsesRaw.Reminder>(results, RESULTS_PER_PAGE);
@@ -68,7 +75,7 @@ export async function createMessage(
       if (reminders && reminders.length) {
         const description: Array<string> = [];
         for (let reminder of reminders) {
-          const title = (reminder.guild_id === serverId) ? translate('reminder_list_me.message_in_this_server') : translate('reminder_list_me.message');
+          const title = (reminder.discord_guild_id === serverId) ? translate('reminder_list_me.message_in_this_server') : translate('reminder_list_me.message');
   
           let content: string;
           if (!reminder.content) {

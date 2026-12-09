@@ -79,7 +79,7 @@ export async function createMusicQueuePage(
   const speed = musicPlayerSpeed(player);
 
   // their tracks keep their real positions (what's playing is #1, the queue starts at #2)
-  const queue = (fromId) ? music.queue.filter((item) => item.user_id === fromId) : music.queue;
+  const queue = (fromId) ? music.queue.filter((item) => (item.discord_id || item.user_id) === fromId) : music.queue;
 
   // links that haven't been converted yet have no duration, so the total is at least this long
   const queueDuration = queue.reduce((total, item) => total + ((item.track) ? item.track.duration : 0), 0);
@@ -115,7 +115,7 @@ export async function createMusicQueuePage(
         `\`${musicItemPosition(music, first)}.\` ${musicItemTitle(first)}`,
         displayDetailsLine([
           (first.track) ? formatTime(musicListeningTime(first.track.duration, speed)) : null,
-          `<@${first.user_id}>`,
+          (first.discord_id) ? `<@${first.discord_id}>` : first.user_id,
           musicItemBatchText(translate, first),
           musicItemQueuedAt(first, MUSIC_QUEUED_AT_AFTER),
         ], true),
@@ -177,7 +177,7 @@ export async function createMusicQueuePage(
         ],
       ]),
       displayDetailsLine([
-        translate('music_queue.requested_by', {user: `<@${current.user_id}>`}),
+        translate('music_queue.requested_by', {user: (current.discord_id) ? `<@${current.discord_id}>` : current.user_id}),
         musicItemBatchText(translate, current),
         musicItemQueuedAt(current),
       ], true),

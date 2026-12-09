@@ -3195,8 +3195,11 @@ export const Bulgarian: Translations = Object.freeze({
 
   'api_errors.bots_cannot_use_endpoint': 'Ботове не могат да ползват този ендпойнт.',
   'api_errors.code_execution_failed': 'Изпълнението на кода се провали.',
+  'api_errors.code_execution_failed_language': 'Изпълнението на {language} кода се провали.',
   'api_errors.code_execution_timeout': 'Изпълнението на кода отне твърде дълго.',
+  'api_errors.code_execution_timeout_language': 'Изпълнението на {language} кода отне твърде дълго.',
   'api_errors.code_execution_timeout_max_seconds': 'Кодът надхвърли лимита си от {seconds} секунди.',
+  'api_errors.code_execution_timeout_language_max_seconds': '{language} кодът надхвърли лимита си от {seconds} секунди.',
   'api_errors.content_vision_failed': 'Анализът на изображението се провали.',
   'api_errors.discord_api_error': 'Грешка в Discord API.',
   'api_errors.discord_fetch_failed': 'Неуспешно зареждане на данни от Discord.',

@@ -3,7 +3,7 @@ import { Command, Interaction } from 'detritus-client';
 import { editGuildSettings } from '../../../api';
 import { getTranslator, TranslationKey } from '../../i18n';
 import { EmbedColors, GuildPrefixCommandPermissions } from '../../../constants';
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import { displayReply } from '../../../utils';
 
 
@@ -29,7 +29,7 @@ export async function createMessage(
   const { translate } = await getTranslator(context);
   const guildId = context.guildId!;
 
-  let settings = (await GuildSettingsStore.getOrFetch(context, guildId))!;
+  let settings = (await CommunitySettingsStore.getOrFetch(context, guildId))!;
   if (args.mode !== null) {
     settings = await editGuildSettings(context, guildId, {prefixCommandPermissions: args.mode});
   }

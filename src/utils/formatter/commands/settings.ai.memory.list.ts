@@ -1,6 +1,7 @@
 import { Command, Interaction } from 'detritus-client';
 import { Markup } from 'detritus-client/lib/utils';
 
+import UserStore from '../../../stores/users';
 import UserSettingsStore from '../../../stores/usersettings';
 import { getTranslator } from '../../i18n';
 
@@ -25,9 +26,17 @@ export async function createMessage(
 ) {
   const { language, translate } = await getTranslator(context);
 
+  const user = await UserStore.getOrFetch(context, context.userId);
+  if (!user) {
+    return displayReply(context, {
+      color: EmbedColors.ERROR,
+      description: translate('settings_set_ai_memory.memory_is_off'),
+      ephemeral: true,
+    });
+  }
   const [ response, settings ] = await Promise.all([
-    fetchUserLLMMemories(context, context.userId),
-    UserSettingsStore.getOrFetch(context, context.userId),
+    fetchUserLLMMemories(context, user.id),
+    UserSettingsStore.getOrFetchByDiscordId(context, context.userId),
   ]);
 
   const description: Array<string> = [];
@@ -38,7 +47,7 @@ export async function createMessage(
     // the numbers are what NotSoAI and `forget` use, the same ones the api counts by
     for (let memory of response.memories) {
       const line = `${Markup.bold(String(memory.position))}: ${Markup.codestring(memory.content)}`;
-      description.push((memory.guild_id) ? `${line} ${translate('settings_ai_memory.this_server_only')}` : line);
+      description.push((memory.community_id) ? `${line} ${translate('settings_ai_memory.this_server_only')}` : line);
     }
   } else {
     description.push(translate('settings_ai_memory.nothing_yet'));

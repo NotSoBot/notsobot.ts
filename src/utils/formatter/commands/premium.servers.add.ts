@@ -1,10 +1,11 @@
 import { Command, Interaction } from 'detritus-client';
 
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import PremiumServersStore, { getPremiumServerId } from '../../../stores/premiumservers';
 import UserStore from '../../../stores/users';
 import { getTranslator } from '../../i18n';
 
-import { putUserPremiumServer } from '../../../api';
+import { putUserPremiumCommunity } from '../../../api';
 import { getApiError } from '../../../api/errors';
 import { ApiErrorCodes, StatusEmojis } from '../../../constants';
 import { displayReply } from '../../../utils';
@@ -32,14 +33,20 @@ export async function createMessage(
     return warn(translate('premium_servers.only_in_a_server'));
   }
 
-  const user = await UserStore.getOrFetch(context, context.userId);
+  const [user, community] = await Promise.all([
+    UserStore.getOrFetch(context, context.userId),
+    CommunitySettingsStore.getOrFetch(context, serverId, {kind: (!context.guildId) ? 'context' : undefined}),
+  ]);
   if (!user || !user.isPremiumPlus) {
     return warn(translate('premium_servers.premium_plus_required'));
+  }
+  if (!community) {
+    return warn(translate('premium_servers.only_in_a_server'));
   }
 
   let response;
   try {
-    response = await putUserPremiumServer(context, context.userId, serverId);
+    response = await putUserPremiumCommunity(context, user.id, community.id);
   } catch(error) {
     const information = await getApiError(error);
     if (information) {
@@ -61,7 +68,7 @@ export async function createMessage(
     PremiumServersStore.insert(serverId, [...(userIds || []), context.userId]);
   }
 
-  const item = response.items.find((x) => x.server_id === serverId);
+  const item = response.items.find((x) => x.community_id === community.id);
   let result: string;
   if (!response.created) {
     result = translate('premium_servers.already_here');

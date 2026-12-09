@@ -2,7 +2,7 @@ import { Command, Interaction } from 'detritus-client';
 import { InteractionCallbackTypes, MessageComponentButtonStyles } from 'detritus-client/lib/constants';
 import { ComponentContext, Components, Markup } from 'detritus-client/lib/utils';
 
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import UserStore from '../../../stores/users';
 import { Confirmer } from '../../confirmer';
 import { getTranslator } from '../../i18n';
@@ -36,7 +36,6 @@ export async function createMessage(
   args: CommandArgs,
 ) {
   const { language, translate, translateMaybe } = await getTranslator(context);
-  const isFromInteraction = (context instanceof Interaction.InteractionContext);
   const tagName = args.name || args.tag.name;
   // a tag from your DMs can be an alias itself (from an earlier `tag get`), and aliases can't point at aliases,
   // so add the tag it points at instead, still named after the alias
@@ -44,19 +43,22 @@ export async function createMessage(
     args = {...args, tag: args.tag.reference_tag};
   }
 
-  if (isFromInteraction && !context.isFromGuildInstall && context.guildId && context.guildPartial) {
-    // create server in database
-    const settings = await GuildSettingsStore.getOrFetch(context, context.guildId!);
-  }
+  const communityTarget = CommunitySettingsStore.getDiscordCommunityTarget(context);
+  const community = (communityTarget)
+    ? await CommunitySettingsStore.getOrFetch(context, communityTarget.serverId, {kind: communityTarget.kind})
+    : null;
+  const communityId = community?.id;
 
-  const serverId = context.guildId || context.channelId;
-  if (args.tag.server_id === serverId) {
+  const isAlreadyHere = (communityId)
+    ? args.tag.community_id === communityId
+    : (!args.tag.is_on_directory && !args.tag.community_id && args.tag.user.discord_id === context.userId);
+  if (isAlreadyHere) {
     return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('tag_get.tag_is_already_here')}`});
   }
 
   try {
-    const oldTag = await fetchTag(context, {name: tagName, serverId});
-    if (oldTag.user.id !== context.userId) {
+    const oldTag = await fetchTag(context, {communityId, name: tagName});
+    if (oldTag.user.discord_id !== context.userId) {
       return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('tag_get.tag_already_exists_in_this_server_and')}`});
     }
     if (oldTag.content) {
@@ -69,9 +71,9 @@ export async function createMessage(
   // someone else's listing that staff haven't verified has to be confirmed first, like the website's add dialog
   const verified = await fetchDirectoryVerification(context, args.tag);
   if (verified === TagDirectoryVerificationStates.UNVERIFIED || verified === TagDirectoryVerificationStates.PENDING_VERIFICATION) {
-    return confirmAddTag(context, args, tagName, serverId, verified);
+    return confirmAddTag(context, args, tagName, communityId, verified);
   }
-  return displayReply(context, {description: await addTag(context, args, tagName, serverId)});
+  return displayReply(context, {description: await addTag(context, args, tagName, communityId)});
 }
 
 
@@ -79,7 +81,7 @@ async function confirmAddTag(
   context: Command.Context | Interaction.InteractionContext,
   args: CommandArgs,
   tagName: string,
-  serverId: string | undefined,
+  communityId: string | undefined,
   verified: TagDirectoryVerificationStates,
 ) {
   const { translate, translateMaybe } = await getTranslator(context);
@@ -108,7 +110,7 @@ async function confirmAddTag(
       return confirmer.run(ctx, async () => {
         let description: string;
         try {
-          description = await addTag(context, args, tagName, serverId);
+          description = await addTag(context, args, tagName, communityId);
         } catch(error) {
           // the name got taken (or the tag left the directory) while it waited, show why instead of leaving the buttons up
           const apiError = await getApiError(error);
@@ -154,13 +156,13 @@ async function addTag(
   context: Command.Context | Interaction.InteractionContext,
   args: CommandArgs,
   tagName: string,
-  serverId: string | undefined,
+  communityId: string | undefined,
 ): Promise<string> {
   const { translate } = await getTranslator(context);
   const tag = await putTag(context, {
+    communityId,
     name: tagName,
     referenceTagId: args.tag.id,
-    serverId,
   });
 
   let message = (args.tag.is_on_directory) ?
@@ -190,7 +192,7 @@ async function fetchDirectoryVerification(
   context: Command.Context | Interaction.InteractionContext,
   tag: RestResponsesRaw.Tag,
 ): Promise<TagDirectoryVerificationStates | null> {
-  if (!tag.is_on_directory || tag.user.id === context.userId) {
+  if (!tag.is_on_directory || tag.user.discord_id === context.userId) {
     return null;
   }
   try {

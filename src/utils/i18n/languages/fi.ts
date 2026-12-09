@@ -3195,8 +3195,11 @@ export const Finnish: Translations = Object.freeze({
 
   'api_errors.bots_cannot_use_endpoint': 'Botit eivät voi käyttää tätä rajapintaa.',
   'api_errors.code_execution_failed': 'Koodin suoritus epäonnistui.',
+  'api_errors.code_execution_failed_language': '{language}-koodin suoritus epäonnistui.',
   'api_errors.code_execution_timeout': 'Koodin suorittaminen kesti liian kauan.',
+  'api_errors.code_execution_timeout_language': '{language}-koodin suorittaminen kesti liian kauan.',
   'api_errors.code_execution_timeout_max_seconds': 'Koodi ylitti {seconds} sekunnin rajansa.',
+  'api_errors.code_execution_timeout_language_max_seconds': '{language}-koodi ylitti {seconds} sekunnin rajansa.',
   'api_errors.content_vision_failed': 'Kuvan analysointi epäonnistui.',
   'api_errors.discord_api_error': 'Discordin API-virhe.',
   'api_errors.discord_fetch_failed': 'Tietojen hakeminen Discordista epäonnistui.',

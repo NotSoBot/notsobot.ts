@@ -2,7 +2,6 @@ import { Command, Interaction } from 'detritus-client';
 import { MarkupTimestampStyles } from 'detritus-client/lib/constants';
 import { Markup } from 'detritus-client/lib/utils';
 
-import UserStore from '../../../stores/users';
 import { getTranslator } from '../../i18n';
 
 import { RestResponsesRaw } from '../../../api/types';
@@ -75,10 +74,13 @@ export async function createMessage(
     } else {
       let message = translate('tag_info.alias_of_tag', {name: tag.reference_tag.name});
 
-      const user = await UserStore.getOrFetch(context, tag.reference_tag.user.id);
-      if (user && user.channelId === tag.reference_tag.server_id) {
-        const owner = await fetchMemberOrUserById(context, tag.reference_tag.user.id);
-        message = translate('tag_info.from_s_dms', {message: message, user: (owner) ? String(owner) : translate('tag.deleted_user')});
+      if (!tag.reference_tag.community_id && !tag.reference_tag.is_on_directory) {
+        const refDiscordId = tag.reference_tag.user.discord_id;
+        const owner = (refDiscordId) ? await fetchMemberOrUserById(context, refDiscordId) : null;
+        message = translate('tag_info.from_s_dms', {
+          message: message,
+          user: (owner) ? String(owner) : (tag.reference_tag.user.username || translate('tag.deleted_user')),
+        });
       }
 
       payload.note = message;
@@ -96,9 +98,12 @@ export async function createMessage(
   // two small lines under the content instead of a labelled line for each, nsfw only shows when it is
   let details: string;
   {
-    const owner = await fetchMemberOrUserById(context, tag.user.id);
+    const ownerDiscordId = tag.user.discord_id;
+    const owner = (ownerDiscordId) ? await fetchMemberOrUserById(context, ownerDiscordId) : null;
     const ownerBadge = formatPremiumBadge(tag.user.premium_tier);
-    const ownerDisplay = createUserString(tag.user.id, owner, translate('tag.deleted_user'));
+    const ownerDisplay = (ownerDiscordId)
+      ? createUserString(ownerDiscordId, owner, translate('tag.deleted_user'))
+      : Markup.escape.all(tag.user.username);
     const first = [
       translate('tag_info.owner', {user: (ownerBadge) ? `${ownerDisplay} ${ownerBadge}` : ownerDisplay}),
       translate('tag_info.uses', {uses: tag.uses.toLocaleString(language)}),

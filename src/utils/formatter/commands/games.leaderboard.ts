@@ -4,6 +4,8 @@ import { Markup } from 'detritus-client/lib/utils';
 import { fetchGamePointsLeaderboard, fetchGamePointsUser } from '../../../api';
 import { RestResponsesRaw } from '../../../api/types';
 import { GamePointsPeriods, GamePointsScopes } from '../../../constants';
+import CommunitySettingsStore from '../../../stores/communitysettings';
+import UserStore from '../../../stores/users';
 import { displayDetail, displayDetails, displayDetailsLine, displayReply, formatPremiumBadge } from '../../../utils';
 import { getTranslator } from '../../i18n';
 
@@ -30,33 +32,44 @@ export async function createMessage(
   const period = args.period || GamePointsPeriods.ALL;
   const guildId = context.guildId || null;
   const server = !!guildId && (args.where || GamePointsScopes.SERVER) === GamePointsScopes.SERVER;
+  const [callerUser, community] = await Promise.all([
+    UserStore.getOrFetch(context, context.userId),
+    (server && guildId) ? CommunitySettingsStore.getOrFetch(context, guildId) : Promise.resolve(null),
+  ]);
+  const communityId = (server) ? (community?.id || null) : null;
   // the caller's own points with the board, not after it: most callers aren't on it and needed both, one after the
   // other. (a server's week board has no place past what it lists, nothing to ask.) Theirs failing only leaves their
   // line out
-  const ownRequest = (period === GamePointsPeriods.WEEK && server) ? null :
-    fetchGamePointsUser(context, context.userId, {guildId: (server) ? guildId : null}).catch(() => null);
-  const board = await fetchGamePointsLeaderboard(context, {
-    guildId: (server) ? guildId : null,
-    limit: PLACES_FETCHED,
-    period,
-    scope: (server) ? 'guild' : 'global',
-  });
+  const ownRequest = (!callerUser || (period === GamePointsPeriods.WEEK && server)) ? null :
+    fetchGamePointsUser(context, callerUser.id, {communityId}).catch(() => null);
+  const board: RestResponsesRaw.FetchGamePointsLeaderboard = (server && !communityId)
+    ? {game: null, items: [], period, scope: 'community'}
+    : await fetchGamePointsLeaderboard(context, {
+      communityId,
+      limit: PLACES_FETCHED,
+      period,
+      scope: (server) ? 'community' : 'global',
+    });
 
   const points = (value: number) => translate('games_points.points', {points: value.toLocaleString(language)});
   const rank = (value: number) => `#${value.toLocaleString(language)}`;
   // a server's board mentions its members, the global one names people who mostly aren't in this server
   const name = (item: RestResponsesRaw.FetchGamePointsLeaderboard['items'][number]) => {
-    const base = (server || !item.username) ? `<@${item.user_id}>` : Markup.escape.all(item.username);
+    const base = ((server || !item.username) && item.discord_id) ? `<@${item.discord_id}>` : Markup.escape.all(item.username || item.user_id);
     const badge = formatPremiumBadge(item.premium_tier);
     return (badge) ? `${base} ${badge}` : base;
+  };
+
+  const isCaller = (item: RestResponsesRaw.FetchGamePointsLeaderboard['items'][number]) => {
+    return item.discord_id === context.userId || (!!callerUser && item.user_id === callerUser.id);
   };
 
   const shown = board.items.slice(0, PLACES_SHOWN);
   const lines = shown.map((item) => {
     return displayDetailsLine([`**${item.rank.toLocaleString(language)}.** ${name(item)}`, points(item.points)]);
   });
-  if (lines.length && !shown.some((item) => item.user_id === context.userId)) {
-    const own = await formatOwnPlace(context, board, server, period, ownRequest, {points, rank, translate});
+  if (lines.length && !shown.some(isCaller)) {
+    const own = await formatOwnPlace(context, board, server, period, ownRequest, isCaller, {points, rank, translate});
     if (own) {
       lines.push('', own);
     }
@@ -78,6 +91,7 @@ async function formatOwnPlace(
   server: boolean,
   period: GamePointsPeriods,
   ownRequest: Promise<RestResponsesRaw.FetchGamePointsUser | null> | null,
+  isCaller: (item: RestResponsesRaw.FetchGamePointsLeaderboard['items'][number]) => boolean,
   helpers: {
     points: (value: number) => string,
     rank: (value: number) => string,
@@ -86,7 +100,7 @@ async function formatOwnPlace(
 ): Promise<null | string> {
   const { points, rank, translate } = helpers;
   const label = translate('games_leaderboard.you');
-  const listed = board.items.find((item) => item.user_id === context.userId);
+  const listed = board.items.find(isCaller);
   if (listed) {
     return displayDetail(label, displayDetailsLine([rank(listed.rank), points(listed.points)]));
   }

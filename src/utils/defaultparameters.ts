@@ -1,6 +1,6 @@
 import { Command, Interaction, Structures } from 'detritus-client';
 
-import GuildSettingsStore from '../stores/guildsettings';
+import CommunitySettingsStore from '../stores/communitysettings';
 import UserSettingsStore from '../stores/usersettings';
 
 import { GoogleLocales, GoogleLocaleFromDiscord, MEDIA_HISTORY_LIMIT, MLDiffusionModels } from '../constants';
@@ -371,7 +371,7 @@ function googleLocaleFromDiscord(value?: string | null): GoogleLocales | null {
 
 // User's notsobot setting -> User's discord client locale (interactions only) -> Guild's notsobot setting -> Guild's preferred locale -> English
 export async function locale(context: Command.Context | Interaction.InteractionContext): Promise<GoogleLocales> {
-  const settings = await UserSettingsStore.getOrFetch(context, context.userId);
+  const settings = await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
   if (settings && settings.locale) {
     return settings.locale as unknown as GoogleLocales;
   }
@@ -382,7 +382,7 @@ export async function locale(context: Command.Context | Interaction.InteractionC
   }
 
   if (context.guildId) {
-    const guildSettings = await GuildSettingsStore.getOrFetch(context, context.guildId);
+    const guildSettings = await CommunitySettingsStore.getOrFetch(context, context.guildId);
     if (guildSettings && guildSettings.locale) {
       return guildSettings.locale as unknown as GoogleLocales;
     }
@@ -399,7 +399,7 @@ export async function mlDiffusionModel(
   context: Command.Context | Interaction.InteractionContext,
 ): Promise<MLDiffusionModels | undefined> {
   {
-    const settings = await UserSettingsStore.getOrFetch(context, context.userId);
+    const settings = await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
     // a stored model that was since removed (like SDXL_TURBO) is skipped, the api rejects it
     if (settings && settings.ml_diffusion_model && settings.ml_diffusion_model in MLDiffusionModels) {
       return settings.ml_diffusion_model as unknown as MLDiffusionModels;
@@ -407,7 +407,7 @@ export async function mlDiffusionModel(
   }
 
   if (context.guildId) {
-    const settings = await GuildSettingsStore.getOrFetch(context, context.guildId);
+    const settings = await CommunitySettingsStore.getOrFetch(context, context.guildId);
     if (settings && settings.settings.mlDiffusionModel && settings.settings.mlDiffusionModel in MLDiffusionModels) {
       return settings.settings.mlDiffusionModel as unknown as MLDiffusionModels;
     }

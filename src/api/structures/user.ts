@@ -26,13 +26,19 @@ export function isBlockExpired(blockedUntil: string | null): boolean {
 
 const keysUser = new Collections.BaseSet<string>([
   NotSoApiKeys.AVATAR,
+  NotSoApiKeys.AVATAR_URL,
   NotSoApiKeys.BLOCKED,
   NotSoApiKeys.BLOCKED_REASON,
   NotSoApiKeys.BLOCKED_UNTIL,
   NotSoApiKeys.BOT,
+  NotSoApiKeys.CREATED_AT,
+  NotSoApiKeys.DISCORD_ID,
   NotSoApiKeys.DISCRIMINATOR,
+  NotSoApiKeys.DISPLAY_NAME,
   NotSoApiKeys.FLAGS,
+  NotSoApiKeys.GLOBAL_NAME,
   NotSoApiKeys.ID,
+  NotSoApiKeys.PRIMARY_PLATFORM,
   NotSoApiKeys.USERNAME,
 ]);
 
@@ -40,13 +46,19 @@ export class User extends BaseStructure {
   readonly _keys = keysUser;
 
   avatar: string | null = null;
+  avatarUrl: string | null = null;
   blocked: boolean = false;
   blockedReason: string | null = null;
   blockedUntil: string | null = null;
   bot: boolean = false;
+  createdAt: string | null = null;
+  discordId: string | null = null;
   discriminator: string = '0000';
+  displayName: string | null = null;
   flags: number = 0;
+  globalName: string | null = null;
   id: string = '';
+  primaryPlatform: string = 'discord';
   username: string = '';
 
   constructor(data?: Structures.BaseStructureData) {
@@ -77,16 +89,22 @@ export class User extends BaseStructure {
 
 const keysUserFull = new Collections.BaseSet<string>([
   NotSoApiKeys.AVATAR,
+  NotSoApiKeys.AVATAR_URL,
   NotSoApiKeys.BLOCKED,
   NotSoApiKeys.BLOCKED_REASON,
   NotSoApiKeys.BLOCKED_UNTIL,
   NotSoApiKeys.BOT,
-  NotSoApiKeys.CHANNEL_ID,
+  NotSoApiKeys.CREATED_AT,
+  NotSoApiKeys.DISCORD_ID,
   NotSoApiKeys.DISCRIMINATOR,
+  NotSoApiKeys.DISPLAY_NAME,
+  NotSoApiKeys.DM_CHANNEL_ID,
   NotSoApiKeys.FLAGS,
+  NotSoApiKeys.GLOBAL_NAME,
   NotSoApiKeys.ID,
   NotSoApiKeys.PREMIUM_BADGE_HIDDEN,
   NotSoApiKeys.PREMIUM_TYPE,
+  NotSoApiKeys.PRIMARY_PLATFORM,
   NotSoApiKeys.USERNAME,
   NotSoApiKeys.WARNINGS_PENDING,
 ]);
@@ -95,18 +113,28 @@ export class UserFull extends User {
   readonly _keys = keysUserFull;
 
   avatar: string | null = null;
+  avatarUrl: string | null = null;
   blocked: boolean = false;
   blockedReason: string | null = null;
   blockedUntil: string | null = null;
   bot: boolean = false;
-  channelId: string | null = null;
+  createdAt: string | null = null;
+  discordId: string | null = null;
   discriminator: string = '0000';
+  displayName: string | null = null;
+  dmChannelId: string | null = null;
   flags: number = 0;
+  globalName: string | null = null;
   id: string = '';
   premiumBadgeHidden: boolean = false;
   premiumType: UserPremiumTypes = UserPremiumTypes.NONE;
+  primaryPlatform: string = 'discord';
   // warnings from NotSoBot staff they haven't seen yet, shown in place of their next command
   warningsPending: Array<UserWarningPending> = [];
+
+  get channelId(): string | null {
+    return this.dmChannelId;
+  }
 
   constructor(data: Structures.BaseStructureData) {
     super();

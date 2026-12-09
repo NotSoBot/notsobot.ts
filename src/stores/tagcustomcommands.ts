@@ -1,12 +1,12 @@
-import { ClusterClient, Collections, Command, Interaction } from 'detritus-client';
+import { ClusterClient, Collections, Command, Interaction, ShardClient } from 'detritus-client';
 import { EventSubscription, Timers } from 'detritus-utils';
 
-import GuildSettingsStore from './guildsettings';
+import CommunitySettingsStore from './communitysettings';
 import PremiumServersStore from './premiumservers';
 import { Store } from './store';
 import UserStore from './users';
 
-import { fetchGuildTagsCommands, fetchUserTagsCommands } from '../api';
+import { fetchCommunityTagsCommands, fetchUserTagsCommands } from '../api';
 import { RestResponsesRaw } from '../api/types';
 import { GuildFeatures, RedisChannels, UserFlags } from '../constants';
 import { ApiEventsSpewer, ApiEventsSpewerEvents } from '../apievents';
@@ -15,7 +15,7 @@ import { FetchVersions } from '../utils/fetchversions';
 
 
 
-// a server's (or user's) command tags. matching a message used to sort all of them by name length for every prefixed
+// a community's (or user's) command tags. matching a message used to sort all of them by name length for every prefixed
 // message, the sorted list is kept until the collection changes
 export class TagCustomCommandCollection extends Collections.BaseCollection<string, RestResponsesRaw.Tag> {
   private _sortedByNameLength: Array<RestResponsesRaw.Tag> | null = null;
@@ -46,25 +46,61 @@ export class TagCustomCommandCollection extends Collections.BaseCollection<strin
 
 export type TagCustomCommandStored = TagCustomCommandCollection;
 
+export type TagCustomCommandPromiseItem = {
+  promise: Promise<TagCustomCommandStored | null>,
+  // a tag event (or a resync) came in while it was fetching, what it gets isn't cached
+  stale: boolean,
+  timeout: Timers.Timeout,
+};
 
-class TagCustomCommandStore extends Store<string, TagCustomCommandStored> {
-  // a fetch that outlived its 5 seconds is out of the promises store, `stale` can't reach it anymore but this still does
-  fetches = new FetchVersions<string>();
+
+class TagCustomCommandStore {
+  // separate stores so NotSoBot `User.id` and `Community.id` snowflakes can never collide
+  communityCommands = new Store<string, TagCustomCommandStored>({expire: 2 * 60 * 60 * 1000});
+  userCommands = new Store<string, TagCustomCommandStored>({expire: 2 * 60 * 60 * 1000});
+  // a fetch that outlived its 5 seconds is out of the promises map, `stale` can't reach it anymore but this still does
+  communityFetches = new FetchVersions<string>();
+  userFetches = new FetchVersions<string>();
+  communityPromises = new Map<string, TagCustomCommandPromiseItem>();
+  userPromises = new Map<string, TagCustomCommandPromiseItem>();
   cluster: ClusterClient | null = null;
 
-  constructor() {
-    // 2 hours
-    super({expire: 2 * 60 * 60 * 1000});
+  clear(): void {
+    this.communityCommands.clear();
+    this.userCommands.clear();
+    this.communityFetches.bumpAll();
+    this.userFetches.bumpAll();
   }
 
-  // guild and user id
-  insert(payloadId: string, payload: TagCustomCommandStored): void {
-    this.set(payloadId, payload);
-    if (payload.length && this.cluster) {
+  stop(cluster: ClusterClient | ShardClient): void {
+    this.communityCommands.stop(cluster);
+    this.userCommands.stop(cluster);
+  }
+
+  hasCommunityCommands(communityId: string): boolean {
+    return this.communityCommands.has(communityId);
+  }
+
+  getCommunityCommands(communityId: string): TagCustomCommandStored | undefined {
+    return this.communityCommands.get(communityId);
+  }
+
+  hasUserCommands(userId: string): boolean {
+    return this.userCommands.has(userId);
+  }
+
+  getUserCommands(userId: string): TagCustomCommandStored | undefined {
+    return this.userCommands.get(userId);
+  }
+
+  insertCommunity(communityId: string, payload: TagCustomCommandStored, discordGuildId?: null | string): void {
+    this.communityCommands.set(communityId, payload);
+    const resolvedDiscordGuildId = discordGuildId || CommunitySettingsStore.getById(communityId)?.discordGuildId || null;
+    if (payload.length && this.cluster && resolvedDiscordGuildId) {
       try {
         const listener = (require('../listeners/tagcustomslash') as typeof import('../listeners/tagcustomslash')).default;
         if (listener && listener.connected && typeof listener.maybeScheduleBackfill === 'function') {
-          listener.maybeScheduleBackfill(this.cluster, payloadId);
+          listener.maybeScheduleBackfill(this.cluster, resolvedDiscordGuildId);
         }
       } catch (error) {
 
@@ -72,76 +108,100 @@ class TagCustomCommandStore extends Store<string, TagCustomCommandStored> {
     }
   }
 
-  insertSingle(payloadId: string, tag: RestResponsesRaw.Tag): void {
-    if (this.has(payloadId)) {
-      const collection = this.get(payloadId)!;
+  insertUser(userId: string, payload: TagCustomCommandStored): void {
+    this.userCommands.set(userId, payload);
+  }
+
+  insertCommunitySingle(communityId: string, tag: RestResponsesRaw.Tag): void {
+    if (this.communityCommands.has(communityId)) {
+      const collection = this.communityCommands.get(communityId)!;
       collection.set(tag.id, tag);
     } else {
-      // nothing cached: a collection of just this one hid the server's other commands until it expired (every use kept
+      // nothing cached: a collection of just this one hid the community's other commands until it expired (every use kept
       // it alive). the next use fetches all of them, this one included, and one fetching now could be from before it
-      this.markFetchesStale(payloadId);
+      this.markCommunityFetchesStale(communityId);
     }
   }
 
-  async getOrFetchGuildCommands(
-    context: Command.Context | Interaction.InteractionContext | Interaction.InteractionAutoCompleteContext,
-    guildId: string,
-  ): Promise<TagCustomCommandStored | null> {
-    let payload: TagCustomCommandStored | null = null;
-    if (TagCustomCommandPromisesStore.has(guildId)) {
-      const { promise } = TagCustomCommandPromisesStore.get(guildId)!;
-      payload = await promise;
+  insertUserSingle(userId: string, tag: RestResponsesRaw.Tag): void {
+    if (this.userCommands.has(userId)) {
+      const collection = this.userCommands.get(userId)!;
+      collection.set(tag.id, tag);
     } else {
-      if (this.has(guildId)) {
-        payload = this.get(guildId)!;
-      } else {
-        payload = await this.fetchGuildCommands(context, guildId);
-      }
+      this.markUserFetchesStale(userId);
     }
-    return payload;
   }
-  
-  async fetchGuildCommands(
+
+  async getOrFetchCommunityCommands(
     context: Command.Context | Interaction.InteractionContext | Interaction.InteractionAutoCompleteContext,
-    guildId: string,
+    communityId: string,
+    discordGuildId?: null | string,
   ): Promise<TagCustomCommandStored | null> {
-    return this.fetchCommands(guildId, () => fetchGuildTagsCommands(context, guildId));
+    if (this.communityPromises.has(communityId)) {
+      const { promise } = this.communityPromises.get(communityId)!;
+      return await promise;
+    }
+    if (this.communityCommands.has(communityId)) {
+      return this.communityCommands.get(communityId)!;
+    }
+    return await this.fetchCommunityCommands(context, communityId, discordGuildId);
+  }
+
+  async fetchCommunityCommands(
+    context: Command.Context | Interaction.InteractionContext | Interaction.InteractionAutoCompleteContext,
+    communityId: string,
+    discordGuildId?: null | string,
+  ): Promise<TagCustomCommandStored | null> {
+    return this.fetchCommands(
+      communityId,
+      this.communityCommands,
+      this.communityFetches,
+      this.communityPromises,
+      (collection) => this.insertCommunity(communityId, collection, discordGuildId),
+      () => fetchCommunityTagsCommands(context, communityId),
+    );
   }
 
   async getOrFetchUserCommands(
     context: Command.Context | Interaction.InteractionContext | Interaction.InteractionAutoCompleteContext,
     userId: string,
   ): Promise<TagCustomCommandStored | null> {
-    let payload: TagCustomCommandStored | null = null;
-    if (TagCustomCommandPromisesStore.has(userId)) {
-      const { promise } = TagCustomCommandPromisesStore.get(userId)!;
-      payload = await promise;
-    } else {
-      if (this.has(userId)) {
-        payload = this.get(userId)!;
-      } else {
-        payload = await this.fetchUserCommands(context, userId);
-      }
+    if (this.userPromises.has(userId)) {
+      const { promise } = this.userPromises.get(userId)!;
+      return await promise;
     }
-    return payload;
+    if (this.userCommands.has(userId)) {
+      return this.userCommands.get(userId)!;
+    }
+    return await this.fetchUserCommands(context, userId);
   }
 
   async fetchUserCommands(
     context: Command.Context | Interaction.InteractionContext | Interaction.InteractionAutoCompleteContext,
     userId: string,
   ): Promise<TagCustomCommandStored | null> {
-    return this.fetchCommands(userId, () => fetchUserTagsCommands(context, userId));
+    return this.fetchCommands(
+      userId,
+      this.userCommands,
+      this.userFetches,
+      this.userPromises,
+      (collection) => this.insertUser(userId, collection),
+      () => fetchUserTagsCommands(context, userId),
+    );
   }
 
   // one fetch per id at a time, callers waiting longer than 5 seconds get null (no commands) while it keeps going. A
   // tag event (or a resync) while it's in flight marks it `stale`: its response could be from before the change, and
-  // the event had no collection to change yet, so it's only used for this message and the next one fetches again (it
-  // was cached for 2 hours, a command added right then didn't work until it expired)
+  // the event had no collection to change yet, so it's only used for this message and the next one fetches again
   private fetchCommands(
     payloadId: string,
+    store: Store<string, TagCustomCommandStored>,
+    fetches: FetchVersions<string>,
+    promises: Map<string, TagCustomCommandPromiseItem>,
+    onInsert: (collection: TagCustomCommandStored) => void,
     fetch: () => Promise<{tags: Array<RestResponsesRaw.Tag>}>,
   ): Promise<TagCustomCommandStored | null> {
-    const existing = TagCustomCommandPromisesStore.get(payloadId);
+    const existing = promises.get(payloadId);
     if (existing) {
       return existing.promise;
     }
@@ -150,11 +210,11 @@ class TagCustomCommandStore extends Store<string, TagCustomCommandStored> {
     const item = {stale: false, timeout} as TagCustomCommandPromiseItem;
     const removeOwn = () => {
       // a newer fetch may have replaced this entry after a timeout, only remove our own
-      if (TagCustomCommandPromisesStore.get(payloadId) === item) {
-        TagCustomCommandPromisesStore.delete(payloadId);
+      if (promises.get(payloadId) === item) {
+        promises.delete(payloadId);
       }
     };
-    const version = this.fetches.start(payloadId);
+    const version = fetches.start(payloadId);
     item.promise = new Promise(async (resolve) => {
       timeout.start(5000, () => {
         removeOwn();
@@ -165,43 +225,54 @@ class TagCustomCommandStore extends Store<string, TagCustomCommandStored> {
       try {
         const payload = await fetch();
         ended = true;
-        const unchanged = this.fetches.end(payloadId, version);
+        const unchanged = fetches.end(payloadId, version);
         const collection = new TagCustomCommandCollection();
         for (let tag of payload.tags) {
           collection.set(tag.id, tag);
         }
         // one that timed out finishes in the background, it only fills the cache if nothing newer did (or is fetching)
-        const isCurrent = TagCustomCommandPromisesStore.get(payloadId) === item;
-        const isNewest = isCurrent || (!this.has(payloadId) && !TagCustomCommandPromisesStore.has(payloadId));
+        const isCurrent = promises.get(payloadId) === item;
+        const isNewest = isCurrent || (!store.has(payloadId) && !promises.has(payloadId));
         if (!item.stale && unchanged && isNewest) {
-          this.insert(payloadId, collection);
+          onInsert(collection);
         }
         resolve(collection);
       } catch(error) {
         if (!ended) {
-          this.fetches.end(payloadId, version);
+          fetches.end(payloadId, version);
         }
         resolve(null);
       }
       timeout.stop();
       removeOwn();
     });
-    TagCustomCommandPromisesStore.insert(payloadId, item);
+    promises.set(payloadId, item);
     return item.promise;
   }
 
-  // the fetches an event could have changed the response of, see `fetchCommands`
-  markFetchesStale(...payloadIds: Array<null | string | undefined>): void {
+  private markBucketFetchesStale(
+    fetches: FetchVersions<string>,
+    promises: Map<string, TagCustomCommandPromiseItem>,
+    ...payloadIds: Array<null | string | undefined>
+  ): void {
     for (let payloadId of payloadIds) {
       if (!payloadId) {
         continue;
       }
-      this.fetches.bump(payloadId);
-      const item = TagCustomCommandPromisesStore.get(payloadId);
+      fetches.bump(payloadId);
+      const item = promises.get(payloadId);
       if (item) {
         item.stale = true;
       }
     }
+  }
+
+  markCommunityFetchesStale(...communityIds: Array<null | string | undefined>): void {
+    this.markBucketFetchesStale(this.communityFetches, this.communityPromises, ...communityIds);
+  }
+
+  markUserFetchesStale(...userIds: Array<null | string | undefined>): void {
+    this.markBucketFetchesStale(this.userFetches, this.userPromises, ...userIds);
   }
 
   async maybeGetOrFetchGuildCommands(
@@ -212,10 +283,13 @@ class TagCustomCommandStore extends Store<string, TagCustomCommandStored> {
       return null;
     }
 
-    let shouldSearchGuild: boolean = false;
+    const settings = await CommunitySettingsStore.getOrFetch(context, guildId);
+    if (!settings) {
+      return null;
+    }
 
-    const settings = await GuildSettingsStore.getOrFetch(context, guildId);
-    if (settings && settings.features.has(GuildFeatures.FREE_CUSTOM_COMMANDS)) {
+    let shouldSearchGuild: boolean = false;
+    if (settings.features.has(GuildFeatures.FREE_CUSTOM_COMMANDS)) {
       shouldSearchGuild = true;
     } else {
       // someone in it gave it one of their premium server slots, owning it doesn't give it premium
@@ -224,40 +298,24 @@ class TagCustomCommandStore extends Store<string, TagCustomCommandStored> {
     }
 
     if (shouldSearchGuild) {
-      return await this.getOrFetchGuildCommands(context, guildId);
+      return await this.getOrFetchCommunityCommands(context, settings.id, guildId);
     }
     return null;
   }
 
   async maybeGetOrFetchUserCommands(
     context: Command.Context | Interaction.InteractionContext | Interaction.InteractionAutoCompleteContext,
-    userId?: null | string,
+    discordUserId?: null | string,
   ): Promise<null | TagCustomCommandStored> {
-    if (!userId) {
+    if (!discordUserId) {
       return null;
     }
 
-    let shouldSearchUser: boolean = false;
-
-    const user = await UserStore.getOrFetch(context, userId);
+    const user = await UserStore.getOrFetch(context, discordUserId);
     if (user && (user.premiumType || user.hasFlag(UserFlags.OWNER))) {
-      shouldSearchUser = true;
-    }
-
-    if (shouldSearchUser) {
-      return await this.getOrFetchUserCommands(context, userId);
+      return await this.getOrFetchUserCommands(context, user.id);
     }
     return null;
-  }
-
-  // server tags only ever go in that server's collection, falling back to the author's personal commands when the
-  // server isn't cached used to add the server's command to them. personal commands are stored on the user's dm
-  // channel id but cached under their user id
-  getCollectionForTag(payload: RedisPayloads.TagUpdate | RedisPayloads.TagDelete): null | TagCustomCommandStored {
-    if (payload.guild_id) {
-      return this.get(payload.guild_id) || null;
-    }
-    return ((payload.server_id) ? this.get(payload.server_id) : null) || this.get(payload.user.id) || null;
   }
 
   create(cluster: ClusterClient, apiEvents: ApiEventsSpewer) {
@@ -265,21 +323,40 @@ class TagCustomCommandStore extends Store<string, TagCustomCommandStored> {
     const subscriptions: Array<EventSubscription> = [];
     {
       const subscription = apiEvents.subscribe(RedisChannels.TAG_DELETE, (payload: RedisPayloads.TagDelete) => {
-        this.markFetchesStale(payload.guild_id, payload.server_id, payload.user.id);
-        const collection = this.getCollectionForTag(payload);
-        if (collection) {
-          collection.delete(payload.id);
+        if (payload.community_id) {
+          this.markCommunityFetchesStale(payload.community_id);
+          const collection = this.communityCommands.get(payload.community_id);
+          if (collection) {
+            collection.delete(payload.id);
+          }
+        } else if (!payload.is_on_directory) {
+          this.markUserFetchesStale(payload.user.id);
+          const collection = this.userCommands.get(payload.user.id);
+          if (collection) {
+            collection.delete(payload.id);
+          }
         }
       });
       subscriptions.push(subscription);
     }
     {
       const subscription = apiEvents.subscribe(RedisChannels.TAG_DELETE_BULK, (payload: RedisPayloads.TagDeleteBulk) => {
-        this.markFetchesStale(payload.dm_user_id, payload.server_id);
-        const collection = this.get(payload.dm_user_id || payload.server_id);
-        if (collection) {
-          for (let tagId of payload.tag_ids) {
-            collection.delete(tagId);
+        if (payload.community_id) {
+          this.markCommunityFetchesStale(payload.community_id);
+          const collection = this.communityCommands.get(payload.community_id);
+          if (collection) {
+            for (let tagId of payload.tag_ids) {
+              collection.delete(tagId);
+            }
+          }
+        }
+        if (payload.dm_user_id) {
+          this.markUserFetchesStale(payload.dm_user_id);
+          const collection = this.userCommands.get(payload.dm_user_id);
+          if (collection) {
+            for (let tagId of payload.tag_ids) {
+              collection.delete(tagId);
+            }
           }
         }
       });
@@ -287,8 +364,14 @@ class TagCustomCommandStore extends Store<string, TagCustomCommandStored> {
     }
     {
       const subscription = apiEvents.subscribe(RedisChannels.TAG_UPDATE, (payload: RedisPayloads.TagUpdate) => {
-        this.markFetchesStale(payload.guild_id, payload.server_id, payload.user.id);
-        const collection = this.getCollectionForTag(payload);
+        let collection: TagCustomCommandStored | undefined;
+        if (payload.community_id) {
+          this.markCommunityFetchesStale(payload.community_id);
+          collection = this.communityCommands.get(payload.community_id);
+        } else if (!payload.is_on_directory) {
+          this.markUserFetchesStale(payload.user.id);
+          collection = this.userCommands.get(payload.user.id);
+        }
         if (collection) {
           if (payload.is_command) {
             collection.set(payload.id, payload);
@@ -303,8 +386,8 @@ class TagCustomCommandStore extends Store<string, TagCustomCommandStored> {
       // events were missed, so anything cached could be stale. drop it all and let the next use refetch
       const subscription = apiEvents.subscribe(ApiEventsSpewerEvents.RESYNC, () => {
         this.clear();
-        this.fetches.bumpAll();
-        this.markFetchesStale(...TagCustomCommandPromisesStore.keys());
+        this.markCommunityFetchesStale(...this.communityPromises.keys());
+        this.markUserFetchesStale(...this.userPromises.keys());
       });
       subscriptions.push(subscription);
     }
@@ -313,20 +396,3 @@ class TagCustomCommandStore extends Store<string, TagCustomCommandStored> {
 }
 
 export default new TagCustomCommandStore();
-
-
-
-export type TagCustomCommandPromiseItem = {
-  promise: Promise<TagCustomCommandStored | null>,
-  // a tag event (or a resync) came in while it was fetching, what it gets isn't cached
-  stale: boolean,
-  timeout: Timers.Timeout,
-};
-
-class TagCustomCommandPromises extends Store<string, TagCustomCommandPromiseItem> {
-  insert(payloadId: string, item: TagCustomCommandPromiseItem): void {
-    this.set(payloadId, item);
-  }
-}
-
-export const TagCustomCommandPromisesStore = new TagCustomCommandPromises();

@@ -4,7 +4,7 @@ import { Markup } from 'detritus-client/lib/utils';
 import { Timers } from 'detritus-utils';
 
 import CommandResponsesStore from '../../stores/commandresponses';
-import GuildSettingsStore from '../../stores/guildsettings';
+import CommunitySettingsStore, { getDiscordCommunityTarget } from '../../stores/communitysettings';
 import { getServerPremiumUsers } from '../../stores/premiumservers';
 import UserStore from '../../stores/users';
 
@@ -177,7 +177,7 @@ export class BaseCommand<ParsedArgsFinished = Command.ParsedArgs> extends Comman
   
           if (!hasPremium && metadata.premiumServer) {
             if (context.guildId && typeof(metadata.premiumServer) === 'string') {
-              const settings = await GuildSettingsStore.getOrFetch(context, context.guildId);
+              const settings = await CommunitySettingsStore.getOrFetch(context, context.guildId);
               if (settings && settings.features.has(metadata.premiumServer)) {
                 hasPremium = true;
               }
@@ -378,19 +378,27 @@ export class BaseCommand<ParsedArgsFinished = Command.ParsedArgs> extends Comman
       } else if (metadata.aiReply) {
         trigger = 'ai_reply';
       }
+      const target = getDiscordCommunityTarget(context);
+      const [notsoUser, community] = await Promise.all([
+        UserStore.getOrFetch(context, context.userId),
+        (target) ? CommunitySettingsStore.getOrFetch(context, target.serverId, {kind: target.kind}) : Promise.resolve(null),
+      ]);
+      if (!notsoUser) {
+        return;
+      }
       await createUserCommand(
         context,
-        context.userId,
+        notsoUser.id,
         commandId,
         {
           channelId: context.channelId,
           commandType: (isMention) ? CommandTypes.MENTION : CommandTypes.PREFIXED,
+          communityId: (community) ? community.id : undefined,
           // a message only reaches us where the bot itself is, a server or its own dms
           contextType: (context.guildId) ? 'guild' : 'bot_dm',
           duration: (metadata.started) ? Math.max(Date.now() - metadata.started, 0) : undefined,
           edited: !!metadata.edited,
           extraResponseIds,
-          guildId: context.guildId,
           install: (context.guildId) ? 'guild' : undefined,
           llmResponseId: (recordable) ? llmResponseId : undefined,
           locale: await getUsageLocale(context),

@@ -56,15 +56,36 @@ import {
 
 import { GoogleSearchImageResult } from './structures/googlesearchimageresult';
 import {
-  GuildSettings,
-  GuildSettingsLogger,
-  GuildSettingsPrefix,
-} from './structures/guildsettings';
-import { ServerSettings } from './structures/serversettings';
-import { User, UserFull } from './structures/user';
+  CommunitySettings,
+  CommunitySettingsLogger,
+  CommunitySettingsPrefix,
+} from './structures/communitysettings';
+import { User, UserFull, UserWarningPending } from './structures/user';
 
 
 export namespace RestOptions {
+  export interface PutPlatformDiscordUser {
+    accentColor?: null | number,
+    avatar?: null | string,
+    blocked?: boolean,
+    blockedReason?: null | string,
+    bot?: boolean,
+    discriminator?: number | string | null,
+    dmChannelId?: null | string,
+    entitlements?: Array<Record<string, any>>,
+    globalName?: null | string,
+    username?: string,
+  }
+
+  export interface PutPlatformDiscordCommunity {
+    features?: Array<string>,
+    icon?: null | string,
+    kind?: 'context' | 'guild',
+    memberCount?: number,
+    name?: string,
+    ownerId?: null | string,
+  }
+
   export interface CreateGuildLogger {
     channelId: string,
     type: GuildLoggerTypes,
@@ -74,8 +95,8 @@ export namespace RestOptions {
 
   export interface CreateReminder {
     channelId?: string,
+    communityId?: string,
     content: string,
-    guildId?: string,
     isAllDay?: boolean,
     messageId?: null | string,
     timestampEnd?: number,
@@ -84,9 +105,12 @@ export namespace RestOptions {
 
   export interface CreateReport {
     channelId?: string,
+    communityId?: string,
     content: string,
-    guildId?: string,
     messageId?: null | string,
+    platform?: string,
+    platformCommunityId?: string,
+    platformUserId?: string,
     // message reports of a tag's output
     tagId?: string,
     targetId?: string,
@@ -98,7 +122,7 @@ export namespace RestOptions {
   }
 
   export interface CreateTagUse {
-    serverId?: string,
+    communityId?: string,
     timestamp: number,
     userId: string,
   }
@@ -106,7 +130,7 @@ export namespace RestOptions {
   export interface CreateUserCommand {
     channelId: string,
     commandType?: number,
-    guildId?: string,
+    communityId?: string,
     // the NotSoAI response the reply holds, so replying to it continues the conversation
     llmResponseId?: string,
     // what else the run sent besides `messageResponseId` (known by now), deleted with it
@@ -133,10 +157,10 @@ export namespace RestOptions {
     trigger?: string,
   }
 
-  // the server's saved font (the caller checked Manage Server) with `guildId`, the user's own without it
+  // the server's saved font (the caller checked Manage Server) with `communityId`, the user's own without it
   export interface CreateSavedFont {
+    communityId?: string,
     file?: RequestFile,
-    guildId?: string,
     name: string,
     url?: string,
   }
@@ -187,8 +211,8 @@ export namespace RestOptions {
   }
 
   export interface DeleteTagSearch {
+    communityId?: string,
     name: string,
-    serverId?: string,
   }
 
   export interface DeleteGuildLLMKnowledge {
@@ -240,6 +264,7 @@ export namespace RestOptions {
     blocked?: boolean,
     blockedReason?: null | string,
     blockedUntil?: null | string,
+    disabledLoggerEvents?: number,
     locale?: string | null,
     // a `MediaMemeFonts` name, null clears it
     mediaFont?: string | null,
@@ -248,6 +273,8 @@ export namespace RestOptions {
     mlLLMPersonality?: string | null,
     // `GuildModerationDmFlags` members don't get, null resets it to 0 (every dm)
     moderationDmDisabled?: number | null,
+    musicDjRoleId?: null | string,
+    name?: string | null,
     // `PostGalleryTypes` for members without their own, null: gallery
     postGallery?: PostGalleryTypes | null,
     // which of the server's discord command permissions (Integrations) prefix commands follow, null resets it to COMMANDS
@@ -271,20 +298,10 @@ export namespace RestOptions {
     warningsWindow?: number | null,
   }
 
-  export interface EditServerSettings {
-    blocked?: boolean,
-    blockedReason?: null | string,
-    mediaFont?: string | null,
-    mlDiffusionModel?: string,
-    mlLLMModel?: string | null,
-    mlLLMPersonality?: string | null,
-    timezone?: string,
-  }
-
   export interface EditReminder {
     channelId?: null | string,
+    communityId?: null | string,
     content?: string,
-    guildId?: null | string,
     messageId?: null | string,
     timestampEnd?: null | number,
     timestampStart?: number,
@@ -431,7 +448,7 @@ export namespace RestOptions {
     channelId?: string,
     commandId?: string,
     commandType?: number,
-    guildId?: string,
+    communityId?: string,
     limit?: number,
     since?: number,
     userId?: string,
@@ -440,8 +457,9 @@ export namespace RestOptions {
   export interface FetchReminders {
     after?: string,
     before?: string,
-    guildId?: number | string,
+    communityId?: number | string,
     limit?: number,
+    platform?: string,
     timestampMax?: number,
     timestampMin?: number,
     userId?: string,
@@ -711,33 +729,33 @@ export namespace RestOptions {
   }
 
   export interface AwardGamePoints {
-    game: GamePointsGames,
     // null in a dm, a group dm or a user install outside a server
-    guildId?: null | string,
+    communityId?: null | string,
+    game: GamePointsGames,
     points: number,
     source: 'chat',
     userId: string,
   }
 
   export interface FetchGamePointsLeaderboard {
+    // needed for the `community` / `guild` scope
+    communityId?: null | string,
     // every game summed when left out
     game?: GamePointsGames,
-    // needed for the `guild` scope
-    guildId?: null | string,
     // up to 25, 10 by default
     limit?: number,
     period?: GamePointsPeriods,
-    scope: 'global' | 'guild',
+    scope: 'community' | 'global' | 'guild',
   }
 
   export interface FetchGamePointsUser {
-    // its rank in this server too
-    guildId?: null | string,
+    // its rank in this community too
+    communityId?: null | string,
   }
 
   export interface FetchGamePondUser {
-    // this server's wetland too
-    guildId?: null | string,
+    // this community's wetland too
+    communityId?: null | string,
   }
 
   export interface PostSrdRoll {
@@ -789,7 +807,7 @@ export namespace RestOptions {
 
   export interface PostTagsImport {
     canManage?: boolean,
-    guildId?: string | null,
+    communityId?: string | null,
     // names from a previous import's conflicts to replace
     overwrite?: Array<string>,
     url: string,
@@ -812,6 +830,7 @@ export namespace RestOptions {
   export interface FetchTags{
     after?: string,
     before?: string,
+    communityId?: string,
     content?: string,
     limit?: number,
     name?: string,
@@ -821,25 +840,25 @@ export namespace RestOptions {
 
   export interface FetchTagBlobs {
     channelId: string,
-    guildId?: string,
+    communityId?: string,
     userId: string,
   }
 
   export interface FetchTagSearch {
+    communityId?: string,
     name: string,
-    serverId?: string,
   }
 
   export interface FetchTagSearchRandom {
+    communityId?: string,
     content?: string,
     name?: string,
-    serverId?: string,
     userId?: string,
   }
 
   export interface FetchTagStorage {
+    communityId?: string | null,
     maxFileSize?: number,
-    serverId?: string | null,
   }
 
   export interface FetchTagVariable {
@@ -848,14 +867,14 @@ export namespace RestOptions {
 
   export interface FetchTagVariables{
     channelId: string,
-    guildId?: string,
+    communityId?: string,
     userId: string,
   }
 
   export interface FetchUserReminders {
     after?: string,
     before?: string,
-    guildId?: number | string,
+    communityId?: number | string,
     limit?: number,
   }
 
@@ -2733,10 +2752,10 @@ export namespace RestOptions {
   }
 
   export interface PutTag {
+    communityId?: string,
     content?: string,
     name: string,
     referenceTagId?: string,
-    serverId?: string,
   }
 
   export interface PutTagsDirectoryTag {
@@ -2752,7 +2771,7 @@ export namespace RestOptions {
       value: Buffer | string,
     }>,
     channelId: string,
-    guildId?: string,
+    communityId?: string,
     userId: string,
   }
 
@@ -2763,7 +2782,7 @@ export namespace RestOptions {
 
   export interface PutTagVariables {
     channelId: string,
-    guildId?: string,
+    communityId?: string,
     userId: string,
     variables: Array<{
       name: string,
@@ -3089,12 +3108,16 @@ export namespace RestOptions {
   }
 
   export interface DeleteSavedFont {
-    guildId?: string,
+    communityId?: string,
   }
 
   export interface EditSavedFont {
-    guildId?: string,
+    communityId?: string,
     name: string,
+  }
+
+  export interface FetchSavedFonts {
+    communityId?: string,
   }
 
   export interface VoiceCloneEdit {
@@ -3109,41 +3132,43 @@ export namespace RestOptions {
 
 
 export namespace RestResponses {
-  export type CreateGuildLogger = Collections.BaseCollection<string, GuildSettingsLogger>;
-  export type CreateGuildPrefix = Collections.BaseCollection<string, GuildSettingsPrefix>;
+  export type CreateGuildLogger = Collections.BaseCollection<string, CommunitySettingsLogger>;
+  export type CreateGuildPrefix = Collections.BaseCollection<string, CommunitySettingsPrefix>;
 
   export type CreateCommandResponseExtra = RestResponsesRaw.CreateCommandResponseExtra;
   export type DeleteCommandsResponses = RestResponsesRaw.DeleteCommandsResponses;
-  export type DeleteGuildLogger = Collections.BaseCollection<string, GuildSettingsLogger>;
-  export type DeleteGuildPrefix = Collections.BaseCollection<string, GuildSettingsPrefix>;
-  export type DeleteGuildRules = GuildSettings;
-  export type EditGuildLogger = Collections.BaseCollection<string, GuildSettingsLogger>;
+  export type DeleteGuildLogger = Collections.BaseCollection<string, CommunitySettingsLogger>;
+  export type DeleteGuildPrefix = Collections.BaseCollection<string, CommunitySettingsPrefix>;
+  export type DeleteGuildRules = CommunitySettings;
+  export type EditGuildLogger = Collections.BaseCollection<string, CommunitySettingsLogger>;
   export type DeleteVoice = null;
 
-  export type EditGuildRule = GuildSettings;
-  export type EditGuildSettings = GuildSettings;
-  export type EditServerSettings = ServerSettings;
+  export type EditCommunitySettings = CommunitySettings;
+  export type EditGuildRule = CommunitySettings;
+  export type EditGuildSettings = CommunitySettings;
   export type EditUser = UserFull;
 
-  export type FetchGuildSettings = GuildSettings;
-  export type FetchServerSettings = ServerSettings;
+  export type FetchCommunitySettings = CommunitySettings;
+  export type FetchGuildSettings = CommunitySettings;
   export type FetchUser = UserFull;
 
   export type SearchGoogleImages = Array<GoogleSearchImageResult>;
 
-  export type PutGuildRules = GuildSettings;
-  export type PutGuildSettings = GuildSettings;
+  export type PutCommunitySettings = CommunitySettings;
+  export type PutGuildRules = CommunitySettings;
+  export type PutGuildSettings = CommunitySettings;
   export type PutInfoDiscord = null;
   export type PutInfoMetrics = null;
   export type PutInfoDiscordGuilds = null;
   export type PostInfoDiscordGuildsChanges = null;
-  export type PutServerSettings = ServerSettings;
   export type PutUser = UserFull;
 }
 
 
 export namespace RestResponsesRaw {
   export interface AddGuildFeature {
+    community_id: string,
+    discord_guild_id: string | null,
     features: Array<string>,
     id: string,
   }
@@ -3435,8 +3460,8 @@ export namespace RestResponsesRaw {
 
   export type EditGuildLogger = Array<GuildLogger>;
   export type EditGuildRule = Array<GuildRule>;
-  export type EditGuildSettings = GuildSettings;
-  export type EditServerSettings = ServerSettings;
+  export type EditGuildSettings = CommunitySettings;
+  export type EditCommunitySettings = CommunitySettings;
   export type EditTag = Tag;
   export type EditTagsDirectoryTag = TagDirectory;
   export type EditUser = User;
@@ -3447,6 +3472,7 @@ export namespace RestResponsesRaw {
     results: Array<{
       channel_id: string,
       command_id: string | null,
+      discord_id?: null | string,
       // more messages the run sent, deleted along with `message_response_id`
       extra_response_ids: Array<string>,
       last_touched: string,
@@ -3464,7 +3490,8 @@ export namespace RestResponsesRaw {
     total: {count: number, since: number},
   }
 
-  export type FetchGuildSettings = GuildSettings;
+  export type FetchCommunitySettings = CommunitySettings;
+  export type FetchGuildSettings = CommunitySettings;
 
   export interface FetchGuildTagsCommands {
     count: number,
@@ -3506,6 +3533,7 @@ export namespace RestResponsesRaw {
     batch_name: null | string,
     // when it was queued (unix milliseconds)
     created: number,
+    discord_id?: null | string,
     // an nsb.gg link's real file name (its url only has its vanity), null for any other link and for tracks. Older api
     // versions leave it out
     filename?: null | string,
@@ -3647,6 +3675,7 @@ export namespace RestResponsesRaw {
 
   // a track the server's music played, a copy of its queue item's (`track.url` is always null, it expired)
   export interface GuildMusicHistoryItem {
+    discord_id?: null | string,
     filename?: null | string,
     guild_id: string,
     id: string,
@@ -3696,6 +3725,7 @@ export namespace RestResponsesRaw {
     game: GamePointsGames | null,
     items: Array<{
       avatar_url: null | string,
+      discord_id?: null | string,
       points: number,
       premium_tier?: 'max' | 'plus' | 'premium' | null,
       rank: number,
@@ -3703,7 +3733,7 @@ export namespace RestResponsesRaw {
       username: string,
     }>,
     period: GamePointsPeriods,
-    scope: 'global' | 'guild',
+    scope: 'community' | 'global' | 'guild',
   }
 
   // ranks are null with 0 points (on that board)
@@ -4209,7 +4239,7 @@ export namespace RestResponsesRaw {
     },
     tracks: Array<GuildMusicStatsTrack>,
     // who queued them
-    users: Array<GuildMusicStatsCounts & {user_id: string}>,
+    users: Array<GuildMusicStatsCounts & {discord_id?: null | string, user_id: string}>,
   }
 
   export type EditGuildMusic = FetchGuildMusic;
@@ -4573,10 +4603,23 @@ export namespace RestResponsesRaw {
   export type DeleteGuildLLMKnowledge = GuildLLMKnowledgeList;
 
   export interface PremiumServer {
+    community?: null | {
+      discord_guild_id: null | string,
+      icon: null | string,
+      icon_url: null | string,
+      id: string,
+      name: string,
+    },
+    community_id: string,
     created: string,
+    discord_guild_id?: null | string,
+    guild?: null | {
+      icon: null | string,
+      id: string,
+      name: null | string,
+    },
     // when it can be taken off, servers are locked for a while after getting someone's premium
     removable_at: string,
-    server_id: string,
     // how many of the user's slots are on it, max subscribers can stack them to raise its NotSoAI limit
     slots: number,
     user_id: string,
@@ -4695,17 +4738,13 @@ export namespace RestResponsesRaw {
     server_refill: number,
   }
 
-  export interface FetchPremiumServers {
-    items: Array<{server_id: string, user_id: string}>,
-  }
-
-  // everyone with any premium (owners included), the ones that can have personal custom commands
-  export interface FetchPremiumUsers {
-    user_ids: Array<string>,
-  }
-
-  export interface DeleteUserLLMMemories {
-    count: number,
+  export interface FetchDiscordPremium {
+    communities: Array<{
+      community_id: string,
+      discord_guild_id: string,
+      discord_user_ids: Array<string>,
+    }>,
+    discord_user_ids: Array<string>,
   }
 
   export interface FetchReports {
@@ -4713,8 +4752,6 @@ export namespace RestResponsesRaw {
     // the api leaves out the staff-only `notes` and `reviewed_by`
     reports: Array<Omit<Report, 'notes' | 'reviewed_by'>>,
   }
-
-  export type FetchServerSettings = ServerSettings;
 
   export interface FetchTags {
     count: number,
@@ -4783,6 +4820,10 @@ export namespace RestResponsesRaw {
     limit: number,
   }
 
+  export type DeleteUserLLMMemories = {
+    count: number,
+  };
+
   export type PutGuildRules = Array<GuildRule>;
   export type PutTag = Tag;
   export type PutTagsDirectoryTag = TagDirectory;
@@ -4791,12 +4832,17 @@ export namespace RestResponsesRaw {
   export type PutTagVariables = FetchTagVariables;
   export type PutUser = User;
 
+  export interface PutPlatformUserResponse extends User {
+    settings: UserSettings,
+    warnings_pending: Array<UserWarningPending>,
+  }
 
   export interface CommandUsage {
     channel_id: string,
     command_id: string,
     command_type: number,
-    guild_id: null | string,
+    community_id?: null | string,
+    discord_id?: null | string,
     timestamp: number,
     user_id: string,
   }
@@ -4910,41 +4956,84 @@ export namespace RestResponsesRaw {
     untranslated: boolean,
   }
 
-  export interface GuildSettings {
-    blocked: boolean,
-    blocked_reason: string | null,
+  export interface DiscordGuildSettings {
+    community_id: string,
+    disabled_logger_events: number,
+    guild_id: string,
     icon: string | null,
-    id: string,
-    locale: string | null,
+    icon_url: string | null,
+    kind: 'context' | 'guild',
+    loggers: Array<GuildLogger>,
+    music: {
+      crossfade: number,
+      dj_only: boolean,
+      dj_role_id: string | null,
+      effects: Array<string>,
+      fair_queue: boolean,
+      loop: number,
+      max_duration: number | null,
+      no_duplicates: boolean,
+      pause_alone: boolean,
+      pause_timeout: number,
+      stay: boolean,
+      tempo: number,
+      volume: number,
+      vote_pause: boolean,
+      vote_resume: boolean,
+      vote_skip: boolean,
+    },
     name: string,
     prefixes: Array<GuildPrefix>,
     rules: Array<GuildRule>,
     settings: {
-      auto_embed: Array<string>,
-      auto_embed_gallery: number | null,
-      auto_embed_members: boolean,
-      auto_embed_screenshot: boolean,
-      auto_embed_text: boolean,
       ban_clean: number,
-      media_font: string | null,
-      ml_diffusion_model: string | null,
-      ml_llm_model: string | null,
-      ml_llm_personality: string | null,
       moderation_dm_disabled: number,
-      post_gallery: number | null,
+      music_dj_role_id: string | null,
       prefix_command_permissions: number,
-      response_display: number | null,
       rules_admin_bypass: boolean,
-      search_provider_images: number | null,
-      search_provider_web: number | null,
       warnings_actions: Array<GuildWarningAction>,
       warnings_auto: Array<GuildWarningAuto>,
       warnings_auto_exempt: GuildWarningAutoExempt | null,
       warnings_expire: number | null,
       warnings_window: number,
     },
+  }
+
+  export interface CommunitySettings {
+    blocked: boolean,
+    blocked_reason: string | null,
+    blocked_until: string | null,
+    created_at: string,
+    custom_name: string | null,
+    discord: DiscordGuildSettings | null,
+    discord_guild_id: string | null,
+    features: Array<string>,
+    icon: string | null,
+    icon_url: string | null,
+    id: string,
+    locale: string | null,
+    name: string,
+    primary_platform: string,
+    settings: {
+      auto_embed: Array<string>,
+      auto_embed_gallery: number | null,
+      auto_embed_members: boolean,
+      auto_embed_screenshot: boolean,
+      auto_embed_text: boolean,
+      media_font: string | null,
+      ml_diffusion_model: string | null,
+      ml_llm_model: string | null,
+      ml_llm_personality: string | null,
+      post_gallery: number | null,
+      response_display: number | null,
+      search_provider_images: number | null,
+      search_provider_web: number | null,
+    },
+    telegram?: Record<string, any> | null,
     timezone: string | null,
   }
+
+  export type GuildSettings = CommunitySettings;
 
   // matches GuildRule.to_dict() on the api
   export interface GuildRule {
@@ -4981,6 +5070,8 @@ export namespace RestResponsesRaw {
   }
 
   export interface RemoveGuildFeature {
+    community_id: string,
+    discord_guild_id: string | null,
     features: Array<string>,
     id: string,
   }
@@ -6054,19 +6145,19 @@ export namespace RestResponsesRaw {
 
 
   export interface GuildLLMKnowledge {
+    community_id: string,
     content: string,
     created: string,
-    guild_id: string,
     id: string,
     // who added or last edited it
     user_id: string,
   }
 
   export interface LLMMemory {
+    // null for a global one
+    community_id: null | string,
     content: string,
     created: string,
-    // null for a global one
-    guild_id: null | string,
     id: string,
     position: number,
   }
@@ -6074,11 +6165,13 @@ export namespace RestResponsesRaw {
   export interface Reminder {
     channel_id: string | null,
     channel_id_backup: string | null,
+    community_id: string | null,
     content: string,
-    guild_id: string | null,
+    discord_guild_id: string | null,
     id: string,
     is_all_day: boolean,
     message_id: string | null,
+    platform: string,
     position: number,
     // the scheduler started delivering it (`postReminderSent`), it only waits to be deleted. an older api leaves it out
     sent_at?: string | null,
@@ -6098,27 +6191,31 @@ export namespace RestResponsesRaw {
 
   export interface Report {
     channel_id: string | null,
+    community_id: string | null,
     content: string,
     created: string,
-    guild_id: string | null,
     id: string,
     message_id: string | null,
     notes: string | null,
+    platform: string,
+    platform_community_id: string | null,
+    platform_user_id: string | null,
     reviewed_at: string | null,
     reviewed_by: string | null,
     status: ReportStatuses,
     tag_id: string | null,
     target_id: string | null,
     type: ReportTypes,
-    user: User,
+    user: User | null,
   }
 
   export interface Tag {
+    assets?: Array<any>,
+    community_id: string | null,
     content: string,
     created: string,
+    discord_guild_id?: string | null,
     edited: string | null,
-    global: boolean,
-    guild_id: string | null,
     id: string,
     is_command: boolean,
     is_on_directory: boolean,
@@ -6127,7 +6224,7 @@ export namespace RestResponsesRaw {
     name: string,
     nsfw: boolean,
     reference_tag: Tag | null,
-    server_id: string | null,
+    scanned?: boolean,
     user: User,
     uses: number,
   }
@@ -6151,16 +6248,24 @@ export namespace RestResponsesRaw {
 
   export interface User {
     avatar: null | string,
+    avatar_url?: null | string,
     blocked: boolean,
+    blocked_on?: null | string,
     blocked_reason: null | string,
+    blocked_until?: null | string,
     bot: boolean,
-    channel_id?: null | string,
+    created_at?: string,
+    discord_id: null | string,
     discriminator: string,
+    display_name?: null | string,
+    dm_channel_id?: null | string,
     flags: number,
+    global_name?: null | string,
     id: string,
     premium_badge_hidden?: boolean,
     premium_tier?: 'max' | 'plus' | 'premium' | null,
     premium_type?: number,
+    primary_platform?: string,
     username: string,
   }
 
@@ -6195,9 +6300,9 @@ export namespace RestResponsesRaw {
   }
 
   export interface SavedFont {
+    community_id: null | string,
     created: string,
     filename: string,
-    guild_id: null | string,
     id: string,
     name: string,
     size: number,
@@ -6214,12 +6319,11 @@ export namespace RestResponsesRaw {
   }
 
   export interface Voice {
+    community_id: null | string,
     id: string,
     name: string,
     platform_id: string,
     platform_type: number,
-    // set for a server's voice, those have no user
-    server_id: null | string,
     user: null | User,
   }
 

@@ -5,7 +5,7 @@ import { editTag } from '../../../api';
 import { getTranslator } from '../../i18n';
 import { RestResponsesRaw } from '../../../api/types';
 import { GuildFeatures, UserFlags } from '../../../constants';
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import PremiumServersStore from '../../../stores/premiumservers';
 import TagCustomCommandsStore from '../../../stores/tagcustomcommands';
 import UserStore from '../../../stores/users';
@@ -40,7 +40,7 @@ export async function getCannotAddReason(
     }
   } else if (context.guildId) {
     const guildId = context.guildId!;
-    const settings = await GuildSettingsStore.getOrFetch(context, guildId);
+    const settings = await CommunitySettingsStore.getOrFetch(context, guildId);
     if (settings && settings.features.has(GuildFeatures.FREE_CUSTOM_COMMANDS)) {
       return null;
     }
@@ -62,8 +62,11 @@ export async function createMessage(
   const { language, translate, translateMaybe } = await getTranslator(context);
   const tag = await editTag(context, args.tag.id, {isCommand: true});
 
-  const payloadId = context.guildId || context.userId;
-  TagCustomCommandsStore.insertSingle(payloadId, tag);
+  if (tag.community_id) {
+    TagCustomCommandsStore.insertCommunitySingle(tag.community_id, tag);
+  } else if (!tag.is_on_directory) {
+    TagCustomCommandsStore.insertUserSingle(tag.user.id, tag);
+  }
 
   let description = translate('tag_commands_add.successfully_made_a_custom_command', {name: Markup.codestring(tag.name)});
   if (context.guildId) {

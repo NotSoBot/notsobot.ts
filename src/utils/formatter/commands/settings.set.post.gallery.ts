@@ -29,7 +29,7 @@ export async function createMessage(
 
   let text: string = translate('settings_set_post_gallery.unknown_error');
   if (args.type === undefined) {
-    const settings = await UserSettingsStore.getOrFetch(context, context.userId);
+    const settings = await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
     if (settings) {
       switch (settings.post_gallery) {
         case PostGalleryTypes.GALLERY: text = translate('settings_set_post_gallery.gallery'); break;
@@ -39,7 +39,6 @@ export async function createMessage(
     }
   } else {
     const settings = await editUserSettings(context, context.userId, {postGallery: args.type});
-    UserSettingsStore.insert(context.userId, settings);
     switch (settings.post_gallery) {
       case PostGalleryTypes.GALLERY: text = translate('settings_set_post_gallery.updated_gallery'); break;
       case PostGalleryTypes.PAGES: text = translate('settings_set_post_gallery.updated_pages'); break;

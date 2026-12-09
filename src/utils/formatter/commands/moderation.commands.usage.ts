@@ -6,6 +6,8 @@ import { fetchCommandsUsage } from '../../../api';
 import { getTranslator } from '../../i18n';
 import { RestResponsesRaw } from '../../../api/types';
 import { EmbedColors } from '../../../constants';
+import CommunitySettingsStore from '../../../stores/communitysettings';
+import UserStore from '../../../stores/users';
 import {
   DisplayPayload,
   Paginator,
@@ -46,16 +48,23 @@ export async function createMessage(
     channelId = context.channelId;
   }
 
+  const [community, targetUser] = await Promise.all([
+    (context.guildId) ? CommunitySettingsStore.getOrFetch(context, context.guildId) : Promise.resolve(null),
+    (args.user) ? UserStore.getOrFetch(context, args.user.id, {readOnly: args.user.id !== context.userId}) : Promise.resolve(null),
+  ]);
+
   // one request, the api takes up to `MAX_RESULTS`. Paging by `before` lost the other uses in the same second at every
   // page boundary (timestamps are whole seconds), and the total came from the last page's `before`, so it was only what
   // was older than everything shown
-  const response = await fetchCommandsUsage(context, {
-    channelId,
-    commandId: args.commandId,
-    guildId: context.guildId || undefined,
-    limit: MAX_RESULTS,
-    userId: (args.user) ? args.user.id : undefined,
-  });
+  const response = (args.user && !targetUser)
+    ? {results: [], total: {count: 0}}
+    : await fetchCommandsUsage(context, {
+      channelId,
+      commandId: args.commandId,
+      communityId: community?.id,
+      limit: MAX_RESULTS,
+      userId: targetUser?.id,
+    });
   const results: Array<RestResponsesRaw.CommandUsage> = response.results;
   const total = response.total;
 
@@ -82,13 +91,16 @@ export async function createMessage(
           const usage = usages[i];
 
           let noun: string;
-          if (context.users.has(usage.user_id)) {
-            const user = context.users.get(usage.user_id)!;
-            noun = createUserString(usage.user_id, user);
-          } else {
+          const discordId = usage.discord_id;
+          if (discordId && context.users.has(discordId)) {
+            const user = context.users.get(discordId)!;
+            noun = createUserString(discordId, user);
+          } else if (discordId) {
             // maybe fetch the user?
             const name = translate('moderation_commands_usage.unknown');
-            noun = createUserString(usage.user_id, null, name);
+            noun = createUserString(discordId, null, name);
+          } else {
+            noun = Markup.codestring(usage.user_id);
           }
   
           const command = Markup.codestring(usage.command_id);

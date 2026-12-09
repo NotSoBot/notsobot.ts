@@ -1,8 +1,7 @@
 import { Command, Interaction } from 'detritus-client';
 
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import { editGuildSettings } from '../../../api';
-import { GuildSettingsChild } from '../../../api/structures/guildsettings';
 import { RestResponsesRaw } from '../../../api/types';
 import {
   MAX_GUILD_WARNING_ACTIONS,
@@ -91,7 +90,10 @@ export function windowParser(value: string, context: Command.Context | Interacti
   return (text) ? Parameters.secondsWithOptions({float: false})(text, context) : undefined;
 }
 
-function formatSettings(translator: Translator, settings: GuildSettingsChild): string {
+function formatSettings(
+  translator: Translator,
+  settings: {warningsActions: Array<RestResponsesRaw.GuildWarningAction>, warningsExpire: null | number, warningsWindow: number},
+): string {
   const { language, translate } = translator;
   const steps = settings.warningsActions || [];
   return [
@@ -183,31 +185,31 @@ export async function createMessage(
 
   let text: string;
   if (args.expire === undefined && args.window === undefined && !changingStep) {
-    const guildSettings = await GuildSettingsStore.getOrFetch(context, context.guildId!);
+    const guildSettings = await CommunitySettingsStore.getOrFetch(context, context.guildId!);
     if (guildSettings) {
-      text = [translate('settings_server_set_warnings.current'), formatSettings(translator, guildSettings.settings)].join('\n');
+      text = [translate('settings_server_set_warnings.current'), formatSettings(translator, guildSettings)].join('\n');
     } else {
       text = translate('settings_server_set_warnings.error_fetching');
     }
   } else {
     let warningsActions: Array<RestResponsesRaw.GuildWarningAction> | undefined;
     if (changingStep) {
-      const guildSettings = await GuildSettingsStore.getOrFetch(context, context.guildId!);
+      const guildSettings = await CommunitySettingsStore.getOrFetch(context, context.guildId!);
       if (!guildSettings) {
         return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('settings_server_set_warnings.error_fetching')}`, ephemeral: true});
       }
-      const steps = createSteps(translator, guildSettings.settings.warningsActions || [], args);
+      const steps = createSteps(translator, guildSettings.warningsActions || [], args);
       if (typeof(steps) === 'string') {
         return displayReply(context, {description: `${StatusEmojis.WARNING} ${steps}`, ephemeral: true});
       }
       warningsActions = steps;
     }
-    const { settings } = await editGuildSettings(context, context.guildId!, {
+    const updated = await editGuildSettings(context, context.guildId!, {
       warningsActions,
       warningsExpire: (args.expire === undefined) ? undefined : (args.expire || null),
       warningsWindow: args.window,
     });
-    text = [translate('settings_server_set_warnings.updated'), formatSettings(translator, settings)].join('\n');
+    text = [translate('settings_server_set_warnings.updated'), formatSettings(translator, updated)].join('\n');
   }
 
   return displayReply(context, {description: text, ephemeral: true});

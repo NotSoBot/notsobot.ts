@@ -1,6 +1,6 @@
 import { Command, Interaction } from 'detritus-client';
 
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import { getTranslator } from '../../i18n';
 
 import { editGuildSettings } from '../../../api';
@@ -19,7 +19,7 @@ export async function createMessage(
 ) {
   const { translate } = await getTranslator(context);
 
-  const guildSettings = await GuildSettingsStore.getOrFetch(context, context.guildId!);
+  const guildSettings = await CommunitySettingsStore.getOrFetch(context, context.guildId!);
   if (!guildSettings) {
     return displayReply(context, {description: translate('settings_server_set_font.error_fetching'), ephemeral: true});
   }

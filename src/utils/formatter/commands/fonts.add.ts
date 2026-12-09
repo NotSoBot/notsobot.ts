@@ -36,7 +36,7 @@ export async function createMessage(
     return;
   }
 
-  const response = await createSavedFont(context, {guildId: scoped.guildId, name: args.name, url: args.url});
+  const response = await createSavedFont(context, {communityId: scoped.communityId, name: args.name, url: args.url});
   SavedFontsStore.insert(context, response, scoped.guildId);
 
   const name = Markup.codestring(response.font.name);

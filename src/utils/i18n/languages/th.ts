@@ -3195,8 +3195,11 @@ export const Thai: Translations = Object.freeze({
 
   'api_errors.bots_cannot_use_endpoint': 'บอทไม่สามารถใช้ endpoint นี้ได้',
   'api_errors.code_execution_failed': 'การรันโค้ดล้มเหลว',
+  'api_errors.code_execution_failed_language': 'การรันโค้ด {language} ล้มเหลว',
   'api_errors.code_execution_timeout': 'โค้ดใช้เวลารันนานเกินไป',
+  'api_errors.code_execution_timeout_language': 'โค้ด {language} ใช้เวลารันนานเกินไป',
   'api_errors.code_execution_timeout_max_seconds': 'โค้ดรันเกินขีดจำกัด {seconds} วินาที',
+  'api_errors.code_execution_timeout_language_max_seconds': 'โค้ด {language} รันเกินขีดจำกัด {seconds} วินาที',
   'api_errors.content_vision_failed': 'วิเคราะห์รูปภาพไม่สำเร็จ',
   'api_errors.discord_api_error': 'ข้อผิดพลาดของ Discord API',
   'api_errors.discord_fetch_failed': 'ดึงข้อมูลจาก Discord ไม่สำเร็จ',

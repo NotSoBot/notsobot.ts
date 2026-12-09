@@ -3195,8 +3195,11 @@ export const Indonesian: Translations = Object.freeze({
 
   'api_errors.bots_cannot_use_endpoint': 'Bot tidak bisa memakai endpoint ini.',
   'api_errors.code_execution_failed': 'Eksekusi kode gagal.',
+  'api_errors.code_execution_failed_language': 'Eksekusi kode {language} gagal.',
   'api_errors.code_execution_timeout': 'Kode terlalu lama berjalan.',
+  'api_errors.code_execution_timeout_language': 'Kode {language} terlalu lama berjalan.',
   'api_errors.code_execution_timeout_max_seconds': 'Kode berjalan melebihi batasnya, {seconds} detik.',
+  'api_errors.code_execution_timeout_language_max_seconds': 'Kode {language} berjalan melebihi batasnya, {seconds} detik.',
   'api_errors.content_vision_failed': 'Gagal menganalisis gambar.',
   'api_errors.discord_api_error': 'Error API Discord.',
   'api_errors.discord_fetch_failed': 'Gagal mengambil data dari Discord.',

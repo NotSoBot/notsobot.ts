@@ -5,6 +5,7 @@ import { ComponentContext, Components } from 'detritus-client/lib/utils';
 import { postTagsImport } from '../../../api';
 import { RestResponsesRaw } from '../../../api/types';
 import { StatusEmojis } from '../../../constants';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import { displayReply } from '../../../utils';
 import { Confirmer } from '../../confirmer';
 import { Translator, getTranslator } from '../../i18n';
@@ -78,12 +79,15 @@ export async function createMessage(
   }
 
   const url = args.url;
-  const serverId = context.guildId || context.channelId!;
+  const communityTarget = CommunitySettingsStore.getDiscordCommunityTarget(context);
+  const community = (communityTarget)
+    ? await CommunitySettingsStore.getOrFetch(context, communityTarget.serverId, {kind: communityTarget.kind})
+    : null;
   const canManage = canManageServerTags(context);
-  const importOptions = {canManage, guildId: context.guildId || null, url};
+  const importOptions = {canManage, communityId: community?.id || null, url};
 
   // the api checks the export's signature, so only unmodified notsobot exports get imported
-  const result = await postTagsImport(context, serverId, importOptions);
+  const result = await postTagsImport(context, importOptions);
 
   const overwritable = result.conflicts.filter((conflict) => conflict.can_overwrite).map((conflict) => conflict.name);
   if (!overwritable.length) {
@@ -115,7 +119,7 @@ export async function createMessage(
       // the api checks again that each of these can be overwritten by this user
       return confirmer.run(ctx, async () => {
         components.clear();
-        const overwriteResult = await postTagsImport(context, serverId, {...importOptions, overwrite: overwritable});
+        const overwriteResult = await postTagsImport(context, {...importOptions, overwrite: overwritable});
         return displayReply(context, {
           components,
           description: [

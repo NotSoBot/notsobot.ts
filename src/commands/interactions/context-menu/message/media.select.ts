@@ -7,6 +7,7 @@ import {
 import { putSelectedMedia } from '../../../../api';
 import { EmbedColors } from '../../../../constants';
 import SelectedMediaStore from '../../../../stores/selectedmedia';
+import UserStore from '../../../../stores/users';
 import { I18n, displayReply } from '../../../../utils';
 import {
   SELECTED_MEDIA_COMMAND_ID,
@@ -75,7 +76,15 @@ export default class SelectMediaCommand extends BaseContextMenuMessageCommand {
 
     const found = args.found!;
     const { hasDisplayText, items, message: snapshot, text, url } = found;
-    const selection = await putSelectedMedia(context, context.userId, {
+    const user = await UserStore.getOrFetch(context, context.userId);
+    if (!user) {
+      return displayReply(context, {
+        color: EmbedColors.ERROR,
+        description: translator.translate('commands.context.select_media.no_media'),
+        ephemeral: true,
+      });
+    }
+    const selection = await putSelectedMedia(context, user.id, {
       channelId: message.channelId,
       guildId: context.guildId || null,
       items,
@@ -85,7 +94,7 @@ export default class SelectMediaCommand extends BaseContextMenuMessageCommand {
       url,
     });
     // this cluster doesn't wait on the event
-    SelectedMediaStore.apply(context.userId, selection);
+    SelectedMediaStore.apply(user.id, selection);
 
     const link = `https://discord.com/channels/${context.guildId || '@me'}/${message.channelId}/${message.id}`;
     const lines = [

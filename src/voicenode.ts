@@ -21,6 +21,7 @@ import {
 import { RestResponsesRaw } from './api/types';
 import { RequestContext } from './api/raw';
 import { log } from './log';
+import UserStore from './stores/users';
 
 
 // how long a node gets to answer the websocket, and discord to send our voice state/server after we join
@@ -1394,15 +1395,20 @@ export class VoiceNodeClient extends EventSpewer {
     if (guild) {
       await node.connect(shard.userId);
     }
+    const notsoUser = await UserStore.getOrFetch(context, userId);
+    if (!notsoUser) {
+      throw new Error(`Failed to resolve user ${userId} for music queue`);
+    }
+    const queueUserId = notsoUser.id;
     // an album's/playlist's tracks go in together (as many as fit), `item` is the first of them
     let batch: null | RestResponsesRaw.PutGuildMusicQueueBatch = null;
     let item: RestResponsesRaw.GuildMusicQueueItem;
     if (Array.isArray(result)) {
       const tracks = result.filter((x) => x.track).map((x) => ({track: x.track!, url: x.url}));
-      batch = await putGuildMusicQueueBatch(context, guildId, {name, tracks, userId});
+      batch = await putGuildMusicQueueBatch(context, guildId, {name, tracks, userId: queueUserId});
       item = batch.items[0];
     } else {
-      item = await putGuildMusicQueue(context, guildId, {track: result.track, url: result.url, userId});
+      item = await putGuildMusicQueue(context, guildId, {track: result.track, url: result.url, userId: queueUserId});
     }
     // a held track (paused too long the last time) carries on first, from where it was
     let resumed: null | {item: RestResponsesRaw.GuildMusicQueueItem, position: number} = null;

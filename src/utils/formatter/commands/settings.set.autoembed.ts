@@ -64,7 +64,7 @@ export async function createMessage(
     if (!changingEmbed) {
       // only the text or screenshot setting changes
     } else if (args.site) {
-      const current = await UserSettingsStore.getOrFetch(context, context.userId);
+      const current = await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
       if (!current) {
         return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('settings_set_autoembed.error_fetching')}`, ephemeral: true});
       }
@@ -80,10 +80,9 @@ export async function createMessage(
       autoEmbedScreenshot: (changingScreenshot) ? args.screenshot : undefined,
       autoEmbedText: (changingText) ? args.text : undefined,
     });
-    UserSettingsStore.insert(context.userId, settings);
     title = translate('settings_set_autoembed.updated');
   } else {
-    settings = await UserSettingsStore.getOrFetch(context, context.userId);
+    settings = await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
     if (!settings) {
       return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('settings_set_autoembed.error_fetching')}`, ephemeral: true});
     }

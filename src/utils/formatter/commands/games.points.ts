@@ -4,6 +4,8 @@ import { Markup } from 'detritus-client/lib/utils';
 import { fetchGamePointsUser } from '../../../api';
 import { RestResponsesRaw } from '../../../api/types';
 import { GAME_POINTS_DAILY_CAP, GamePointsGames } from '../../../constants';
+import CommunitySettingsStore from '../../../stores/communitysettings';
+import UserStore from '../../../stores/users';
 import { displayDetail, displayDetails, displayDetailsLine, displayReply, formatPremiumBadge, formatPremiumTierLink } from '../../../utils';
 import { getTranslator, TranslationKey, Translator } from '../../i18n';
 
@@ -1127,7 +1129,17 @@ export async function createMessage(
 ) {
   const { language, translate } = await getTranslator(context);
   const user = args.user;
-  const response = await fetchGamePointsUser(context, user.id, {guildId: context.guildId});
+  const isSelf = user.id === context.userId;
+  const [targetUser, community] = await Promise.all([
+    UserStore.getOrFetch(context, user.id, {readOnly: !isSelf}),
+    (context.guildId) ? CommunitySettingsStore.getOrFetch(context, context.guildId, {readOnly: true}) : Promise.resolve(null),
+  ]);
+  if (!targetUser) {
+    return displayReply(context, {
+      description: translate('games_points.none', {user: `<@${user.id}>`}),
+    });
+  }
+  const response = await fetchGamePointsUser(context, targetUser.id, {communityId: community?.id || null});
   // a game shows with points or a recorded game (one played to its end can give 0 points)
   const owner = context.client.isOwner(context.userId);
   const games = (Object.keys(GAME_NAMES) as Array<GamePointsGames>).filter((game) => {

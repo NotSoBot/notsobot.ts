@@ -26,9 +26,10 @@ export async function createMessage(
   const { language, translate, translateMaybe } = await getTranslator(context);
   const tag = await editTag(context, args.tag.id, {isCommand: false});
 
-  const payloadId = context.guildId || context.userId;
-  if (TagCustomCommandsStore.has(payloadId)) {
-    TagCustomCommandsStore.get(payloadId)!.delete(tag.id);
+  if (tag.community_id) {
+    TagCustomCommandsStore.getCommunityCommands(tag.community_id)?.delete(tag.id);
+  } else {
+    TagCustomCommandsStore.getUserCommands(tag.user.id)?.delete(tag.id);
   }
   if (context.guildId) {
     TagCustomSlashListener.onTagRemoved(context, context.guildId);

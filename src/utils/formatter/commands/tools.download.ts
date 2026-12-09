@@ -3,7 +3,7 @@ import { InteractionCallbackTypes, MarkupTimestampStyles, MessageComponentButton
 import { ComponentButton, ComponentContext, InteractionModalContext, Markup } from 'detritus-client/lib/utils';
 import { Endpoints as DiscordEndpoints } from 'detritus-client-rest';
 
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import UserSettingsStore from '../../../stores/usersettings';
 
 import { mediaICreatePostUrl, utilitiesFetchMedia } from '../../../api';
@@ -511,10 +511,10 @@ async function autoEmbedReply(
 function isAutoEmbedTextOn(context: Command.Context): boolean {
   const autoEmbed = getAutoEmbedLink(context);
   if (autoEmbed && autoEmbed.source === AutoEmbedSources.USER) {
-    const userSettings = UserSettingsStore.get(context.userId);
+    const userSettings = UserSettingsStore.getByDiscordId(context.userId);
     return !userSettings || userSettings.auto_embed_text !== false;
   }
-  const settings = (context.guildId) ? GuildSettingsStore.get(context.guildId) : null;
+  const settings = (context.guildId) ? CommunitySettingsStore.getByDiscordId(context.guildId) : null;
   return !settings || !settings.settings || settings.settings.autoEmbedText;
 }
 
@@ -524,10 +524,10 @@ function isAutoEmbedTextOn(context: Command.Context): boolean {
 function isAutoEmbedScreenshotOn(context: Command.Context): boolean {
   const autoEmbed = getAutoEmbedLink(context);
   if (autoEmbed && autoEmbed.source === AutoEmbedSources.USER) {
-    const userSettings = UserSettingsStore.get(context.userId);
+    const userSettings = UserSettingsStore.getByDiscordId(context.userId);
     return !!userSettings && userSettings.auto_embed_screenshot === true;
   }
-  const settings = (context.guildId) ? GuildSettingsStore.get(context.guildId) : null;
+  const settings = (context.guildId) ? CommunitySettingsStore.getByDiscordId(context.guildId) : null;
   return !!settings && !!settings.settings && settings.settings.autoEmbedScreenshot === true;
 }
 

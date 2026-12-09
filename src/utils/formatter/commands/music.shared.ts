@@ -16,7 +16,7 @@ import {
   getPremiumUpsellSku,
   linkPremiumSkuName,
 } from '../../../utils';
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import VoiceNode from '../../../voicenode';
 import { Translator } from '../../i18n';
 import { UpsellFeatures, recordUpsell } from '../../../usageevents';
@@ -61,8 +61,8 @@ function managesMusicChannel(member: Structures.Member): boolean {
 
 // has the server's dj role (manage server aside)
 export function isMusicDj(member: Structures.Member): boolean {
-  const settings = GuildSettingsStore.get(member.guildId);
-  const roleId = (settings && settings.settings) ? settings.settings.musicDjRoleId : null;
+  const settings = CommunitySettingsStore.getByDiscordId(member.guildId);
+  const roleId = (settings) ? settings.musicDjRoleId : null;
   if (roleId) {
     return member.roles.has(roleId);
   }
@@ -181,7 +181,7 @@ export function canControlMusicItem(
   if (canControlMusic(member)) {
     return true;
   }
-  if (!isMusicVoteOn(kind, music) || (!music.dj_only && item.user_id === member.id)) {
+  if (!isMusicVoteOn(kind, music) || (!music.dj_only && (item.discord_id || item.user_id) === member.id)) {
     return true;
   }
   return Math.ceil(musicListeners(member, channel).size / 2) <= 1;
@@ -515,7 +515,7 @@ export function musicPlaybackText(
 export function musicItemDetails(translate: Translator['translate'], item: RestResponsesRaw.GuildMusicQueueItem, speed: number = 1): Array<null | string> {
   return [
     (item.track && item.track.duration) ? formatTime(musicListeningTime(item.track.duration, speed)) : null,
-    translate('music_queue.requested_by', {user: `<@${item.user_id}>`}),
+    translate('music_queue.requested_by', {user: (item.discord_id) ? `<@${item.discord_id}>` : item.user_id}),
   ];
 }
 

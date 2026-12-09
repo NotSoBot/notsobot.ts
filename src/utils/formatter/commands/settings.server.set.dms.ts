@@ -1,8 +1,7 @@
 import { Command, Interaction } from 'detritus-client';
 
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import { editGuildSettings } from '../../../api';
-import { GuildSettingsChild } from '../../../api/structures/guildsettings';
 import { GUILD_MODERATION_DM_ALL, GuildModerationDmFlags, StatusEmojis } from '../../../constants';
 import { TranslationKey, Translator, getCachedTranslator, getTranslator } from '../../i18n';
 import { displayDetailsLine, displayReply } from '../../../utils';
@@ -63,7 +62,7 @@ export function forSlashParser(value: string): GuildModerationDmFlags | undefine
   return (kind) ? kind.flag : undefined;
 }
 
-export function formatDms(translator: Translator, settings: GuildSettingsChild): string {
+export function formatDms(translator: Translator, settings: {moderationDmDisabled: number}): string {
   const { translate } = translator;
   const enabled = DM_KINDS.filter((kind) => (settings.moderationDmDisabled & kind.flag) !== kind.flag);
   if (enabled.length) {
@@ -86,20 +85,20 @@ export async function createMessage(
   }
 
   // one kind flips on top of what's there, so that needs the current flags too
-  const guildSettings = (!changing || args.for) ? await GuildSettingsStore.getOrFetch(context, context.guildId!) : null;
+  const guildSettings = (!changing || args.for) ? await CommunitySettingsStore.getOrFetch(context, context.guildId!) : null;
   if ((!changing || args.for) && !guildSettings) {
     return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('settings_server_set_warnings.error_fetching')}`, ephemeral: true});
   }
   if (!changing) {
-    const text = [translate('settings_server_moderation.current'), `-> ${formatDms(translator, guildSettings!.settings)}`].join('\n');
+    const text = [translate('settings_server_moderation.current'), `-> ${formatDms(translator, guildSettings!)}`].join('\n');
     return displayReply(context, {description: text, ephemeral: true});
   }
 
   const flags = args.for || GUILD_MODERATION_DM_ALL;
-  const current = (args.for) ? guildSettings!.settings.moderationDmDisabled : 0;
-  const { settings } = await editGuildSettings(context, context.guildId!, {
+  const current = (args.for) ? guildSettings!.moderationDmDisabled : 0;
+  const updated = await editGuildSettings(context, context.guildId!, {
     moderationDmDisabled: (args.dm) ? (current & ~flags) : (current | flags),
   });
-  const text = [translate('settings_server_moderation.updated'), `-> ${formatDms(translator, settings)}`].join('\n');
+  const text = [translate('settings_server_moderation.updated'), `-> ${formatDms(translator, updated)}`].join('\n');
   return displayReply(context, {description: text, ephemeral: true});
 }

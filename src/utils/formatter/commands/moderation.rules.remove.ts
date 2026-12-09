@@ -3,7 +3,7 @@ import { Command, Interaction } from 'detritus-client';
 import { deleteGuildRules } from '../../../api';
 import { getTranslator } from '../../i18n';
 import { GuildRuleActions, StatusEmojis } from '../../../constants';
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import { GuildRuleCoverage, describeGuildRule, describeGuildRuleCoverage, displayReply } from '../../../utils';
 
 import { createRulesEmbed } from './moderation.rules';
@@ -25,7 +25,7 @@ export async function createMessage(
 ) {
   const { translate } = await getTranslator(context);
   const guildId = context.guildId!;
-  const settings = await GuildSettingsStore.getOrFetch(context, guildId);
+  const settings = await CommunitySettingsStore.getOrFetch(context, guildId);
   if (!settings) {
     // the api couldn't be reached, `settings.rules` used to throw
     return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('settings_server_set_warnings.error_fetching')}`});

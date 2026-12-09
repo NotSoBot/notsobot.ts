@@ -3195,8 +3195,11 @@ export const Hebrew: Translations = Object.freeze({
 
   'api_errors.bots_cannot_use_endpoint': 'בוטים לא יכולים להשתמש בנקודת הקצה הזו.',
   'api_errors.code_execution_failed': 'הרצת הקוד נכשלה.',
+  'api_errors.code_execution_failed_language': 'הרצת קוד ה-{language} נכשלה.',
   'api_errors.code_execution_timeout': 'הרצת הקוד נמשכה זמן רב מדי.',
+  'api_errors.code_execution_timeout_language': 'הרצת קוד ה-{language} נמשכה זמן רב מדי.',
   'api_errors.code_execution_timeout_max_seconds': 'הקוד רץ יותר ממגבלת {seconds} השניות שלו.',
+  'api_errors.code_execution_timeout_language_max_seconds': 'קוד ה-{language} רץ יותר ממגבלת {seconds} השניות שלו.',
   'api_errors.content_vision_failed': 'ניתוח התמונה נכשל.',
   'api_errors.discord_api_error': 'שגיאת API של Discord.',
   'api_errors.discord_fetch_failed': 'טעינת הנתונים מ-Discord נכשלה.',

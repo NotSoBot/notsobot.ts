@@ -2,6 +2,8 @@ import { Command, Interaction, Structures } from 'detritus-client';
 import { Markup } from 'detritus-client/lib/utils';
 
 import { fetchGamePondUser } from '../../../api';
+import CommunitySettingsStore from '../../../stores/communitysettings';
+import UserStore from '../../../stores/users';
 import { displayDetail, displayDetails, displayReply, formatPremiumTierLink } from '../../../utils';
 import { getTranslator, TranslationKey } from '../../i18n';
 
@@ -45,7 +47,11 @@ export async function createMessage(
 ) {
   const { language, translate } = await getTranslator(context);
   const user = args.user;
-  const response = await fetchGamePondUser(context, user.id, {guildId: context.guildId});
+  const [targetUser, community] = await Promise.all([
+    UserStore.getOrFetch(context, user.id, {readOnly: user.id !== context.userId}),
+    (context.guildId) ? CommunitySettingsStore.getOrFetch(context, context.guildId, {readOnly: true}) : Promise.resolve(null),
+  ]);
+  const response = await fetchGamePondUser(context, (targetUser) ? targetUser.id : '0', {communityId: community?.id || null});
   const pond = response.pond;
   const wetland = response.wetland;
   const wetlandLines = (wetland) ? [

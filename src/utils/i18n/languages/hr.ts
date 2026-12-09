@@ -3195,8 +3195,11 @@ export const Croatian: Translations = Object.freeze({
 
   'api_errors.bots_cannot_use_endpoint': 'Botovi ne mogu koristiti ovaj endpoint.',
   'api_errors.code_execution_failed': 'Izvršavanje koda nije uspjelo.',
+  'api_errors.code_execution_failed_language': 'Izvršavanje {language} koda nije uspjelo.',
   'api_errors.code_execution_timeout': 'Izvođenje koda trajalo je predugo.',
+  'api_errors.code_execution_timeout_language': 'Izvođenje {language} koda trajalo je predugo.',
   'api_errors.code_execution_timeout_max_seconds': 'Kod je radio dulje od svog ograničenja od {seconds} s.',
+  'api_errors.code_execution_timeout_language_max_seconds': '{language} kod je radio dulje od svog ograničenja od {seconds} s.',
   'api_errors.content_vision_failed': 'Analiza slike nije uspjela.',
   'api_errors.discord_api_error': 'Pogreška Discord API-ja.',
   'api_errors.discord_fetch_failed': 'Dohvaćanje podataka s Discorda nije uspjelo.',

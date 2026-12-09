@@ -72,7 +72,7 @@ export async function createMessage(context: Command.Context | Interaction.Inter
   };
   const lists: Array<{name: string, entries: Array<string>}> = [
     {name: translate('music_stats.top_tracks'), entries: stats.tracks.map((x, i) => entry(musicItemTitle(x), i, x))},
-    {name: translate('music_stats.top_listeners'), entries: stats.users.map((x, i) => entry(`<@${x.user_id}>`, i, x))},
+    {name: translate('music_stats.top_listeners'), entries: stats.users.map((x, i) => entry((x.discord_id) ? `<@${x.discord_id}>` : x.user_id, i, x))},
     {name: translate('music_stats.top_artists'), entries: stats.artists.map((x, i) => entry(Markup.escape.all(x.name), i, x))},
   ].filter((x) => x.entries.length);
 

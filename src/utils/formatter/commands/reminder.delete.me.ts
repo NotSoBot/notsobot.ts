@@ -9,6 +9,7 @@ import { Translator, getTranslator } from '../../i18n';
 import { RestResponsesRaw } from '../../../api/types';
 import { reminderJumpLink } from './reminder.list.me';
 import { EmbedColors, StatusEmojis } from '../../../constants';
+import UserStore from '../../../stores/users';
 import {
   DisplayPayload,
   displayReply,
@@ -27,9 +28,10 @@ export async function createMessage(
 ) {
   const { translate } = await getTranslator(context);
 
+  const user = await UserStore.getOrFetch(context, context.userId);
   let reminder: RestResponsesRaw.Reminder;
   try {
-    reminder = await fetchReminderPositional(context, context.userId, args.position);
+    reminder = await fetchReminderPositional(context, user!.id, args.position);
   } catch(error) {
     if (error.response && error.response.status === 404) {
       return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('reminder_delete_me.unknown_reminder')}`});
@@ -48,7 +50,7 @@ export function describeReminder(
 ): Array<string> {
   const description: Array<string> = [];
   const serverId = context.guildId || null;
-  const title = (reminder.guild_id === serverId) ? translate('reminder_delete_me.message_in_this_server') : translate('reminder_delete_me.message');
+  const title = (reminder.discord_guild_id === serverId) ? translate('reminder_delete_me.message_in_this_server') : translate('reminder_delete_me.message');
   let content: string;
   if (!reminder.content) {
     content = ''; //getReminderMessage(reminder.id);

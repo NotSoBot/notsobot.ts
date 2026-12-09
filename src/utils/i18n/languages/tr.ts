@@ -3195,8 +3195,11 @@ export const Turkish: Translations = Object.freeze({
 
   'api_errors.bots_cannot_use_endpoint': 'Botlar bu uç noktayı kullanamaz.',
   'api_errors.code_execution_failed': 'Kod çalıştırma başarısız oldu.',
+  'api_errors.code_execution_failed_language': '{language} kodu çalıştırma başarısız oldu.',
   'api_errors.code_execution_timeout': 'Kodun çalışması çok uzun sürdü.',
+  'api_errors.code_execution_timeout_language': '{language} kodunun çalışması çok uzun sürdü.',
   'api_errors.code_execution_timeout_max_seconds': 'Kod, {seconds} saniyelik sınırını aştı.',
+  'api_errors.code_execution_timeout_language_max_seconds': '{language} kodu, {seconds} saniyelik sınırını aştı.',
   'api_errors.content_vision_failed': 'Görsel analiz edilemedi.',
   'api_errors.discord_api_error': 'Discord API hatası.',
   'api_errors.discord_fetch_failed': 'Discord\'dan veri alınamadı.',

@@ -66,8 +66,7 @@ export async function createMessage(
   const edits = toSearchProviderEdits(args);
   const isEditing = !!Object.keys(edits).length;
   if (isEditing) {
-    const settings = await editUserSettings(context, context.userId, edits);
-    UserSettingsStore.insert(context.userId, settings);
+    await editUserSettings(context, context.userId, edits);
   }
 
   const lines: Array<string> = [];

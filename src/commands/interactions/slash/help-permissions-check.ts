@@ -2,7 +2,7 @@ import { Command, Interaction } from 'detritus-client';
 import { ApplicationIntegrationTypes, InteractionContextTypes, Permissions } from 'detritus-client/lib/constants';
 import { Markup } from 'detritus-client/lib/utils';
 
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 
 import { GuildRuleActions, StatusEmojis } from '../../../constants';
 import {
@@ -149,7 +149,7 @@ export default class HelpPermissionsCheckCommand extends BaseSlashCommand {
         description.push('-> ' + mentionPrefixes.join(', '));
       }
 
-      const settings = (guild) ? await GuildSettingsStore.getOrFetch(context, guild.id) : null;
+      const settings = (guild) ? await CommunitySettingsStore.getOrFetch(context, guild.id) : null;
       if (settings && settings.prefixes.length) {
         description.push(`-> ${translate('permcheck.custom_prefixes')}`);
         for (let [x, item] of settings.prefixes) {

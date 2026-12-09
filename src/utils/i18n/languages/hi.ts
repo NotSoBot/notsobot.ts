@@ -3195,8 +3195,11 @@ export const Hindi: Translations = Object.freeze({
 
   'api_errors.bots_cannot_use_endpoint': 'बॉट इस एंडपॉइंट का इस्तेमाल नहीं कर सकते।',
   'api_errors.code_execution_failed': 'कोड चलाना फ़ेल हो गया।',
+  'api_errors.code_execution_failed_language': '{language} कोड चलाना फ़ेल हो गया।',
   'api_errors.code_execution_timeout': 'कोड चलने में बहुत समय लगा।',
+  'api_errors.code_execution_timeout_language': '{language} कोड चलने में बहुत समय लगा।',
   'api_errors.code_execution_timeout_max_seconds': 'कोड अपनी {seconds} सेकंड की सीमा से ज़्यादा चला।',
+  'api_errors.code_execution_timeout_language_max_seconds': '{language} कोड अपनी {seconds} सेकंड की सीमा से ज़्यादा चला।',
   'api_errors.content_vision_failed': 'इमेज का विश्लेषण नहीं हो पाया।',
   'api_errors.discord_api_error': 'Discord API एरर।',
   'api_errors.discord_fetch_failed': 'Discord से डेटा नहीं लाया जा सका।',

@@ -3195,8 +3195,11 @@ export const ChineseTraditional: Translations = Object.freeze({
 
   'api_errors.bots_cannot_use_endpoint': '機器人無法使用這個端點。',
   'api_errors.code_execution_failed': '程式碼執行失敗。',
+  'api_errors.code_execution_failed_language': '{language} 程式碼執行失敗。',
   'api_errors.code_execution_timeout': '程式碼執行時間過長。',
+  'api_errors.code_execution_timeout_language': '{language} 程式碼執行時間過長。',
   'api_errors.code_execution_timeout_max_seconds': '程式碼執行超過了 {seconds} 秒的限制。',
+  'api_errors.code_execution_timeout_language_max_seconds': '{language} 程式碼執行超過了 {seconds} 秒的限制。',
   'api_errors.content_vision_failed': '分析圖片失敗。',
   'api_errors.discord_api_error': 'Discord API 錯誤。',
   'api_errors.discord_fetch_failed': '從 Discord 取得資料失敗。',

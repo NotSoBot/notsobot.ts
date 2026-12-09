@@ -3193,8 +3193,11 @@ export const English = Object.freeze({
 
   'api_errors.bots_cannot_use_endpoint': 'Bots cannot use this endpoint.',
   'api_errors.code_execution_failed': 'Code execution failed.',
+  'api_errors.code_execution_failed_language': '{language} code execution failed.',
   'api_errors.code_execution_timeout': 'The code took too long to run.',
+  'api_errors.code_execution_timeout_language': 'The {language} code took too long to run.',
   'api_errors.code_execution_timeout_max_seconds': 'The code ran longer than its {seconds} second limit.',
+  'api_errors.code_execution_timeout_language_max_seconds': 'The {language} code ran longer than its {seconds} second limit.',
   'api_errors.content_vision_failed': 'Failed to analyze the image.',
   'api_errors.discord_api_error': 'Discord API error.',
   'api_errors.discord_fetch_failed': 'Failed to fetch data from Discord.',

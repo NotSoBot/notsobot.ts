@@ -1,7 +1,7 @@
 import { Command, Interaction } from 'detritus-client';
 import { Markup } from 'detritus-client/lib/utils';
 
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import { getTranslator } from '../../i18n';
 
 import { fetchTag, putTag } from '../../../api';
@@ -21,14 +21,17 @@ export async function createMessage(
   args: CommandArgs,
 ) {
   const { language, translate, translateMaybe } = await getTranslator(context);
-  const isFromInteraction = (context instanceof Interaction.InteractionContext);
-  const serverId = context.guildId || context.channelId;
+  const communityTarget = CommunitySettingsStore.getDiscordCommunityTarget(context);
+  const community = (communityTarget)
+    ? await CommunitySettingsStore.getOrFetch(context, communityTarget.serverId, {kind: communityTarget.kind})
+    : null;
+  const communityId = community?.id;
 
   let isEdit = false;
   try {
-    const tag = await fetchTag(context, {name: args.tag, serverId});
-    if (!tag.global) {
-      if (tag.user.id !== context.userId) {
+    const tag = await fetchTag(context, {communityId, name: args.tag});
+    if (!tag.is_on_directory) {
+      if (tag.user.discord_id !== context.userId) {
         return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('tag_create.tag_already_exists_in_this_server')}`});
       }
     }
@@ -39,12 +42,7 @@ export async function createMessage(
     }
   }
 
-  if (isFromInteraction && !context.isFromGuildInstall && context.guildId && context.guildPartial) {
-    // create server in database
-    const settings = await GuildSettingsStore.getOrFetch(context, context.guildId!);
-  }
-
-  const tag = await putTag(context, {content: args.content, name: args.tag, serverId});
+  const tag = await putTag(context, {communityId, content: args.content, name: args.tag});
 
   let text: string;
   if (isEdit) {

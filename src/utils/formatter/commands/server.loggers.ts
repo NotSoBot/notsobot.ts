@@ -2,7 +2,7 @@ import { Collections, Command, Interaction } from 'detritus-client';
 import { MarkupTimestampStyles } from 'detritus-client/lib/constants';
 import { Markup } from 'detritus-client/lib/utils';
 
-import { GuildSettingsLogger } from '../../../api/structures/guildsettings';
+import { CommunitySettingsLogger } from '../../../api/structures/communitysettings';
 import { EmbedColors, GuildLoggerTypes } from '../../../constants';
 import { DisplayPayload, I18n, Paginator, chunkArray, displayReply } from '../../../utils';
 
@@ -35,7 +35,7 @@ export function getLoggerTypeText(translate: I18n.Translator['translate'], type:
 
 export async function createLoggersEmbed(
   context: Command.Context | Interaction.InteractionContext,
-  loggers: Collections.BaseCollection<string, GuildSettingsLogger>,
+  loggers: Collections.BaseCollection<string, CommunitySettingsLogger>,
   options: {note?: string, only?: GuildLoggerTypes | null, title?: string} = {},
 ) {
   const { translate } = await I18n.getTranslator(context);
@@ -49,7 +49,7 @@ export async function createLoggersEmbed(
   });
   // maybe compare dates?
 
-  const pages = chunkArray<GuildSettingsLogger>(sorted, ELEMENTS_PER_PAGE);
+  const pages = chunkArray<CommunitySettingsLogger>(sorted, ELEMENTS_PER_PAGE);
 
   let title = options.title || translate('loggers.title');
   let footer = translate('loggers.title');

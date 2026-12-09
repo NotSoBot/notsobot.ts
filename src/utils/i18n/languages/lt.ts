@@ -3195,8 +3195,11 @@ export const Lithuanian: Translations = Object.freeze({
 
   'api_errors.bots_cannot_use_endpoint': 'Botai negali naudoti šio endpointo.',
   'api_errors.code_execution_failed': 'Kodo vykdymas nepavyko.',
+  'api_errors.code_execution_failed_language': '{language} kodo vykdymas nepavyko.',
   'api_errors.code_execution_timeout': 'Kodo vykdymas užtruko per ilgai.',
+  'api_errors.code_execution_timeout_language': '{language} kodo vykdymas užtruko per ilgai.',
   'api_errors.code_execution_timeout_max_seconds': 'Kodas veikė ilgiau nei jo {seconds} sek. limitas.',
+  'api_errors.code_execution_timeout_language_max_seconds': '{language} kodas veikė ilgiau nei jo {seconds} sek. limitas.',
   'api_errors.content_vision_failed': 'Nepavyko išanalizuoti vaizdo.',
   'api_errors.discord_api_error': 'Discord API klaida.',
   'api_errors.discord_fetch_failed': 'Nepavyko gauti duomenų iš Discord.',

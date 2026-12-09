@@ -2,10 +2,10 @@ import { Command, Interaction, Structures } from 'detritus-client';
 import { ApplicationCommandTypes } from 'detritus-client/lib/constants';
 import { Markup } from 'detritus-client/lib/utils';
 
-import { GuildSettings, GuildSettingsRule } from '../../../api/structures/guildsettings';
+import { CommunitySettings, CommunitySettingsRule } from '../../../api/structures/communitysettings';
 import { getTranslator, TranslationKey, Translator } from '../../i18n';
 import { EmbedColors, GuildPrefixCommandPermissions, GuildRuleTargetTypes, StatusEmojis } from '../../../constants';
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import {
   DisplayPayload,
   Paginator,
@@ -28,7 +28,7 @@ export async function createMessage(
   context: Command.Context | Interaction.InteractionContext,
   args: CommandArgs = {},
 ) {
-  const settings = (await GuildSettingsStore.getOrFetch(context, context.guildId!))!;
+  const settings = (await CommunitySettingsStore.getOrFetch(context, context.guildId!))!;
   return createRulesEmbed(context, settings);
 }
 
@@ -41,8 +41,8 @@ const TARGET_ORDER: Record<GuildRuleTargetTypes, number> = Object.freeze({
   [GuildRuleTargetTypes.USER]: 3,
 });
 
-export function sortGuildRules(rules: Array<GuildSettingsRule>): Array<GuildSettingsRule> {
-  const coverageOrder = (rule: GuildSettingsRule) => (rule.command) ? 2 : (rule.category) ? 1 : 0;
+export function sortGuildRules(rules: Array<CommunitySettingsRule>): Array<CommunitySettingsRule> {
+  const coverageOrder = (rule: CommunitySettingsRule) => (rule.command) ? 2 : (rule.category) ? 1 : 0;
   return rules.sort((x, y) => {
     return (
       (TARGET_ORDER[x.targetType] - TARGET_ORDER[y.targetType]) ||
@@ -56,8 +56,8 @@ export function sortGuildRules(rules: Array<GuildSettingsRule>): Array<GuildSett
 // the rule, then its id, who added it and if the owner/admins follow it as subtext
 export function formatGuildRule(
   translate: Translator['translate'],
-  settings: GuildSettings,
-  rule: GuildSettingsRule,
+  settings: CommunitySettings,
+  rule: CommunitySettingsRule,
   index?: number,
 ): string {
   const lines = [
@@ -75,9 +75,8 @@ export function formatGuildRule(
 }
 
 
-export function getAdminBypassLine(translate: Translator['translate'], settings: GuildSettings): string {
-  const rulesAdminBypass = (settings.settings) ? settings.settings.rulesAdminBypass : true;
-  return `-# ${translate((rulesAdminBypass) ? 'rules.list.admins_skip_all' : 'rules.list.admins_follow_all')}`;
+export function getAdminBypassLine(translate: Translator['translate'], settings: CommunitySettings): string {
+  return `-# ${translate((settings.rulesAdminBypass) ? 'rules.list.admins_skip_all' : 'rules.list.admins_follow_all')}`;
 }
 
 
@@ -196,9 +195,9 @@ function chunkIntegrationBlocks(blocks: Array<string>): Array<Array<string>> {
 
 export async function createRulesEmbed(
   context: Command.Context | Interaction.InteractionContext,
-  settings: GuildSettings,
+  settings: CommunitySettings,
   // `note` is a small line shown above the rules
-  options: {note?: string | null, rules?: Array<GuildSettingsRule>, title?: string} = {},
+  options: {note?: string | null, rules?: Array<CommunitySettingsRule>, title?: string} = {},
 ) {
   const { translate } = await getTranslator(context);
   const rules = sortGuildRules(options.rules || settings.rules.toArray());
@@ -216,7 +215,7 @@ export async function createRulesEmbed(
   }
 
   // the rules first (one page saying there are none), then the discord command permissions
-  const rulePages = (rules.length) ? chunkArray<GuildSettingsRule>(rules, RULES_PER_PAGE) : [[]];
+  const rulePages = (rules.length) ? chunkArray<CommunitySettingsRule>(rules, RULES_PER_PAGE) : [[]];
   const pageLimit = rulePages.length + integrationPages.length;
   const footer = translate('rules.list.footer', {count: rules.length.toLocaleString()});
   const paginator = new Paginator(context, {

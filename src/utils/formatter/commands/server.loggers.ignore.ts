@@ -2,7 +2,7 @@ import { Command, Interaction, Structures } from 'detritus-client';
 import { ChannelTypes } from 'detritus-client/lib/constants';
 
 import { editGuildLogger } from '../../../api';
-import { GuildSettingsLogger } from '../../../api/structures/guildsettings';
+import { CommunitySettingsLogger } from '../../../api/structures/communitysettings';
 import {
   EmbedColors,
   GUILD_LOGGER_IGNORE_TYPES,
@@ -11,7 +11,7 @@ import {
   MAX_GUILD_LOGGER_IGNORED_AMOUNT,
   StatusEmojis,
 } from '../../../constants';
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import { Translator, getTranslator } from '../../i18n';
 import { Parameters, displayReply } from '../../../utils';
 
@@ -49,7 +49,7 @@ export function formatIgnoredId(type: GuildLoggerTypes, id: string): string {
   return (ignoresRoles(type)) ? `<@&${id}>` : `<#${id}>`;
 }
 
-export function formatIgnoredIds(translator: Translator, logger: GuildSettingsLogger): string {
+export function formatIgnoredIds(translator: Translator, logger: CommunitySettingsLogger): string {
   if (!logger.ignoredIds.length) {
     return translator.translate('loggers.ignore.nothing');
   }
@@ -112,7 +112,7 @@ export async function createMessage(
     return reply(translate('loggers.ignore.unknown_targets', {targets: args.unknown.map((x) => `\`${x}\``).join(', ')}));
   }
 
-  const settings = await GuildSettingsStore.getOrFetch(context, context.guildId!);
+  const settings = await CommunitySettingsStore.getOrFetch(context, context.guildId!);
   if (!settings) {
     return reply(translate('errors.unknown_lol'));
   }
@@ -145,7 +145,7 @@ export async function createMessage(
   const removing = targetIds.filter((id) => loggers.every((logger) => logger.ignoredIds.includes(id)));
   const adding = targetIds.filter((id) => !removing.includes(id));
 
-  const changes: Array<{ignoredIds: Array<string>, logger: GuildSettingsLogger}> = [];
+  const changes: Array<{ignoredIds: Array<string>, logger: CommunitySettingsLogger}> = [];
   for (let logger of loggers) {
     let ignoredIds: Array<string>;
     if (args.clear) {

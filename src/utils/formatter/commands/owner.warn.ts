@@ -27,8 +27,11 @@ export async function createMessage(
   const description: Array<string> = [];
   for (let user of args.users) {
     // the api needs to know them to warn them
-    await UserStore.getOrFetch(context, user.id);
-    const { count, warning } = await createUserWarning(context, user.id, {reason: args.reason});
+    const notsoUser = await UserStore.getOrFetch(context, user.id);
+    if (!notsoUser) {
+      continue;
+    }
+    const { count, warning } = await createUserWarning(context, notsoUser.id, {reason: args.reason});
     let line = translate('owner_warn.warned', {count: count.toLocaleString(), user: createUserString(user.id, user)});
     if (!warning.dm_sent) {
       line = `${line} ${translate('owner_warn.dm_failed')}`;

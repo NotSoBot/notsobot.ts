@@ -6,6 +6,7 @@ import { fetchReminderPositional, moveReminderToDms } from '../../../api';
 import { getTranslator } from '../../i18n';
 import { RestResponsesRaw } from '../../../api/types';
 import { EmbedColors, StatusEmojis } from '../../../constants';
+import UserStore from '../../../stores/users';
 import { DisplayPayload, createUserString, displayReply } from '../../../utils';
 
 import { describeReminder } from './reminder.delete.me';
@@ -38,9 +39,14 @@ export async function createMessage(
     return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('reminder_delete_me.unknown_reminder')}`});
   }
 
+  const targetUser = await UserStore.getOrFetch(context, args.user.id, {readOnly: args.user.id !== context.userId});
+  if (!targetUser) {
+    return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('reminder_delete_me.unknown_reminder')}`});
+  }
+
   let reminder: RestResponsesRaw.Reminder;
   try {
-    reminder = await fetchReminderPositional(context, args.user.id, args.position);
+    reminder = await fetchReminderPositional(context, targetUser.id, args.position);
   } catch(error) {
     if (error.response && error.response.statusCode === 404) {
       return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('reminder_delete_me.unknown_reminder')}`});
@@ -49,7 +55,7 @@ export async function createMessage(
   }
 
   // positions are per user across every server, so make sure it was made here
-  if (!context.guildId || reminder.guild_id !== context.guildId) {
+  if (!context.guildId || reminder.discord_guild_id !== context.guildId) {
     return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('reminder_delete_me.unknown_reminder')}`});
   }
 

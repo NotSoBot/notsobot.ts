@@ -2,21 +2,20 @@ import { Collections, Command } from 'detritus-client';
 import { Response } from 'detritus-rest';
 import { HTTPMethods } from 'detritus-rest/lib/constants';
 
-import GuildSettingsStore from '../stores/guildsettings';
-import ServerSettingsStore from '../stores/serversettings';
+import CommunitySettingsStore from '../stores/communitysettings';
 import UserStore from '../stores/users';
 import UserSettingsStore from '../stores/usersettings';
 
 import * as Endpoints from './endpoints';
 import * as raw from './raw';
 import { RequestContext } from './raw';
-import { GoogleSearchImageResult } from './structures/googlesearchimageresult';
 import {
-  GuildSettings,
-  GuildSettingsLogger,
-  GuildSettingsPrefix,
-} from './structures/guildsettings';
-import { ServerSettings } from './structures/serversettings';
+  CommunitySettings,
+  CommunitySettingsLogger,
+  CommunitySettingsPrefix,
+  DiscordGuildSettings,
+} from './structures/communitysettings';
+import { GoogleSearchImageResult } from './structures/googlesearchimageresult';
 import { UserFull } from './structures/user';
 import { RestOptions, RestResponses, RestResponsesRaw } from './types';
 
@@ -25,12 +24,125 @@ export { request } from './raw';
 export { Endpoints, RequestContext, RestOptions, RestResponses, RestResponsesRaw, raw };
 
 
+async function resolveDiscordGuildCommunityId(
+  context: RequestContext,
+  guildId: string,
+): Promise<string> {
+  const settings = await CommunitySettingsStore.getOrFetch(context, guildId);
+  if (!settings) {
+    throw new Error(`Unable to resolve community for guild ${guildId}`);
+  }
+  return settings.id;
+}
+
+
+function bumpCommunityFetches(communityId: string, discordGuildId?: null | string): void {
+  CommunitySettingsStore.fetches.bump(communityId);
+  if (discordGuildId) {
+    CommunitySettingsStore.fetches.bump(`discord:${discordGuildId}`);
+  }
+}
+
+
+export async function fetchPlatformDiscordUser(
+  context: RequestContext,
+  platformUserId: string,
+) {
+  return raw.fetchPlatformDiscordUser(context, platformUserId);
+}
+
+
+export async function putPlatformDiscordUser(
+  context: RequestContext,
+  platformUserId: string,
+  options: RestOptions.PutPlatformDiscordUser,
+) {
+  return raw.putPlatformDiscordUser(context, platformUserId, options);
+}
+
+
+export async function fetchPlatformDiscordCommunity(
+  context: RequestContext,
+  platformServerId: string,
+) {
+  return raw.fetchPlatformDiscordCommunity(context, platformServerId);
+}
+
+
+export async function putPlatformDiscordCommunity(
+  context: RequestContext,
+  platformServerId: string,
+  options: RestOptions.PutPlatformDiscordCommunity,
+) {
+  return raw.putPlatformDiscordCommunity(context, platformServerId, options);
+}
+
+
+export async function fetchCommunity(
+  context: RequestContext,
+  communityId: string,
+): Promise<CommunitySettings> {
+  const data = await raw.fetchCommunity(context, communityId);
+  let settings = CommunitySettingsStore.getById(communityId) || CommunitySettingsStore.getForUpdateById(communityId);
+  if (settings) {
+    settings.merge(data);
+  } else {
+    settings = new CommunitySettings(data);
+  }
+  CommunitySettingsStore.insert(settings);
+  return settings;
+}
+
+
+export async function patchCommunity(
+  context: RequestContext,
+  communityId: string,
+  options: Record<string, unknown> = {},
+): Promise<CommunitySettings> {
+  const data = await raw.patchCommunity(context, communityId, options);
+  let settings = CommunitySettingsStore.getForUpdateById(communityId);
+  if (settings) {
+    settings.merge(data);
+  } else {
+    settings = new CommunitySettings(data);
+  }
+  CommunitySettingsStore.insert(settings);
+  return settings;
+}
+
+
+export async function patchCommunityDiscord(
+  context: RequestContext,
+  communityId: string,
+  options: Record<string, unknown> = {},
+): Promise<DiscordGuildSettings> {
+  const data = await raw.patchCommunityDiscord(context, communityId, options);
+  const existing = CommunitySettingsStore.getForUpdateById(communityId);
+  if (existing) {
+    existing.mergeDiscordGuild(data);
+    CommunitySettingsStore.insert(existing);
+    return existing.discord!;
+  }
+  return new DiscordGuildSettings(data);
+}
+
+
+export async function addCommunityFeature(
+  context: RequestContext,
+  communityId: string,
+  feature: string,
+) {
+  return raw.addCommunityFeature(context, communityId, feature);
+}
+
+
 export async function addGuildFeature(
   context: RequestContext,
   guildId: string,
   feature: string,
 ) {
-  return raw.addGuildFeature(context, guildId, feature);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.addCommunityFeature(context, communityId, feature);
 }
 
 
@@ -39,17 +151,20 @@ export async function createGuildLogger(
   guildId: string,
   options: RestOptions.CreateGuildLogger,
 ): Promise<RestResponses.CreateGuildLogger> {
-  const data = await raw.createGuildLogger(context, guildId, options);
-  const collection = new Collections.BaseCollection<string, GuildSettingsLogger>();
-  for (let raw of data) {
-    const item = new GuildSettingsLogger(raw);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  const data = await raw.createCommunityLogger(context, communityId, options);
+  const collection = new Collections.BaseCollection<string, CommunitySettingsLogger>();
+  for (let itemRaw of data) {
+    const item = new CommunitySettingsLogger(itemRaw);
+    if (!item.communityId) {
+      item.communityId = communityId;
+    }
     collection.set(item.key, item);
   }
-  if (GuildSettingsStore.has(guildId)) {
-    const settings = GuildSettingsStore.get(guildId)!;
-    settings.merge({loggers: data});
-    // a fetch still going for it has an older copy
-    GuildSettingsStore.fetches.bump(guildId);
+  const settings = CommunitySettingsStore.getForUpdateById(communityId);
+  if (settings) {
+    settings.merge({discord: {loggers: data}});
+    bumpCommunityFetches(communityId, guildId);
   }
   return collection;
 }
@@ -60,17 +175,17 @@ export async function createGuildPrefix(
   guildId: string,
   prefix: string,
 ): Promise<RestResponses.CreateGuildPrefix> {
-  const data = await raw.createGuildPrefix(context, guildId, prefix);
-  const collection = new Collections.BaseCollection<string, GuildSettingsPrefix>();
-  for (let raw of data) {
-    const item = new GuildSettingsPrefix(raw);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  const data = await raw.createCommunityPrefix(context, communityId, prefix);
+  const collection = new Collections.BaseCollection<string, CommunitySettingsPrefix>();
+  for (let itemRaw of data) {
+    const item = new CommunitySettingsPrefix(itemRaw);
     collection.set(item.prefix, item);
   }
-  if (GuildSettingsStore.has(guildId)) {
-    const settings = GuildSettingsStore.get(guildId)!;
-    settings.merge({prefixes: data});
-    // a fetch still going for it has an older copy
-    GuildSettingsStore.fetches.bump(guildId);
+  const settings = CommunitySettingsStore.getForUpdateById(communityId);
+  if (settings) {
+    settings.merge({discord: {prefixes: data}});
+    bumpCommunityFetches(communityId, guildId);
   }
   return collection;
 }
@@ -162,8 +277,11 @@ export async function editSavedFont(
 }
 
 
-export async function fetchSavedFonts(context: RequestContext) {
-  return raw.fetchSavedFonts(context);
+export async function fetchSavedFonts(
+  context: RequestContext,
+  options: RestOptions.FetchSavedFonts = {},
+) {
+  return raw.fetchSavedFonts(context, options);
 }
 
 
@@ -206,29 +324,32 @@ export async function deleteGuildLogger(
   guildId: string,
   options: RestOptions.DeleteGuildLogger,
 ): Promise<RestResponses.DeleteGuildLogger> {
-  const data = await raw.deleteGuildLogger(context, guildId, options);
-  const collection = new Collections.BaseCollection<string, GuildSettingsLogger>();
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  const data = await raw.deleteCommunityLogger(context, communityId, options);
+  const collection = new Collections.BaseCollection<string, CommunitySettingsLogger>();
+  const settings = CommunitySettingsStore.getForUpdateById(communityId);
   // older api versions answered with the number 204 instead of the remaining loggers
   if (!Array.isArray(data)) {
-    if (GuildSettingsStore.has(guildId)) {
-      const settings = GuildSettingsStore.get(guildId)!;
+    if (settings) {
       for (let [key, logger] of settings.loggers) {
         if (logger.channelId === options.channelId && logger.type === options.type) {
           settings.loggers.delete(key);
         }
       }
+      bumpCommunityFetches(communityId, guildId);
     }
     return collection;
   }
-  for (let raw of data) {
-    const item = new GuildSettingsLogger(raw);
+  for (let itemRaw of data) {
+    const item = new CommunitySettingsLogger(itemRaw);
+    if (!item.communityId) {
+      item.communityId = communityId;
+    }
     collection.set(item.key, item);
   }
-  if (GuildSettingsStore.has(guildId)) {
-    const settings = GuildSettingsStore.get(guildId)!;
-    settings.merge({loggers: data});
-    // a fetch still going for it has an older copy
-    GuildSettingsStore.fetches.bump(guildId);
+  if (settings) {
+    settings.merge({discord: {loggers: data}});
+    bumpCommunityFetches(communityId, guildId);
   }
   return collection;
 }
@@ -239,17 +360,17 @@ export async function deleteGuildPrefix(
   guildId: string,
   prefix: string,
 ): Promise<RestResponses.DeleteGuildPrefix> {
-  const data = await raw.deleteGuildPrefix(context, guildId, prefix);
-  const collection = new Collections.BaseCollection<string, GuildSettingsPrefix>();
-  for (let raw of data) {
-    const item = new GuildSettingsPrefix(raw);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  const data = await raw.deleteCommunityPrefix(context, communityId, prefix);
+  const collection = new Collections.BaseCollection<string, CommunitySettingsPrefix>();
+  for (let itemRaw of data) {
+    const item = new CommunitySettingsPrefix(itemRaw);
     collection.set(item.prefix, item);
   }
-  if (GuildSettingsStore.has(guildId)) {
-    const settings = GuildSettingsStore.get(guildId)!;
-    settings.merge({prefixes: data});
-    // a fetch still going for it has an older copy
-    GuildSettingsStore.fetches.bump(guildId);
+  const settings = CommunitySettingsStore.getForUpdateById(communityId);
+  if (settings) {
+    settings.merge({discord: {prefixes: data}});
+    bumpCommunityFetches(communityId, guildId);
   }
   return collection;
 }
@@ -297,12 +418,23 @@ export async function deleteReminderPositional(
 }
 
 
+export async function deleteCommunityReminderPositional(
+  context: RequestContext,
+  communityId: string,
+  userId: string,
+  position: number | string,
+) {
+  return raw.deleteCommunityReminderPositional(context, communityId, userId, position);
+}
+
+
 export async function createGuildLLMKnowledge(
   context: RequestContext,
   guildId: string,
   options: RestOptions.CreateGuildLLMKnowledge,
 ) {
-  return raw.createGuildLLMKnowledge(context, guildId, options);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.createCommunityLLMKnowledge(context, communityId, options);
 }
 
 
@@ -329,7 +461,8 @@ export async function deleteGuildLLMKnowledge(
   position: number | string,
   options: RestOptions.DeleteGuildLLMKnowledge = {},
 ) {
-  return raw.deleteGuildLLMKnowledge(context, guildId, position, options);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.deleteCommunityLLMKnowledge(context, communityId, position, options);
 }
 
 
@@ -349,7 +482,8 @@ export async function editGuildLLMKnowledge(
   position: number | string,
   options: RestOptions.EditGuildLLMKnowledge,
 ) {
-  return raw.editGuildLLMKnowledge(context, guildId, position, options);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.editCommunityLLMKnowledge(context, communityId, position, options);
 }
 
 
@@ -371,29 +505,29 @@ export async function fetchUserLLMMemories(
 }
 
 
-export async function fetchUserPremiumServers(
+export async function fetchUserPremiumCommunities(
   context: RequestContext,
   userId: string,
 ) {
-  return raw.fetchUserPremiumServers(context, userId);
+  return raw.fetchUserPremiumCommunities(context, userId);
 }
 
 
-export async function putUserPremiumServer(
+export async function putUserPremiumCommunity(
   context: RequestContext,
   userId: string,
-  serverId: string,
+  communityId: string,
 ) {
-  return raw.putUserPremiumServer(context, userId, serverId);
+  return raw.putUserPremiumCommunity(context, userId, communityId);
 }
 
 
-export async function deleteUserPremiumServer(
+export async function deleteUserPremiumCommunity(
   context: RequestContext,
   userId: string,
-  serverId: string,
+  communityId: string,
 ) {
-  return raw.deleteUserPremiumServer(context, userId, serverId);
+  return raw.deleteUserPremiumCommunity(context, userId, communityId);
 }
 
 
@@ -422,17 +556,10 @@ export async function postPremiumCreditsGive(
 }
 
 
-export async function fetchPremiumServers(
+export async function fetchDiscordPremium(
   context: RequestContext,
 ) {
-  return raw.fetchPremiumServers(context);
-}
-
-
-export async function fetchPremiumUsers(
-  context: RequestContext,
-) {
-  return raw.fetchPremiumUsers(context);
+  return raw.fetchDiscordPremium(context);
 }
 
 
@@ -452,12 +579,11 @@ export async function deleteTagsDirectoryTagVerification(
 }
 
 
-export async function deleteTagsServer(
+export async function deleteTags(
   context: RequestContext,
-  serverId: string,
-  options: RestOptions.DeleteTags = {},
+  options: RestOptions.DeleteTags & {communityId?: null | string} = {},
 ) {
-  return raw.deleteTagsServer(context, serverId, options);
+  return raw.deleteTags(context, options);
 }
 
 
@@ -481,17 +607,21 @@ export async function deleteVoice(
 
 
 // the rule routes return the server's rules, put them on its cached settings (the redis event does the same)
-async function mergeGuildRules(
+async function mergeCommunityRules(
   context: RequestContext,
-  guildId: string,
+  communityId: string,
   rules: Array<RestResponsesRaw.GuildRule>,
-): Promise<GuildSettings> {
-  let settings = GuildSettingsStore.get(guildId);
+  discordGuildId?: string,
+): Promise<CommunitySettings> {
+  let settings = CommunitySettingsStore.getForUpdateById(communityId);
   if (settings) {
-    settings.merge({rules});
-    GuildSettingsStore.fetches.bump(guildId);
+    settings.merge({discord: {rules}});
+    bumpCommunityFetches(communityId, settings.discordGuildId || discordGuildId);
   } else {
-    settings = await GuildSettingsStore.fetch(context, guildId) || new GuildSettings({id: guildId, rules});
+    settings = (await CommunitySettingsStore.getOrFetchById(context, communityId)) || new CommunitySettings({
+      discord: {community_id: communityId, guild_id: discordGuildId || '', rules},
+      id: communityId,
+    });
   }
   return settings;
 }
@@ -501,8 +631,9 @@ export async function clearGuildRules(
   context: RequestContext,
   guildId: string,
 ): Promise<RestResponses.DeleteGuildRules> {
-  const data = await raw.clearGuildRules(context, guildId);
-  return mergeGuildRules(context, guildId, data);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  const data = await raw.clearCommunityRules(context, communityId);
+  return mergeCommunityRules(context, communityId, data, guildId);
 }
 
 
@@ -511,8 +642,9 @@ export async function deleteGuildRules(
   guildId: string,
   ruleIds: Array<string>,
 ): Promise<RestResponses.DeleteGuildRules> {
-  const data = await raw.deleteGuildRules(context, guildId, ruleIds);
-  return mergeGuildRules(context, guildId, data);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  const data = await raw.deleteCommunityRules(context, communityId, ruleIds);
+  return mergeCommunityRules(context, communityId, data, guildId);
 }
 
 
@@ -521,17 +653,20 @@ export async function editGuildLogger(
   guildId: string,
   options: RestOptions.EditGuildLogger,
 ): Promise<RestResponses.EditGuildLogger> {
-  const data = await raw.editGuildLogger(context, guildId, options);
-  const collection = new Collections.BaseCollection<string, GuildSettingsLogger>();
-  for (let raw of data) {
-    const item = new GuildSettingsLogger(raw);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  const data = await raw.editCommunityLogger(context, communityId, options);
+  const collection = new Collections.BaseCollection<string, CommunitySettingsLogger>();
+  for (let itemRaw of data) {
+    const item = new CommunitySettingsLogger(itemRaw);
+    if (!item.communityId) {
+      item.communityId = communityId;
+    }
     collection.set(item.key, item);
   }
-  if (GuildSettingsStore.has(guildId)) {
-    const settings = GuildSettingsStore.get(guildId)!;
-    settings.merge({loggers: data});
-    // a fetch still going for it has an older copy
-    GuildSettingsStore.fetches.bump(guildId);
+  const settings = CommunitySettingsStore.getForUpdateById(communityId);
+  if (settings) {
+    settings.merge({discord: {loggers: data}});
+    bumpCommunityFetches(communityId, guildId);
   }
   return collection;
 }
@@ -543,8 +678,9 @@ export async function editGuildRule(
   ruleId: string,
   options: RestOptions.EditGuildRule,
 ): Promise<RestResponses.EditGuildRule> {
-  const data = await raw.editGuildRule(context, guildId, ruleId, options);
-  return mergeGuildRules(context, guildId, data);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  const data = await raw.editCommunityRule(context, communityId, ruleId, options);
+  return mergeCommunityRules(context, communityId, data, guildId);
 }
 
 
@@ -553,8 +689,9 @@ export async function putGuildRules(
   guildId: string,
   rules: Array<RestOptions.PutGuildRule>,
 ): Promise<RestResponses.PutGuildRules> {
-  const data = await raw.putGuildRules(context, guildId, rules);
-  return mergeGuildRules(context, guildId, data);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  const data = await raw.putCommunityRules(context, communityId, rules);
+  return mergeCommunityRules(context, communityId, data, guildId);
 }
 
 
@@ -563,36 +700,85 @@ export async function editGuildSettings(
   guildId: string,
   options: RestOptions.EditGuildSettings = {},
 ): Promise<RestResponses.EditGuildSettings> {
-  const data = await raw.editGuildSettings(context, guildId, options);
-  let settings: GuildSettings;
-  if (GuildSettingsStore.has(guildId)) {
-    settings = GuildSettingsStore.get(guildId)!;
-    settings.merge(data);
-  } else {
-    settings = new GuildSettings(data);
-  }
-  // a fetch going for it has an older copy now, it mustn't put that back
-  GuildSettingsStore.insert(settings);
-  return settings;
-}
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
 
-
-export async function editServerSettings(
-  context: RequestContext,
-  serverId: string,
-  options: RestOptions.EditServerSettings = {},
-): Promise<RestResponses.EditServerSettings> {
-  const data = await raw.editServerSettings(context, serverId, options);
-  let settings: ServerSettings;
-  if (ServerSettingsStore.has(serverId)) {
-    settings = ServerSettingsStore.get(serverId)!;
-    settings.merge(data);
-  } else {
-    settings = new ServerSettings(data);
+  const communityBody: Record<string, unknown> = {};
+  const communityFields: Array<[keyof RestOptions.EditGuildSettings, string]> = [
+    ['autoEmbed', 'auto_embed'],
+    ['autoEmbedGallery', 'auto_embed_gallery'],
+    ['autoEmbedMembers', 'auto_embed_members'],
+    ['autoEmbedScreenshot', 'auto_embed_screenshot'],
+    ['autoEmbedText', 'auto_embed_text'],
+    ['blocked', 'blocked'],
+    ['blockedReason', 'blocked_reason'],
+    ['blockedUntil', 'blocked_until'],
+    ['locale', 'locale'],
+    ['mediaFont', 'media_font'],
+    ['mlDiffusionModel', 'ml_diffusion_model'],
+    ['mlLLMModel', 'ml_llm_model'],
+    ['mlLLMPersonality', 'ml_llm_personality'],
+    ['name', 'name'],
+    ['postGallery', 'post_gallery'],
+    ['responseDisplay', 'response_display'],
+    ['searchProviderImages', 'search_provider_images'],
+    ['searchProviderWeb', 'search_provider_web'],
+    ['timezone', 'timezone'],
+  ];
+  for (let [optionKey, apiKey] of communityFields) {
+    if (options[optionKey] !== undefined) {
+      communityBody[apiKey] = options[optionKey];
+    }
   }
-  // a fetch going for it has an older copy now, it mustn't put that back
-  ServerSettingsStore.insert(settings);
-  return settings;
+
+  const discordBody: Record<string, unknown> = {};
+  const discordFields: Array<[keyof RestOptions.EditGuildSettings, string]> = [
+    ['banClean', 'ban_clean'],
+    ['disabledLoggerEvents', 'disabled_logger_events'],
+    ['moderationDmDisabled', 'moderation_dm_disabled'],
+    ['prefixCommandPermissions', 'prefix_command_permissions'],
+    ['prefixes', 'prefixes'],
+    ['rulesAdminBypass', 'rules_admin_bypass'],
+    ['warningsActions', 'warnings_actions'],
+    ['warningsAuto', 'warnings_auto'],
+    ['warningsAutoExempt', 'warnings_auto_exempt'],
+    ['warningsExpire', 'warnings_expire'],
+    ['warningsWindow', 'warnings_window'],
+  ];
+  for (let [optionKey, apiKey] of discordFields) {
+    if (options[optionKey] !== undefined) {
+      discordBody[apiKey] = options[optionKey];
+    }
+  }
+
+  const hasCommunityUpdates = Object.keys(communityBody).length > 0;
+  const hasDiscordUpdates = Object.keys(discordBody).length > 0;
+
+  let settings = CommunitySettingsStore.getForUpdateById(communityId);
+  if (hasCommunityUpdates || !hasDiscordUpdates) {
+    const communityData = await raw.patchCommunity(context, communityId, communityBody);
+    if (settings) {
+      settings.merge(communityData);
+    } else {
+      settings = new CommunitySettings(communityData);
+    }
+  }
+  if (hasDiscordUpdates) {
+    const discordData = await raw.patchCommunityDiscord(context, communityId, discordBody);
+    if (settings) {
+      settings.mergeDiscordGuild(discordData);
+    } else {
+      settings = (await CommunitySettingsStore.getOrFetchById(context, communityId)) || new CommunitySettings({
+        discord: discordData,
+        discord_guild_id: discordData.guild_id || guildId,
+        id: communityId,
+      });
+    }
+  }
+
+  if (settings) {
+    CommunitySettingsStore.insert(settings);
+  }
+  return settings!;
 }
 
 
@@ -621,9 +807,10 @@ export async function editUser(
 ): Promise<RestResponses.EditUser> {
   const data = await raw.editUser(context, userId, options);
   let user: UserFull;
-  if (UserStore.has(userId)) {
-    user = UserStore.get(userId)!;
-    user.merge(data);
+  const cached = UserStore.getById(userId);
+  if (cached) {
+    cached.merge(data);
+    user = cached;
   } else {
     user = new UserFull(data);
   }
@@ -649,8 +836,8 @@ export async function acknowledgeUserWarnings(
   options: RestOptions.AcknowledgeUserWarnings = {},
 ) {
   const data = await raw.acknowledgeUserWarnings(context, userId, options);
-  if (UserStore.has(userId)) {
-    const user = UserStore.get(userId)!;
+  const user = UserStore.getById(userId);
+  if (user) {
     const ids = options.warningIds && new Set(options.warningIds);
     user.warningsPending = (ids) ? user.warningsPending.filter((x) => !ids.has(x.id)) : [];
   }
@@ -678,13 +865,15 @@ export async function storeEditorActivityLaunch(
 
 export async function editUserSettings(
   context: RequestContext,
-  userId: string,
+  discordUserId: string,
   options: RestOptions.EditUserSettings,
 ) {
-  const data = await raw.editUserSettings(context, userId, options);
-  if (UserSettingsStore.has(userId)) {
-    UserSettingsStore.insert(userId, data);
+  const user = await UserStore.getOrFetch(context as any, discordUserId);
+  if (!user) {
+    throw new Error(`Unable to resolve user for discord user ${discordUserId}`);
   }
+  const data = await raw.editUserSettings(context, user.id, options);
+  UserSettingsStore.insert(user.id, data, user.discordId);
   return data;
 }
 
@@ -721,20 +910,11 @@ export async function fetchFileVanity(
 }
 
 
-export async function fetchGuildSettings(
+export async function fetchCommunityTagsCommands(
   context: RequestContext,
-  guildId: string,
-): Promise<RestResponses.FetchGuildSettings> {
-  const data = await raw.fetchGuildSettings(context, guildId);
-  let settings: GuildSettings;
-  if (GuildSettingsStore.has(guildId)) {
-    settings = GuildSettingsStore.get(guildId)!;
-    settings.merge(data);
-  } else {
-    settings = new GuildSettings(data);
-    GuildSettingsStore.set(settings.id, settings);
-  }
-  return settings;
+  communityId: string,
+) {
+  return raw.fetchCommunityTagsCommands(context, communityId);
 }
 
 
@@ -742,7 +922,8 @@ export async function fetchGuildTagsCommands(
   context: RequestContext,
   guildId: string,
 ) {
-  return raw.fetchGuildTagsCommands(context, guildId);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.fetchCommunityTagsCommands(context, communityId);
 }
 
 
@@ -782,12 +963,14 @@ export async function searchMusic(context: RequestContext, query: string) {
 
 
 export async function fetchGuildMusic(context: RequestContext, guildId: string) {
-  return raw.fetchGuildMusic(context, guildId);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.fetchCommunityMusic(context, communityId);
 }
 
 
 export async function editGuildMusic(context: RequestContext, guildId: string, options: RestOptions.EditGuildMusic) {
-  return raw.editGuildMusic(context, guildId, options);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.editCommunityMusic(context, communityId, options);
 }
 
 
@@ -796,7 +979,8 @@ export async function fetchGuildMusicHistory(
   guildId: string,
   options: RestOptions.FetchGuildMusicHistory = {},
 ) {
-  return raw.fetchGuildMusicHistory(context, guildId, options);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.fetchCommunityMusicHistory(context, communityId, options);
 }
 
 
@@ -805,17 +989,20 @@ export async function fetchGuildMusicStats(
   guildId: string,
   options: RestOptions.FetchGuildMusicStats = {},
 ) {
-  return raw.fetchGuildMusicStats(context, guildId, options);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.fetchCommunityMusicStats(context, communityId, options);
 }
 
 
 export async function deleteGuildMusic(context: RequestContext, guildId: string) {
-  return raw.deleteGuildMusic(context, guildId);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.deleteCommunityMusic(context, communityId);
 }
 
 
 export async function fetchGuildTabletopBoard(context: RequestContext, guildId: string) {
-  return raw.fetchGuildTabletopBoard(context, guildId);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.fetchCommunityTabletopBoard(context, communityId);
 }
 
 
@@ -824,7 +1011,8 @@ export async function postGuildTabletopSfx(
   guildId: string,
   options: RestOptions.PostGuildTabletopSfx,
 ) {
-  return raw.postGuildTabletopSfx(context, guildId, options);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.postCommunityTabletopSfx(context, communityId, options);
 }
 
 
@@ -833,7 +1021,8 @@ export async function postGuildTabletopMusicNext(
   guildId: string,
   options: RestOptions.PostGuildTabletopMusicNext,
 ) {
-  return raw.postGuildTabletopMusicNext(context, guildId, options);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.postCommunityTabletopMusicNext(context, communityId, options);
 }
 
 
@@ -842,7 +1031,8 @@ export async function postGuildTabletopScene(
   guildId: string,
   options: RestOptions.PostGuildTabletopScene,
 ) {
-  return raw.postGuildTabletopScene(context, guildId, options);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.postCommunityTabletopScene(context, communityId, options);
 }
 
 
@@ -851,7 +1041,8 @@ export async function patchGuildTabletopTrack(
   guildId: string,
   options: RestOptions.PatchGuildTabletopTrack,
 ) {
-  return raw.patchGuildTabletopTrack(context, guildId, options);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.patchCommunityTabletopTrack(context, communityId, options);
 }
 
 
@@ -871,7 +1062,8 @@ export async function editGuildMusicSession(context: RequestContext, guildId: st
 
 
 export async function editGuildMusicSound(context: RequestContext, guildId: string, options: RestOptions.EditGuildMusicSound) {
-  return raw.editGuildMusicSound(context, guildId, options);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.editCommunityMusicSound(context, communityId, options);
 }
 
 
@@ -890,7 +1082,8 @@ export async function putGuildMusicQueue(
   guildId: string,
   options: RestOptions.PutGuildMusicQueue,
 ) {
-  return raw.putGuildMusicQueue(context, guildId, options);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.putCommunityMusicQueue(context, communityId, options);
 }
 
 
@@ -899,7 +1092,8 @@ export async function putGuildMusicQueueBatch(
   guildId: string,
   options: RestOptions.PutGuildMusicQueueBatch,
 ) {
-  return raw.putGuildMusicQueueBatch(context, guildId, options);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.putCommunityMusicQueueBatch(context, communityId, options);
 }
 
 
@@ -909,12 +1103,14 @@ export async function editGuildMusicQueueItem(
   itemId: string,
   options: RestOptions.EditGuildMusicQueueItem,
 ) {
-  return raw.editGuildMusicQueueItem(context, guildId, itemId, options);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.editCommunityMusicQueueItem(context, communityId, itemId, options);
 }
 
 
 export async function deleteGuildMusicQueueItem(context: RequestContext, guildId: string, itemId: string) {
-  return raw.deleteGuildMusicQueueItem(context, guildId, itemId);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.deleteCommunityMusicQueueItem(context, communityId, itemId);
 }
 
 
@@ -923,7 +1119,8 @@ export async function deleteGuildMusicQueue(
   guildId: string,
   options: RestOptions.DeleteGuildMusicQueue = {},
 ) {
-  return raw.deleteGuildMusicQueue(context, guildId, options);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.deleteCommunityMusicQueue(context, communityId, options);
 }
 
 
@@ -1032,7 +1229,8 @@ export async function putGuildWarnings(
   guildId: string,
   options: RestOptions.PutGuildWarnings,
 ) {
-  return raw.putGuildWarnings(context, guildId, options);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.putCommunityWarnings(context, communityId, options);
 }
 
 
@@ -1041,7 +1239,8 @@ export async function fetchGuildWarnings(
   guildId: string,
   options: RestOptions.FetchGuildWarnings = {},
 ) {
-  return raw.fetchGuildWarnings(context, guildId, options);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.fetchCommunityWarnings(context, communityId, options);
 }
 
 
@@ -1050,7 +1249,8 @@ export async function deleteGuildWarning(
   guildId: string,
   warningId: string,
 ) {
-  return raw.deleteGuildWarning(context, guildId, warningId);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.deleteCommunityWarning(context, communityId, warningId);
 }
 
 
@@ -1059,7 +1259,8 @@ export async function deleteGuildWarnings(
   guildId: string,
   options: RestOptions.DeleteGuildWarnings,
 ) {
-  return raw.deleteGuildWarnings(context, guildId, options);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.deleteCommunityWarnings(context, communityId, options);
 }
 
 
@@ -1068,7 +1269,8 @@ export async function createGuildReport(
   guildId: string,
   options: RestOptions.CreateGuildReport,
 ) {
-  return raw.createGuildReport(context, guildId, options);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.createCommunityReport(context, communityId, options);
 }
 
 
@@ -1077,7 +1279,8 @@ export async function fetchGuildReports(
   guildId: string,
   options: RestOptions.FetchGuildReports = {},
 ) {
-  return raw.fetchGuildReports(context, guildId, options);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.fetchCommunityReports(context, communityId, options);
 }
 
 
@@ -1087,7 +1290,8 @@ export async function putGuildReportQuote(
   reportId: string,
   options: RestOptions.MediaICreateQuote,
 ) {
-  return raw.putGuildReportQuote(context, guildId, reportId, options);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.putCommunityReportQuote(context, communityId, reportId, options);
 }
 
 
@@ -1097,7 +1301,8 @@ export async function putGuildReportReporterMuted(
   reportId: string,
   options: {muted: boolean, userId: string},
 ) {
-  return raw.putGuildReportReporterMuted(context, guildId, reportId, options);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.putCommunityReportReporterMuted(context, communityId, reportId, options);
 }
 
 
@@ -1175,7 +1380,8 @@ export async function fetchGuildReportQuote(
   guildId: string,
   reportId: string,
 ) {
-  return raw.fetchGuildReportQuote(context, guildId, reportId);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.fetchCommunityReportQuote(context, communityId, reportId);
 }
 
 
@@ -1185,7 +1391,8 @@ export async function putGuildReportMember(
   reportId: string,
   options: RestOptions.MediaICreateQuoteMember,
 ) {
-  return raw.putGuildReportMember(context, guildId, reportId, options);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.putCommunityReportMember(context, communityId, reportId, options);
 }
 
 
@@ -1195,7 +1402,8 @@ export async function createGuildReportMessage(
   reportId: string,
   options: RestOptions.CreateGuildReportMessage,
 ) {
-  return raw.createGuildReportMessage(context, guildId, reportId, options);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.createCommunityReportMessage(context, communityId, reportId, options);
 }
 
 
@@ -1205,7 +1413,8 @@ export async function postGuildReportMessageDelivered(
   reportId: string,
   messageId: string,
 ) {
-  return raw.postGuildReportMessageDelivered(context, guildId, reportId, messageId);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.postCommunityReportMessageDelivered(context, communityId, reportId, messageId);
 }
 
 
@@ -1220,7 +1429,8 @@ export async function editGuildReport(
   reportId: string,
   options: RestOptions.EditGuildReport,
 ) {
-  return raw.editGuildReport(context, guildId, reportId, options);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.editCommunityReport(context, communityId, reportId, options);
 }
 
 
@@ -1230,7 +1440,8 @@ export async function editGuildReportLogMessages(
   reportId: string,
   options: RestOptions.EditGuildReportLogMessages,
 ) {
-  return raw.editGuildReportLogMessages(context, guildId, reportId, options);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.editCommunityReportLogMessages(context, communityId, reportId, options);
 }
 
 
@@ -1256,23 +1467,6 @@ export async function fetchReports(
   options: RestOptions.FetchReports = {},
 ) {
   return raw.fetchReports(context, options);
-}
-
-
-export async function fetchServerSettings(
-  context: RequestContext,
-  serverId: string,
-): Promise<RestResponses.FetchServerSettings> {
-  const data = await raw.fetchServerSettings(context, serverId);
-  let settings: ServerSettings;
-  if (ServerSettingsStore.has(serverId)) {
-    settings = ServerSettingsStore.get(serverId)!;
-    settings.merge(data);
-  } else {
-    settings = new ServerSettings(data);
-    ServerSettingsStore.set(settings.id, settings);
-  }
-  return settings;
 }
 
 
@@ -1326,30 +1520,27 @@ export async function fetchTagsDirectory(
 }
 
 
-export async function fetchTagsServer(
+export async function fetchTags(
   context: RequestContext,
-  guildId: string,
   options: RestOptions.FetchTags = {},
 ) {
-  return raw.fetchTagsServer(context, guildId, options);
+  return raw.fetchTags(context, options);
 }
 
 
 export async function postTagsImport(
   context: RequestContext,
-  serverId: string,
   options: RestOptions.PostTagsImport,
 ) {
-  return raw.postTagsImport(context, serverId, options);
+  return raw.postTagsImport(context, options);
 }
 
 
 export async function fetchTagsExport(
   context: RequestContext,
-  serverId: string,
-  options: RestOptions.FetchTagsExport = {},
+  options: RestOptions.FetchTagsExport & {communityId?: null | string} = {},
 ) {
-  return raw.fetchTagsExport(context, serverId, options);
+  return raw.fetchTagsExport(context, options);
 }
 
 
@@ -1379,13 +1570,14 @@ export async function fetchUser(
 ): Promise<RestResponses.FetchUser> {
   const data = await raw.fetchUser(context, userId);
   let user: UserFull;
-  if (UserStore.has(userId)) {
-    user = UserStore.get(userId)!;
-    user.merge(data);
+  const cached = UserStore.getById(userId);
+  if (cached) {
+    cached.merge(data);
+    user = cached;
   } else {
     user = new UserFull(data);
-    UserStore.set(user.id, user);
   }
+  UserStore.insert(user);
   return user;
 }
 
@@ -6071,24 +6263,6 @@ export async function putGeneratedTagError(
 }
 
 
-export async function putGuildSettings(
-  context: RequestContext,
-  guildId: string,
-  options: RestOptions.PutGuildSettings,
-): Promise<RestResponses.PutGuildSettings> {
-  const data = await raw.putGuildSettings(context, guildId, options);
-  let settings: GuildSettings;
-  if (GuildSettingsStore.has(guildId)) {
-    settings = GuildSettingsStore.get(guildId)!;
-    settings.merge(data);
-  } else {
-    settings = new GuildSettings(data);
-    GuildSettingsStore.set(settings.id, settings);
-  }
-  return settings;
-}
-
-
 export async function putInfoDiscord(
   context: RequestContext,
   options: RestOptions.PutInfoDiscord,
@@ -6118,24 +6292,6 @@ export async function postInfoDiscordGuildsChanges(
   options: RestOptions.PostInfoDiscordGuildsChanges,
 ) {
   return raw.postInfoDiscordGuildsChanges(context, options);
-}
-
-
-export async function putServerSettings(
-  context: RequestContext,
-  serverId: string,
-  options: RestOptions.PutServerSettings,
-): Promise<RestResponses.PutServerSettings> {
-  const data = await raw.putServerSettings(context, serverId, options);
-  let settings: ServerSettings;
-  if (ServerSettingsStore.has(serverId)) {
-    settings = ServerSettingsStore.get(serverId)!;
-    settings.merge(data);
-  } else {
-    settings = new ServerSettings(data);
-    ServerSettingsStore.set(settings.id, settings);
-  }
-  return settings;
 }
 
 
@@ -6185,21 +6341,12 @@ export async function putTagVariables(
 }
 
 
-export async function putUser(
+export async function removeCommunityFeature(
   context: RequestContext,
-  userId: string,
-  options: RestOptions.PutUser,
-): Promise<RestResponses.PutUser> {
-  const data = await raw.putUser(context, userId, options);
-  let user: UserFull;
-  if (UserStore.has(userId)) {
-    user = UserStore.get(userId)!;
-    user.merge(data);
-  } else {
-    user = new UserFull(data);
-    UserStore.set(user.id, user);
-  }
-  return user;
+  communityId: string,
+  feature: string,
+) {
+  return raw.removeCommunityFeature(context, communityId, feature);
 }
 
 
@@ -6208,7 +6355,8 @@ export async function removeGuildFeature(
   guildId: string,
   feature: string,
 ) {
-  return raw.removeGuildFeature(context, guildId, feature);
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.removeCommunityFeature(context, communityId, feature);
 }
 
 

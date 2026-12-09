@@ -2,7 +2,8 @@ import { Command, Interaction, ShardClient } from 'detritus-client';
 import { ComponentContext } from 'detritus-client/lib/utils';
 
 import { DiscordEmojis } from '../../constants';
-import GuildSettingsStore from '../../stores/guildsettings';
+import CommunitySettingsStore from '../../stores/communitysettings';
+import UserStore from '../../stores/users';
 import UserSettingsStore from '../../stores/usersettings';
 
 import { Arabic } from './languages/ar';
@@ -162,7 +163,7 @@ export function resolveLanguage(
   guildSettings?: {locale: string | null} | null,
 ): Languages {
   if (guildSettings === undefined) {
-    guildSettings = (context.guildId) ? GuildSettingsStore.get(context.guildId) : null;
+    guildSettings = (context.guildId) ? CommunitySettingsStore.getByDiscordId(context.guildId) : null;
   }
   const language = (
     languageFromLocale(settings && settings.locale) ||
@@ -175,8 +176,8 @@ export function resolveLanguage(
 
 export async function getLanguage(context: LanguageContext): Promise<Languages> {
   const [ settings, guildSettings ] = await Promise.all([
-    UserSettingsStore.getOrFetch(context, context.userId),
-    (context.guildId) ? GuildSettingsStore.getOrFetch(context, context.guildId) : null,
+    UserSettingsStore.getOrFetchByDiscordId(context, context.userId),
+    (context.guildId) ? CommunitySettingsStore.getOrFetch(context, context.guildId) : null,
   ]);
   return resolveLanguage(context, settings, guildSettings);
 }
@@ -286,7 +287,7 @@ export function resolveGuildLanguage(
   guildSettings?: {locale: string | null} | null,
 ): Languages {
   if (guildSettings === undefined) {
-    guildSettings = (context.guildId) ? GuildSettingsStore.get(context.guildId) : null;
+    guildSettings = (context.guildId) ? CommunitySettingsStore.getByDiscordId(context.guildId) : null;
   }
   const language = (
     languageFromLocale(guildSettings && guildSettings.locale) ||
@@ -296,7 +297,7 @@ export function resolveGuildLanguage(
 }
 
 export async function getGuildTranslator(context: LanguageContext): Promise<Translator> {
-  const guildSettings = (context.guildId) ? await GuildSettingsStore.getOrFetch(context, context.guildId) : null;
+  const guildSettings = (context.guildId) ? await CommunitySettingsStore.getOrFetch(context, context.guildId) : null;
   return getTranslatorForLanguage(resolveGuildLanguage(context, guildSettings));
 }
 
@@ -305,8 +306,8 @@ export async function getGuildTranslator(context: LanguageContext): Promise<Tran
 // (their discord client locale is only known when they run an interaction themselves)
 export async function getTranslatorForUser(context: LanguageContext, userId: string): Promise<Translator> {
   const [ settings, guildSettings ] = await Promise.all([
-    UserSettingsStore.getOrFetch(context, userId),
-    (context.guildId) ? GuildSettingsStore.getOrFetch(context, context.guildId) : null,
+    UserSettingsStore.getOrFetchByDiscordId(context, userId, {readOnly: true}),
+    (context.guildId) ? CommunitySettingsStore.getOrFetch(context, context.guildId) : null,
   ]);
   const language = languageFromLocale(settings && settings.locale) || resolveGuildLanguage(context, guildSettings);
   return getTranslatorForLanguage(language);
@@ -315,7 +316,7 @@ export async function getTranslatorForUser(context: LanguageContext, userId: str
 // for code that only has a guild id (like the timed ban scheduler, which runs on one cluster for every guild)
 // Guild's notsobot setting -> Guild's preferred locale (only if this cluster has the guild) -> English
 export async function getTranslatorForGuildId(context: {client: ShardClient}, guildId: string): Promise<Translator> {
-  const guildSettings = await GuildSettingsStore.getOrFetch(context, guildId);
+  const guildSettings = await CommunitySettingsStore.getOrFetch(context, guildId);
   const guild = context.client.guilds.get(guildId);
   const language = (
     languageFromLocale(guildSettings && guildSettings.locale) ||
@@ -335,7 +336,7 @@ export function getCachedTranslator(context?: LanguageContext | null): Translato
   if (!context) {
     return getTranslatorForLanguage(Languages.ENGLISH);
   }
-  const settings = UserSettingsStore.get(context.userId);
+  const settings = UserSettingsStore.getByDiscordId(context.userId);
   return getTranslatorForLanguage(resolveLanguage(context, settings));
 }
 

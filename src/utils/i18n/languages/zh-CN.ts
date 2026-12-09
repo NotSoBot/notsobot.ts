@@ -3195,8 +3195,11 @@ export const ChineseSimplified: Translations = Object.freeze({
 
   'api_errors.bots_cannot_use_endpoint': '机器人不能使用此接口。',
   'api_errors.code_execution_failed': '代码执行失败。',
+  'api_errors.code_execution_failed_language': '{language} 代码执行失败。',
   'api_errors.code_execution_timeout': '代码运行时间过长。',
+  'api_errors.code_execution_timeout_language': '{language} 代码运行时间过长。',
   'api_errors.code_execution_timeout_max_seconds': '代码运行超过了 {seconds} 秒的限制。',
+  'api_errors.code_execution_timeout_language_max_seconds': '{language} 代码运行超过了 {seconds} 秒的限制。',
   'api_errors.content_vision_failed': '分析图片失败。',
   'api_errors.discord_api_error': 'Discord API 错误。',
   'api_errors.discord_fetch_failed': '从 Discord 获取数据失败。',

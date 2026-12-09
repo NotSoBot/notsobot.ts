@@ -19,10 +19,11 @@ import {
   Markup,
 } from 'detritus-client/lib/utils';
 
-import TagCustomCommandStore from '../../../stores/tagcustomcommands';
 import { Translator, getCachedTranslator, getTranslator } from '../../i18n';
 
 import { createTagUse, editTag, fetchFileVanity } from '../../../api';
+import CommunitySettingsStore from '../../../stores/communitysettings';
+import UserStore from '../../../stores/users';
 import { getApiError } from '../../../api/errors';
 import { RestResponsesRaw } from '../../../api/types';
 import { EmbedColors, Mimetypes, MimetypesToExtension } from '../../../constants';
@@ -1033,13 +1034,21 @@ export async function increaseUsage(
   }
 
   try {
+    const communityTarget = CommunitySettingsStore.getDiscordCommunityTarget(context);
+    const [user, community] = await Promise.all([
+      UserStore.getOrFetch(context, context.userId),
+      (communityTarget) ? CommunitySettingsStore.getOrFetch(context, communityTarget.serverId, {kind: communityTarget.kind}) : Promise.resolve(null),
+    ]);
+    if (!user) {
+      return false;
+    }
     const response = await createTagUse(context, tag.id, {
-      serverId: context.guildId || context.channelId,
+      communityId: community?.id,
       timestamp,
-      userId: context.userId,
+      userId: user.id,
     });
     tag.last_used = response.last_used;
-    // update TagCustomCommandStore using server_id or user.id, problem is that its only for this cluster
+    // update TagCustomCommandStore using community_id or user.id, problem is that its only for this cluster
     return !!response.directory_verified;
   } catch(e) {
 

@@ -2,7 +2,7 @@ import { Command, Interaction, Structures } from 'detritus-client';
 import { Permissions } from 'detritus-client/lib/constants';
 import { ComponentContext, Markup } from 'detritus-client/lib/utils';
 
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import { deleteGuildTimedBans, putGuildTimedBans } from '../../../api';
 import { getApiError } from '../../../api/errors';
 import { ApiErrorCodes, BAN_CLEAN_MAX, DateMomentLogFormat, EmbedColors, GuildModerationDmFlags, StatusEmojis } from '../../../constants';
@@ -118,7 +118,7 @@ export async function createMessage(
     until = new Date(Date.now() + args.duration * 1000);
   }
 
-  const clean = (args.clean === undefined || args.clean === null) ? await GuildSettingsStore.getBanClean(context, context.guildId!) : args.clean;
+  const clean = (args.clean === undefined || args.clean === null) ? await CommunitySettingsStore.getBanClean(context, context.guildId!) : args.clean;
   const deleteMessageSeconds = Math.max(Math.min(clean, BAN_CLEAN_MAX), 0);
 
   // built in a given language: the server's for the audit log (the whole server sees it), the member's for their dm
@@ -177,7 +177,7 @@ export async function createMessage(
 
   // dm'd before any of the bans, they can't get it once they don't share a server with the bot anymore
   const dms = new Map<string, Structures.Message>();
-  if (guild && canEdit.length && await GuildSettingsStore.canModerationDm(context, guild.id, GuildModerationDmFlags.BAN)) {
+  if (guild && canEdit.length && await CommunitySettingsStore.canModerationDm(context, guild.id, GuildModerationDmFlags.BAN)) {
     for (let memberOrUser of canEdit) {
       if (memberOrUser instanceof Structures.Member) {
         try {

@@ -2,6 +2,7 @@ import { Command, Interaction, Structures } from 'detritus-client';
 
 import { deleteGuildMusicQueue, fetchGuildMusic } from '../../../api';
 import { StatusEmojis } from '../../../constants';
+import UserStore from '../../../stores/users';
 import { displayReply } from '../../../utils';
 import { getTranslator } from '../../i18n';
 
@@ -38,26 +39,34 @@ export async function createMessage(context: Command.Context | Interaction.Inter
       return displayReply(context, {description: translate('music_queue_clear.not_from_playlist', {position: args.playlist.toLocaleString(language)})});
     }
     const items = music.queue.filter((x) => x.batch_id === item.batch_id);
-    if (items.some((x) => x.user_id !== context.userId) && !canManageOthersMusic(context.member, music)) {
+    if (items.some((x) => (x.discord_id || x.user_id) !== context.userId) && !canManageOthersMusic(context.member, music)) {
       return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('music_queue_remove.not_yours')}`});
     }
     const { deleted } = await deleteGuildMusicQueue(context, context.guildId, {batchId: item.batch_id});
     return displayReply(context, {description: translate('music_queue_remove.removed', {count: deleted.toLocaleString(language)})});
   }
 
-  let userId = (args.from) ? args.from.id : undefined;
-  if (userId !== context.userId && !canControlMusic(context.member)) {
+  let discordUserId = (args.from) ? args.from.id : undefined;
+  if (discordUserId !== context.userId && !canControlMusic(context.member)) {
     // dj mode off, anyone clears anyone's
     const music = await fetchGuildMusic(context, context.guildId);
     if (!canManageOthersMusic(context.member, music)) {
-      const others = music.queue.some((item) => item.user_id !== context.userId && (!userId || item.user_id === userId));
+      const others = music.queue.some((item) => {
+        const itemUserId = item.discord_id || item.user_id;
+        return itemUserId !== context.userId && (!discordUserId || itemUserId === discordUserId);
+      });
       if (others) {
         return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('music_queue_remove.not_yours')}`});
       }
       // only theirs, even if someone queued something since
-      userId = userId || context.userId;
+      discordUserId = discordUserId || context.userId;
     }
   }
-  const { deleted } = await deleteGuildMusicQueue(context, context.guildId, {userId});
+  const targetUser = (discordUserId)
+    ? await UserStore.getOrFetch(context, discordUserId, {readOnly: discordUserId !== context.userId})
+    : null;
+  const { deleted } = (discordUserId && !targetUser)
+    ? {deleted: 0}
+    : await deleteGuildMusicQueue(context, context.guildId, {userId: targetUser?.id});
   return displayReply(context, {description: translate('music_queue_remove.removed', {count: deleted.toLocaleString(language)})});
 }

@@ -3,7 +3,7 @@ import { InteractionCallbackTypes, MessageComponentButtonStyles } from 'detritus
 import { ComponentContext, Components, Markup } from 'detritus-client/lib/utils';
 
 import CommandResponsesStore, { TRACK_DURATION } from '../../../stores/commandresponses';
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import UserSettingsStore from '../../../stores/usersettings';
 
 import {
@@ -195,7 +195,7 @@ async function fetchAIParentId(context: Command.Context, message: Structures.Mes
       responseIds: [message.id],
     });
     const result = results.find((x) => x.message_response_id === message.id && x.command_id === COMMAND_ID);
-    return (result && result.llm_response_id && result.user_id === context.userId) ? result.llm_response_id : null;
+    return (result && result.llm_response_id && (result.discord_id || result.user_id) === context.userId) ? result.llm_response_id : null;
   } catch(error) {
     return null;
   }
@@ -652,7 +652,7 @@ function getAISituation(
       if (member) {
         situation.manage_server = member.canManageGuild;
       }
-      const settings = GuildSettingsStore.get(context.guildId);
+      const settings = CommunitySettingsStore.getByDiscordId(context.guildId);
       const prefixes = (settings && settings.prefixes.length) ? settings.prefixes.map(({prefix}) => prefix) : DEFAULT_PREFIXES;
       situation.prefixes = prefixes.slice(0, 10);
       if (member) {
@@ -902,8 +902,8 @@ export async function getAIPersonality(
   {
     // both at once, and no server's settings to fetch in dms (it used to ask the api for guild `undefined`)
     const [ settings, guildSettings ] = await Promise.all([
-      UserSettingsStore.getOrFetch(context, context.userId),
-      (context.guildId) ? GuildSettingsStore.getOrFetch(context, context.guildId) : null,
+      UserSettingsStore.getOrFetchByDiscordId(context, context.userId),
+      (context.guildId) ? CommunitySettingsStore.getOrFetch(context, context.guildId) : null,
     ]);
     if (settings && settings.ml_llm_personality) {
       userPersonality = settings.ml_llm_personality;

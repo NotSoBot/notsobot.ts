@@ -61,12 +61,14 @@ export function findVoiceChannel(context: Command.Context | Interaction.Interact
 // where `userId`'s next track goes in `queue` when it takes turns, like the api's `fair_queue_index`: their first queued
 // track is in turn 1, their second in turn 2..., it goes after everything in its turn or earlier
 function fairQueueIndex(queue: Array<RestResponsesRaw.GuildMusicQueueItem>, userId: string): number {
-  const turn = queue.filter((item) => item.user_id === userId).length + 1;
+  const ownerKey = (item: RestResponsesRaw.GuildMusicQueueItem) => item.discord_id || item.user_id;
+  const turn = queue.filter((item) => ownerKey(item) === userId).length + 1;
   const counts = new Map<string, number>();
   let index = 0;
   for (let [ i, item ] of queue.entries()) {
-    const count = (counts.get(item.user_id) || 0) + 1;
-    counts.set(item.user_id, count);
+    const key = ownerKey(item);
+    const count = (counts.get(key) || 0) + 1;
+    counts.set(key, count);
     if (count <= turn) {
       index = i + 1;
     }

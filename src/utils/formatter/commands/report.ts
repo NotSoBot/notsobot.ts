@@ -7,6 +7,8 @@ import { RestOptions, RestResponsesRaw } from '../../../api/types';
 import { Confirmer } from '../../confirmer';
 import { getTranslator, Translator } from '../../i18n';
 import { EmbedColors, ReportTypes, StatusEmojis } from '../../../constants';
+import CommunitySettingsStore from '../../../stores/communitysettings';
+import UserStore from '../../../stores/users';
 import { DisplayPayload, displayReply, isSnowflake } from '../../../utils';
 
 
@@ -142,10 +144,13 @@ async function resolveReport(
   }
 
   let channelId: string | undefined = context.channelId;
-  let guildId: string | undefined = context.guildId;
+  let platformCommunityId: string | undefined = context.guildId;
+  let platformUserId: string | undefined;
   let messageId: null | string = (context instanceof Command.Context) ? context.messageId : null;
   let tagId: string | undefined;
   let targetId: string | undefined;
+  const callerUser = await UserStore.getOrFetch(context, context.userId);
+
   switch (args.type) {
     case ReportTypes.USER: {
       if (args.user === undefined) {
@@ -157,13 +162,18 @@ async function resolveReport(
       if (args.user.id === context.userId) {
         return warn(translate('report.cannot_report_yourself'));
       }
-      targetId = args.user.id;
+      platformUserId = args.user.id;
+      const targetUser = await UserStore.getOrFetch(context, args.user.id, {readOnly: true});
+      targetId = targetUser?.id;
     }; break;
     case ReportTypes.SERVER: {
-      targetId = args.server || context.guildId;
-      if (!targetId || !isSnowflake(targetId)) {
+      const serverDiscordId = args.server || context.guildId;
+      if (!serverDiscordId || !isSnowflake(serverDiscordId)) {
         return warn(translate('report.needs_server'));
       }
+      platformCommunityId = serverDiscordId;
+      const targetCommunity = await CommunitySettingsStore.getOrFetch(context, serverDiscordId, {readOnly: true});
+      targetId = targetCommunity?.id;
     }; break;
     case ReportTypes.MESSAGE: {
       const { message } = args;
@@ -174,25 +184,63 @@ async function resolveReport(
       // reporting their own command's response is reporting a bug in it, and when who used it is gone (the stored
       // response is cleaned up after a while) it's on us too, the api stores our own id when it's unknown
       const invoker = await findResponseInvoker(context, message);
-      targetId = (invoker && invoker.userId !== context.userId) ? invoker.userId : message.author.id;
+      const isOtherInvoker = !!invoker && (
+        (invoker.discordUserId)
+          ? invoker.discordUserId !== context.userId
+          : (!!invoker.notsoUserId && invoker.notsoUserId !== callerUser?.id)
+      );
+      if (isOtherInvoker) {
+        platformUserId = invoker!.discordUserId || undefined;
+        targetId = invoker!.notsoUserId || (
+          (invoker!.discordUserId)
+            ? (await UserStore.getOrFetch(context, invoker!.discordUserId, {readOnly: true}))?.id
+            : undefined
+        );
+      } else {
+        platformUserId = message.author.id;
+        targetId = (await UserStore.getOrFetch(context, message.author.id, {readOnly: true}))?.id;
+      }
       tagId = (invoker && invoker.tagId) || undefined;
       // the message id points to the reported message instead of where the report was sent from
       channelId = message.channelId;
-      guildId = message.guildId || context.guildId;
+      platformCommunityId = message.guildId || context.guildId;
       messageId = message.id;
     }; break;
     case ReportTypes.TAG: {
       if (!args.tag) {
         return warn(translate('tag.unknown'));
       }
-      if (args.tag.user.id === context.userId) {
+      if (args.tag.user.discord_id === context.userId || (callerUser && args.tag.user.id === callerUser.id)) {
         return warn(translate('report.cannot_report_yourself'));
       }
       targetId = args.tag.id;
     }; break;
   }
 
-  return {options: {channelId, content, guildId, messageId, tagId, targetId, type: args.type}};
+  let community = null;
+  if (args.type === ReportTypes.MESSAGE && args.message?.guildId && args.message.guildId !== context.guildId) {
+    community = await CommunitySettingsStore.getOrFetch(context, args.message.guildId, {readOnly: true});
+  } else {
+    const communityTarget = CommunitySettingsStore.getDiscordCommunityTarget(context);
+    if (communityTarget) {
+      community = await CommunitySettingsStore.getOrFetch(context, communityTarget.serverId, {kind: communityTarget.kind});
+    }
+  }
+
+  return {
+    options: {
+      channelId,
+      communityId: community?.id,
+      content,
+      messageId,
+      platform: 'discord',
+      platformCommunityId,
+      platformUserId,
+      tagId,
+      targetId,
+      type: args.type,
+    },
+  };
 }
 
 
@@ -218,16 +266,16 @@ async function fetchCommandResponse(
 export async function findResponseInvoker(
   context: Command.Context | Interaction.InteractionContext,
   message: Structures.Message,
-): Promise<{tagId: null | string, userId: string} | null> {
+): Promise<{discordUserId: null | string, notsoUserId?: null | string, tagId: null | string} | null> {
   const response = await fetchCommandResponse(context, message);
   if (response) {
-    return {tagId: response.tag_id || null, userId: response.user_id};
+    return {discordUserId: response.discord_id || null, notsoUserId: response.user_id, tagId: response.tag_id || null};
   }
   if (message.interactionMetadata) {
-    return {tagId: null, userId: message.interactionMetadata.user.id};
+    return {discordUserId: message.interactionMetadata.user.id, tagId: null};
   }
   if (message.referencedMessage) {
-    return {tagId: null, userId: message.referencedMessage.author.id};
+    return {discordUserId: message.referencedMessage.author.id, tagId: null};
   }
   // a replied to message doesn't come with what it replied to (the prefixed `report`'s)
   const reference = message.messageReference;
@@ -236,7 +284,7 @@ export async function findResponseInvoker(
   }
   try {
     const raw = await context.rest.fetchMessage(message.channelId, reference.messageId);
-    return (raw && raw.author) ? {tagId: null, userId: raw.author.id} : null;
+    return (raw && raw.author) ? {discordUserId: raw.author.id, tagId: null} : null;
   } catch(error) {
     // deleted
     return null;

@@ -15,7 +15,7 @@ import {
   Markup,
 } from 'detritus-client/lib/utils';
 
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import { deleteGuildTimedBans, deleteGuildWarning, fetchGuildWarnings, putGuildWarnings } from '../../../api';
 import { getApiError, getApiErrorTranslationKey } from '../../../api/errors';
 import { RestResponsesRaw } from '../../../api/types';
@@ -282,7 +282,7 @@ export async function createMessage(
   let undone = false;
   const sendDms = async (): Promise<void> => {
     const guild = context.guild;
-    if (!guild || !(await GuildSettingsStore.canModerationDm(context, guild.id, GuildModerationDmFlags.WARN))) {
+    if (!guild || !(await CommunitySettingsStore.canModerationDm(context, guild.id, GuildModerationDmFlags.WARN))) {
       return;
     }
     const audit = await getGuildTranslator(context);
@@ -428,7 +428,7 @@ export async function createMessage(
   // any action stops the pages too, the warning stays on the page it was on without buttons
   const components = createActionComponents(context, translator, {
     added,
-    banClean: await GuildSettingsStore.getBanClean(context, context.guildId!),
+    banClean: await CommunitySettingsStore.getBanClean(context, context.guildId!),
     // an undo before they've all gone out waits for them
     getFollowUps: async () => {
       const done = await followUps;
@@ -978,10 +978,10 @@ export async function onGuildWarningLogComponent(context: ComponentContext, acti
     }
   }
 
-  const settings = GuildSettingsStore.get(guildId);
+  const settings = CommunitySettingsStore.getByDiscordId(guildId);
   const cached = (context.guild && context.guild.members.get(userId)) || context.users.get(userId) || null;
   return context.respond(createActionModal(translator, warnAction, {
-    banClean: (settings) ? settings.settings.banClean : BAN_CLEAN_DEFAULT,
+    banClean: (settings) ? settings.banClean : BAN_CLEAN_DEFAULT,
     hasClean: hasActionClean(warnAction, context.member, context.me),
     // only the warning's id is on the button, fetching its reason could take longer than discord waits for the modal
     reason: null,

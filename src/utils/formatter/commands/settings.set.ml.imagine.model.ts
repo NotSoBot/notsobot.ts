@@ -21,7 +21,7 @@ export async function createMessage(
 ) {
   const { language, translate, translateMaybe } = await getTranslator(context);
 
-  const oldSettings = await UserSettingsStore.getOrFetch(context, context.userId);
+  const oldSettings = await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
 
   let text: string;
   if (args.model || args.clear) {
@@ -39,7 +39,6 @@ export async function createMessage(
       const settings = await editUserSettings(context, context.userId, {
         mlDiffusionModel: args.model,
       });
-      UserSettingsStore.insert(context.userId, settings);
 
       if (settings.ml_diffusion_model) {
         text = translate('settings_set_ml_imagine_model.ok_set_your_ml_diffusion_model_preference', {ml_diffusion_model: Markup.bold(settings.ml_diffusion_model)});

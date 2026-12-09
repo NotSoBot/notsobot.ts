@@ -2,7 +2,7 @@ import { Collections, Command, CommandAttributes, CommandClient, GatewayClientEv
 import { ClientEvents, MessageReferenceTypes } from 'detritus-client/lib/constants';
 
 import { acknowledgeUserWarnings, fetchCommandsResponses } from './api';
-import type { GuildSettingsRule } from './api/structures/guildsettings';
+import type { CommunitySettingsRule } from './api/structures/communitysettings';
 import { RestResponsesRaw } from './api/types';
 import { CommandResults, clearCommandGate, getCommandGate, setCommandGate, setCommandResult } from './commandresults';
 import { getSlashCommandIds } from './commands/interactions/basecommand';
@@ -12,8 +12,8 @@ import { runWithCommandContext } from './sentry';
 import { getUnknownCommandWord, recordUnknownPrefixCommand } from './usageevents';
 
 import CommandResponsesStore from './stores/commandresponses';
+import CommunitySettingsStore, { getDiscordCommunityTarget } from './stores/communitysettings';
 import DecoyStore from './stores/decoys';
-import GuildSettingsStore from './stores/guildsettings';
 import PremiumServersStore, { getServerPremiumUsers } from './stores/premiumservers';
 import PremiumUsersStore from './stores/premiumusers';
 import TagCustomCommandStore from './stores/tagcustomcommands';
@@ -80,8 +80,13 @@ export class NotSoCommandClient extends CommandClient {
     contextMetadata.started = Date.now();
 
     if (context.user.isClientOwner) {
-      // the timezone and language come from these, so load them before any early return
-      await UserSettingsStore.getOrFetch(context, context.userId);
+      // the timezone, language, user id, and community id come from these, so load them before any early return
+      const target = getDiscordCommunityTarget(context);
+      await Promise.all([
+        UserStore.getOrFetch(context, context.userId),
+        UserSettingsStore.getOrFetchByDiscordId(context, context.userId),
+        ...(target ? [CommunitySettingsStore.getOrFetch(context, target.serverId, {kind: target.kind})] : []),
+      ]);
       return true;
     }
 
@@ -103,14 +108,14 @@ export class NotSoCommandClient extends CommandClient {
 
     // load their settings into cache before any early return (dms, admins, rules), the timezone and parser
     // error language are read from the cache only
-    await UserSettingsStore.getOrFetch(context, context.userId);
+    await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
 
     if (context.inDm) {
       return (command.disableDm) ? setCommandGate(context, {kind: 'dm_disabled'}) : true;
     }
 
     const guildId = context.guildId!;
-    const settings = await GuildSettingsStore.getOrFetch(context, guildId);
+    const settings = await CommunitySettingsStore.getOrFetch(context, guildId);
     // without settings (the fetch failed and there's no older copy) only admins get through, see the end
     if (settings && settings.isBlocked) {
       return setCommandGate(context, {kind: 'server_blocked'});
@@ -231,7 +236,7 @@ export class NotSoCommandClient extends CommandClient {
       return null;
     }
     // already loaded by the prefix check
-    const settings = await GuildSettingsStore.getOrFetch(context, context.guildId);
+    const settings = await CommunitySettingsStore.getOrFetch(context, context.guildId);
     if (!settings || settings.isBlocked || !settings.settings) {
       return null;
     }
@@ -273,7 +278,7 @@ export class NotSoCommandClient extends CommandClient {
     if (!(await PremiumUsersStore.isPremium(context, context.userId))) {
       return false;
     }
-    const userSettings = await UserSettingsStore.getOrFetch(context, context.userId);
+    const userSettings = await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
     return !!(userSettings && userSettings.auto_embed && userSettings.auto_embed.includes(site));
   }
 
@@ -343,7 +348,7 @@ export class NotSoCommandClient extends CommandClient {
   async mightHaveCustomCommand(context: Command.Context): Promise<boolean> {
     if (context.guildId) {
       // already loaded by the prefix check
-      const settings = await GuildSettingsStore.getOrFetch(context, context.guildId);
+      const settings = await CommunitySettingsStore.getOrFetch(context, context.guildId);
       if (!settings || settings.features.has(GuildFeatures.FREE_CUSTOM_COMMANDS)) {
         return true;
       }
@@ -495,7 +500,10 @@ export class NotSoCommandClient extends CommandClient {
         const notice = Formatter.Commands.OwnerWarn.createUserWarningsNotice(translate, gate.warnings);
         await displayReply(context, {color: EmbedColors.ERROR, description: notice.content});
         // only once it was shown, a failed reply leaves them pending for the next command
-        await acknowledgeUserWarnings(context, context.userId, {warningIds: notice.warningIds});
+        const notsoUser = UserStore.getByDiscordId(context.userId) || await UserStore.getOrFetch(context, context.userId);
+        if (notsoUser) {
+          await acknowledgeUserWarnings(context, notsoUser.id, {warningIds: notice.warningIds});
+        }
       } catch(error) {
 
       }
@@ -616,7 +624,7 @@ export class NotSoCommandClient extends CommandClient {
     if (!mentions || member.isOwner || member.canAdministrator) {
       return;
     }
-    const settings = await GuildSettingsStore.getOrFetch(context, context.guildId!);
+    const settings = await CommunitySettingsStore.getOrFetch(context, context.guildId!);
     if (!settings) {
       return;
     }
@@ -639,7 +647,7 @@ export class NotSoCommandClient extends CommandClient {
   resolveBlockedCommandAutoWarn(context: Command.Context): RestResponsesRaw.GuildWarningAuto | null {
     const AutoWarn = Formatter.Commands.ModerationAutowarn;
     const member = context.member;
-    const settings = (context.guildId) ? GuildSettingsStore.get(context.guildId) : null;
+    const settings = (context.guildId) ? CommunitySettingsStore.getByDiscordId(context.guildId) : null;
     if (!member || member.bot || !settings) {
       return null;
     }
@@ -657,14 +665,14 @@ export class NotSoCommandClient extends CommandClient {
     commandName: string,
     rule: RestResponsesRaw.GuildWarningAuto | null,
     blockedMessage: null | string,
-    blockedBy: GuildSettingsRule | null,
+    blockedBy: CommunitySettingsRule | null,
   ): Promise<void> {
     const AutoWarn = Formatter.Commands.ModerationAutowarn;
     const member = context.member!;
     let notice: null | string = null;
     if (rule) {
       try {
-        const settings = GuildSettingsStore.get(context.guildId!)!;
+        const settings = CommunitySettingsStore.getByDiscordId(context.guildId!)!;
         const audit = await I18n.getGuildTranslator(context);
         const reason = AutoWarn.createAutoWarnReason(audit, rule, {
           blockedBy,
@@ -706,7 +714,7 @@ export class NotSoCommandClient extends CommandClient {
     if (!context.user.bot && context.guildId) {
       const guildId: string = context.guildId;
   
-      const settings = await GuildSettingsStore.getOrFetch(context, guildId);
+      const settings = await CommunitySettingsStore.getOrFetch(context, guildId);
       if (settings && settings.prefixes.length) {
         return settings.prefixes.map(({prefix}) => prefix);
       }

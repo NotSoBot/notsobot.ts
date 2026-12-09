@@ -35,7 +35,7 @@ export async function createMessage(
     return displayReply(context, {description: translate((scoped.guildId) ? 'fonts.unknown_server' : 'fonts.unknown', {name}), ephemeral: true});
   }
 
-  const response = await deleteSavedFont(context, font.name, {guildId: scoped.guildId});
+  const response = await deleteSavedFont(context, font.name, {communityId: scoped.communityId});
   SavedFontsStore.insert(context, response, scoped.guildId);
 
   const name = Markup.codestring(font.name);

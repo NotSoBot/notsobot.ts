@@ -5,7 +5,7 @@ import { Markup } from 'detritus-client/lib/utils';
 import { adoptGuildDecoyNotice, deleteGuildDecoy, editGuildDecoy, fetchGuildDecoy, putGuildDecoy } from '../../../api';
 import { RestOptions, RestResponsesRaw } from '../../../api/types';
 import DecoyStore from '../../../stores/decoys';
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import { BAN_CLEAN_DEFAULT, BAN_CLEAN_MAX, DECOY_GRACE_TIME, EmbedColors, GuildWarningAutoTriggers, StatusEmojis } from '../../../constants';
 import { createDecoyWebhookName, generateDecoyChannelName, pickDecoyNotice } from '../../decoy';
 import { Translator, getCachedTranslator, getGuildTranslator, getTranslator } from '../../i18n';
@@ -181,9 +181,9 @@ export async function createCreateMessage(context: Context, args: CreateArgs) {
   }
   DecoyStore.apply(decoy, guild.id);
 
-  const settings = await GuildSettingsStore.getOrFetch(context, guild.id);
+  const settings = await CommunitySettingsStore.getOrFetch(context, guild.id);
   const rule = (settings) ? resolveGuildWarningAuto(settings, GuildWarningAutoTriggers.DECOY, null, null) : null;
-  const clean = (settings) ? settings.settings.banClean : BAN_CLEAN_DEFAULT;
+  const clean = (settings) ? settings.banClean : BAN_CLEAN_DEFAULT;
   const description = [
     translate('decoy.created', {channel: `<#${channel.id}>`}),
     (clean) ? translate('decoy.what_it_does', {duration: formatDuration(clean * 1000, translator.language)}) : translate('decoy.what_it_does_no_clean'),
@@ -435,9 +435,9 @@ export async function createStatusMessage(context: Context, known?: RestResponse
       DecoyStore.load(context.client).catch(() => null);
     }
   }
-  const settings = await GuildSettingsStore.getOrFetch(context, guild.id);
+  const settings = await CommunitySettingsStore.getOrFetch(context, guild.id);
   const rule = (settings) ? resolveGuildWarningAuto(settings, GuildWarningAutoTriggers.DECOY, null, null) : null;
-  const clean = (decoy.clean_seconds !== null) ? decoy.clean_seconds : (settings) ? settings.settings.banClean : 0;
+  const clean = (decoy.clean_seconds !== null) ? decoy.clean_seconds : (settings) ? settings.banClean : 0;
 
   let notice: string;
   if (decoy.notice_pending_user_id) {

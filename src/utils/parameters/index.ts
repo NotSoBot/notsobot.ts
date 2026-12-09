@@ -17,6 +17,7 @@ import MiniSearch from 'minisearch';
 import * as moment from 'moment';
 import 'moment-timezone';
 
+import CommunitySettingsStore from '../../stores/communitysettings';
 import { getServerPremiumUsers } from '../../stores/premiumservers';
 import SavedFontsStore from '../../stores/savedfonts';
 import TagCustomCommandStore from '../../stores/tagcustomcommands';
@@ -26,6 +27,7 @@ import UserSettingsStore from '../../stores/usersettings';
 import {
   fetchTag,
   fetchTagId,
+  fetchTagsDirectory,
   fetchUserVoices,
   searchDuckDuckGoImages,
   searchGoogleImages,
@@ -900,9 +902,11 @@ export async function NotSoTag(
         return false;
       }
 
+      const target = CommunitySettingsStore.getDiscordCommunityTarget(context);
+      const community = target ? await CommunitySettingsStore.getOrFetch(context, target.serverId, {kind: target.kind}) : null;
       return await fetchTag(context, {
+        communityId: community?.id,
         name: value,
-        serverId: context.guildId || context.channelId,
       });
     } catch(error) {
       if (error.response && error.response.statusCode === 404) {
@@ -1032,7 +1036,6 @@ export async function tagToGet(
       const tagId = directoryTagId || ((isSnowflake(value)) ? value : null);
 
       const user = await UserStore.getOrFetch(context, context.userId);
-      const dmChannelId = (user && user.channelId) || null;
 
       if (tagId) {
         try {
@@ -1040,8 +1043,8 @@ export async function tagToGet(
           if (tag.is_on_directory) {
             return tag;
           }
-          // your own tag from your DMs
-          if (tag.user.id === context.userId && dmChannelId && tag.server_id === dmChannelId) {
+          // your own personal tag
+          if (user && tag.user.id === user.id && !tag.community_id) {
             return tag;
           }
         } catch(error) {
@@ -1055,12 +1058,11 @@ export async function tagToGet(
         // could still be a tag named after a number, search for it below
       }
 
-      if (!dmChannelId) {
+      if (!user) {
         return false;
       }
       return await fetchTag(context, {
         name: value,
-        serverId: dmChannelId,
       });
     } catch(error) {
       if (error.response && error.response.statusCode === 404) {
@@ -1081,21 +1083,15 @@ export async function tagToAddToDirectory(
 ): Promise<false | null | RestResponsesRaw.Tag> {
   if (value) {
     try {
-      let dmChannelId: string | null = null;
-      if (context.inDm && context.isBotPresent) {
-        dmChannelId = context.channelId || null;
-      } else {
-        const user = await UserStore.getOrFetch(context, context.userId);
-        dmChannelId = (user && user.channelId) || null;
-      }
-      if (!dmChannelId) {
+      const user = await UserStore.getOrFetch(context, context.userId);
+      if (!user) {
         return false;
       }
 
       if (isSnowflake(value)) {
         try {
           const tag = await fetchTagId(context, value);
-          if (tag.user.id === context.userId && tag.server_id === dmChannelId) {
+          if (tag.user.id === user.id && !tag.community_id && !tag.is_on_directory) {
             return tag;
           }
         } catch(error) {
@@ -1108,9 +1104,8 @@ export async function tagToAddToDirectory(
 
       const tag = await fetchTag(context, {
         name: value,
-        serverId: dmChannelId,
       });
-      if (tag.user.id !== context.userId) {
+      if (tag.user.id !== user.id) {
         return false;
       }
       return tag;
@@ -1132,12 +1127,17 @@ export async function tagFromDirectoryToEdit(
 ): Promise<false | null | RestResponsesRaw.Tag> {
   if (value) {
     try {
+      const user = await UserStore.getOrFetch(context, context.userId);
+      if (!user) {
+        return false;
+      }
+
       const directoryTagId = parseTagDirectoryUrl(value);
       const tagId = directoryTagId || ((isSnowflake(value)) ? value : null);
       if (tagId) {
         try {
           const tag = await fetchTagId(context, tagId);
-          if (tag.is_on_directory && tag.user.id === context.userId) {
+          if (tag.is_on_directory && tag.user.id === user.id) {
             return tag;
           }
         } catch(error) {
@@ -1151,19 +1151,13 @@ export async function tagFromDirectoryToEdit(
         // could still be a tag named after a number, search for it below
       }
 
-      // directory tags are added from the user's dms with the bot
-      const user = await UserStore.getOrFetch(context, context.userId);
-      if (!user || !user.channelId) {
-        return false;
-      }
-      const tag = await fetchTag(context, {
-        name: value,
-        serverId: user.channelId,
+      const insensitive = value.trim().toLowerCase();
+      const { items } = await fetchTagsDirectory(context, {
+        limit: 25,
+        query: `user:${user.id} ${value}`,
       });
-      if (tag.is_on_directory && tag.user.id === context.userId) {
-        return tag;
-      }
-      return false;
+      const match = items.find((item) => item.tag.user.id === user.id && item.tag.name.toLowerCase() === insensitive);
+      return (match) ? match.tag : false;
     } catch(error) {
       if (error.response && error.response.statusCode === 404) {
         return false;
@@ -1759,7 +1753,8 @@ export async function textToSpeechVoice(
   }
 
   // check if user is premium, then fetch their voices
-  const { count, voices } = await fetchUserVoices(context, context.userId);
+  const user = await UserStore.getOrFetch(context, context.userId);
+  const { voices } = (user) ? await fetchUserVoices(context, user.id) : {voices: []};
   {
     // their cloned voice's exact name or id comes before the end of a voice's name, like in mediascript
     const lower = value.trim().toLowerCase();
@@ -2330,7 +2325,7 @@ export function mediaUrl(
         }
 
         const user = await UserStore.getOrFetch(context, context.userId);
-        const settings = await UserSettingsStore.getOrFetch(context, context.userId);
+        const settings = await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
         if (user && settings) {
           let shouldFallback = false;
           if (user.premiumType || user.hasFlag(UserFlags.OWNER)) {
@@ -2634,7 +2629,7 @@ export function mediaUrls(
 
       if (minAmount === 1 && urls.length < minAmount && !mediaSearchOptions.positional) {
         const user = await UserStore.getOrFetch(context, context.userId);
-        const settings = await UserSettingsStore.getOrFetch(context, context.userId);
+        const settings = await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
         if (user && settings) {
           let shouldFallback = false;
           if (user.premiumType || user.hasFlag(UserFlags.OWNER)) {

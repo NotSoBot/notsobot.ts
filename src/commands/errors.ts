@@ -6,7 +6,7 @@ import { ComponentContext, Components, InteractionModalContext, Markup } from 'd
 import { Response } from 'detritus-rest';
 
 import { ApiErrorBody, CONTENT_BLOCKED_API_ERRORS, JobError, getApiError, getApiErrorTranslationKey, isApiDownError, isConnectionDropError, isDiscordEdgeRatelimitError, readErrorBody } from '../api/errors';
-import { ApiErrorCodes, DiscordSkuIds, EmbedColors, PermissionsText, StatusEmojis } from '../constants';
+import { ApiErrorCodes, CodeLanguagesToName, DiscordSkuIds, EmbedColors, PermissionsText, StatusEmojis } from '../constants';
 import { UpsellFeatures, recordUpsell } from '../usageevents';
 import { SelectedMediaKindError } from '../utils/errors';
 import { createSelectedMediaClearComponents, selectedMediaErrorComponents } from '../utils/selectedmedia';
@@ -22,6 +22,7 @@ import {
   isNoUpsellCommand,
   linkPremiumSkuName,
   skipPrefixSlashTip,
+  toTitleCase,
 } from '../utils';
 
 
@@ -211,6 +212,63 @@ function formatAllowanceCodeTime(seconds: number): string {
 }
 
 
+const CODE_LANGUAGE_DISPLAY_NAMES: Record<string, string> = {
+  BASH: 'Bash',
+  BRAINFUCK: 'Brainfuck',
+  BUN: 'Bun',
+  C: 'C',
+  COFFEESCRIPT: 'CoffeeScript',
+  COW: 'COW',
+  C_PLUS_PLUS: 'C++',
+  C_SHARP: 'C#',
+  D: 'D',
+  DART: 'Dart',
+  DENO: 'Deno',
+  ELIXIR: 'Elixir',
+  EMOJI: 'Emojicode',
+  EMOJICODE: 'Emojicode',
+  ERLANG: 'Erlang',
+  FORTRAN: 'Fortran',
+  GOJQ: 'gojq',
+  GOLANG: 'Go',
+  GOLFSCRIPT: 'GolfScript',
+  JAVA: 'Java',
+  KOTLIN: 'Kotlin',
+  LOLCODE: 'LOLCODE',
+  LUA: 'Lua',
+  NASM: 'NASM',
+  NASM_64: 'NASM64',
+  NODE: 'JavaScript',
+  PERL: 'Perl',
+  PHP: 'PHP',
+  PROLOG: 'Prolog',
+  PYTHON: 'Python',
+  PYTHON_2: 'Python 2',
+  RUBY: 'Ruby',
+  RUST: 'Rust',
+  SQLITE_3: 'SQLite3',
+  SWIFT: 'Swift',
+  TYPESCRIPT: 'TypeScript',
+};
+
+function formatCodeLanguageName(language: unknown): string | null {
+  if (typeof(language) !== 'string') {
+    return null;
+  }
+  const key = language.trim().toUpperCase();
+  if (!key) {
+    return null;
+  }
+  if (key in CODE_LANGUAGE_DISPLAY_NAMES) {
+    return CODE_LANGUAGE_DISPLAY_NAMES[key];
+  }
+  if (key in CodeLanguagesToName) {
+    return toTitleCase((CodeLanguagesToName as Record<string, ReadonlyArray<string>>)[key][0]);
+  }
+  return toTitleCase(key.toLowerCase().replace(/_plus_plus/g, '++').replace(/_sharp/g, '#').replace(/_/g, ' '));
+}
+
+
 // some codes come with metadata for a more specific message, which already says everything the api's message does
 function translateApiError(
   apiError: ApiErrorBody,
@@ -253,20 +311,47 @@ function translateApiError(
       return {specific: false, text};
     }
   }
+  if (apiError.code === ApiErrorCodes.CODE_EXECUTION_FAILED) {
+    const codeLanguage = formatCodeLanguageName(apiError.language);
+    if (codeLanguage) {
+      return {
+        specific: false,
+        text: translator.translate('api_errors.code_execution_failed_language', {language: codeLanguage}),
+      };
+    }
+  }
+  if (apiError.code === ApiErrorCodes.CODE_EXECUTION_TIMEOUT) {
+    const codeLanguage = formatCodeLanguageName(apiError.language);
+    if (typeof(apiError.max_seconds) === 'number' && 0 < apiError.max_seconds) {
+      const seconds = apiError.max_seconds.toLocaleString(translator.language);
+      if (codeLanguage) {
+        return {
+          specific: true,
+          text: translator.translate('api_errors.code_execution_timeout_language_max_seconds', {
+            language: codeLanguage,
+            seconds,
+          }),
+        };
+      }
+      return {
+        specific: true,
+        text: translator.translate(`${key}_max_seconds` as I18n.TranslationKey, {seconds}),
+      };
+    }
+    if (codeLanguage) {
+      return {
+        specific: false,
+        text: translator.translate('api_errors.code_execution_timeout_language', {language: codeLanguage}),
+      };
+    }
+  }
   // the time limit it went over, for the caller's tier (what a higher one gives is in the upsell). a job timeout keeps
   // the api's message as details only when it timed out early (downloads used some of the limit, or it ran well short
   // of it), otherwise it just repeats the limit, so only the time it waited in the queue gets its own line
-  const hasMaxSeconds = (
-    apiError.code === ApiErrorCodes.CODE_EXECUTION_TIMEOUT ||
-    apiError.code === ApiErrorCodes.JOB_TIMEOUT
-  );
-  if (hasMaxSeconds && typeof(apiError.max_seconds) === 'number' && 0 < apiError.max_seconds) {
+  if (apiError.code === ApiErrorCodes.JOB_TIMEOUT && typeof(apiError.max_seconds) === 'number' && 0 < apiError.max_seconds) {
     let text = translator.translate(`${key}_max_seconds` as I18n.TranslationKey, {
       seconds: apiError.max_seconds.toLocaleString(translator.language),
     });
-    if (apiError.code !== ApiErrorCodes.JOB_TIMEOUT) {
-      return {specific: true, text};
-    }
     if (isEarlyJobTimeout(apiError)) {
       return {specific: false, text};
     }

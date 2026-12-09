@@ -209,7 +209,7 @@ export async function createMusicPage(
     return Markup.codestring(formatTime(musicListeningTime(total, speed)) + ((list.some((x) => !x.track)) ? '+' : ''));
   };
 
-  const requestedBy = translate('music_queue.requested_by', {user: `<@${item.user_id}>`});
+  const requestedBy = translate('music_queue.requested_by', {user: (item.discord_id) ? `<@${item.discord_id}>` : item.user_id});
   let description: string;
   if (playing) {
     // the progress bar, where it's playing (`playing in #channel • 90ms ping`) with its effects under it, then who
@@ -431,7 +431,7 @@ export async function onMusicControl(
       if (!item) {
         return followUp(translate('music_controls.not_queued'));
       }
-      if (item.user_id !== context.userId && !canManageOthersMusic(context.member, music)) {
+      if ((item.discord_id || item.user_id) !== context.userId && !canManageOthersMusic(context.member, music)) {
         return followUp(translate('music_controls.not_yours'));
       }
       await editGuildMusicQueueItem(context, guildId, item.id, {position: 1});
@@ -546,7 +546,7 @@ async function playMusicNow(
   if (!music || !item) {
     return reply(translate('music_controls.not_queued'));
   }
-  if (item.user_id !== context.userId && !canManageOthersMusic(member, music)) {
+  if ((item.discord_id || item.user_id) !== context.userId && !canManageOthersMusic(member, music)) {
     return reply(translate('music_controls.not_yours'));
   }
   const held = !guild && !!music.current && music.held_position !== null;

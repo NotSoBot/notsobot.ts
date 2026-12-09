@@ -3195,8 +3195,11 @@ export const Italian: Translations = Object.freeze({
 
   'api_errors.bots_cannot_use_endpoint': 'I bot non possono usare questo endpoint.',
   'api_errors.code_execution_failed': 'Esecuzione del codice fallita.',
+  'api_errors.code_execution_failed_language': 'Esecuzione del codice {language} fallita.',
   'api_errors.code_execution_timeout': 'L\'esecuzione del codice ha richiesto troppo tempo.',
+  'api_errors.code_execution_timeout_language': 'L\'esecuzione del codice {language} ha richiesto troppo tempo.',
   'api_errors.code_execution_timeout_max_seconds': 'Il codice ha superato il suo limite di {seconds} secondi.',
+  'api_errors.code_execution_timeout_language_max_seconds': 'Il codice {language} ha superato il suo limite di {seconds} secondi.',
   'api_errors.content_vision_failed': 'Analisi dell\'immagine fallita.',
   'api_errors.discord_api_error': 'Errore dell\'API di Discord.',
   'api_errors.discord_fetch_failed': 'Impossibile recuperare i dati da Discord.',

@@ -82,7 +82,7 @@ export async function runWithAudioPlatform(
   }
 
   const [settings, credits] = await Promise.all([
-    UserSettingsStore.getOrFetch(context, context.userId).catch(() => null),
+    UserSettingsStore.getOrFetchByDiscordId(context, context.userId).catch(() => null),
     fetchPremiumCredits(context).catch(() => null),
   ]);
 

@@ -3195,8 +3195,11 @@ export const Ukrainian: Translations = Object.freeze({
 
   'api_errors.bots_cannot_use_endpoint': 'Боти не можуть використовувати цей ендпоінт.',
   'api_errors.code_execution_failed': 'Не вдалося виконати код.',
+  'api_errors.code_execution_failed_language': 'Не вдалося виконати код {language}.',
   'api_errors.code_execution_timeout': 'Код виконувався надто довго.',
+  'api_errors.code_execution_timeout_language': 'Код {language} виконувався надто довго.',
   'api_errors.code_execution_timeout_max_seconds': 'Код перевищив свій ліміт у {seconds} с.',
+  'api_errors.code_execution_timeout_language_max_seconds': 'Код {language} перевищив свій ліміт у {seconds} с.',
   'api_errors.content_vision_failed': 'Не вдалося проаналізувати зображення.',
   'api_errors.discord_api_error': 'Помилка API Discord.',
   'api_errors.discord_fetch_failed': 'Не вдалося отримати дані від Discord.',

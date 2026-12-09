@@ -3,7 +3,7 @@ import { BaseSet } from 'detritus-client/lib/collections';
 
 import MiniSearch from 'minisearch';
 
-import GuildSettingsStore from '../../stores/guildsettings';
+import CommunitySettingsStore from '../../stores/communitysettings';
 import SavedFontsStore from '../../stores/savedfonts';
 import TagCustomCommandStore from '../../stores/tagcustomcommands';
 import UserStore from '../../stores/users';
@@ -12,7 +12,8 @@ import UserSettingsStore from '../../stores/usersettings';
 import {
   fetchTagId,
   fetchReminders,
-  fetchTagsServer,
+  fetchTags,
+  fetchTagsDirectory,
   fetchUserReminders,
   fetchServerVoices,
   fetchUserVoices,
@@ -190,7 +191,7 @@ export async function mlDiffusionModel(context: Interaction.InteractionAutoCompl
 
     let hasDefault = false;
 
-    const userSettings = await UserSettingsStore.getOrFetch(context, context.userId);
+    const userSettings = await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
     if (userSettings && userSettings.ml_diffusion_model) {
       for (let choice of choices) {
         if (choice.value === userSettings.ml_diffusion_model) {
@@ -200,7 +201,7 @@ export async function mlDiffusionModel(context: Interaction.InteractionAutoCompl
         }
       }
     } else if (context.guildId) {
-      const guildSettings = await GuildSettingsStore.getOrFetch(context, context.guildId);
+      const guildSettings = await CommunitySettingsStore.getOrFetch(context, context.guildId);
       if (guildSettings && guildSettings.settings.mlDiffusionModel) {
         for (let choice of choices) {
           if (choice.value === guildSettings.settings.mlDiffusionModel) {
@@ -252,7 +253,7 @@ export async function mlLLMModel(context: Interaction.InteractionAutoCompleteCon
 
     let hasDefault = false;
 
-    const userSettings = await UserSettingsStore.getOrFetch(context, context.userId);
+    const userSettings = await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
     if (userSettings && userSettings.ml_llm_model) {
       for (let choice of choices) {
         if (choice.value === userSettings.ml_llm_model) {
@@ -417,7 +418,7 @@ export async function locations(context: Interaction.InteractionAutoCompleteCont
 export async function prefix(context: Interaction.InteractionAutoCompleteContext) {
   if (!context.inDm) {
     const guildId = context.guildId!;
-    const settings = await GuildSettingsStore.getOrFetch(context, guildId);
+    const settings = await CommunitySettingsStore.getOrFetch(context, guildId);
     if (settings) {
       let prefixes = settings.prefixes.map(({prefix}) => prefix);
       if (context.value) {
@@ -492,7 +493,7 @@ export async function guildAutomodRules(context: Interaction.InteractionAutoComp
 
 interface StoredReminder {
   content?: string,
-  guild_id: null | string,
+  discord_guild_id: null | string,
   id: string,
   location?: string,
   position: number,
@@ -503,7 +504,11 @@ const REMINDER_TIMESTAMP_FORMAT = 'MM/DD/YYYY, h:mm:ss a z';
 const REMINDER_TIMESTAMP_FILTER_FORMAT = 'dddd, MMMM Do YYYY, MM/DD/YY, h:mm:ss a z';
 
 export async function reminder(context: Interaction.InteractionAutoCompleteContext) {
-  const response = await fetchUserReminders(context, context.userId);
+  const user = await UserStore.getOrFetch(context, context.userId);
+  if (!user) {
+    return context.respond({choices: []});
+  }
+  const response = await fetchUserReminders(context, user.id);
   return respondWithReminders(context, response.reminders.reverse());
 }
 
@@ -531,15 +536,22 @@ function getSiblingOptionValue(context: Interaction.InteractionAutoCompleteConte
 
 // a user's reminders in this server, for `reminder delete server`
 export async function reminderServer(context: Interaction.InteractionAutoCompleteContext) {
-  const userId = getSiblingOptionValue(context, 'user');
-  if (!userId) {
+  const discordUserId = getSiblingOptionValue(context, 'user');
+  if (!discordUserId) {
     return context.respond({choices: []});
   }
-  const serverId = context.guildId || null;
-  if (!serverId && userId !== context.userId) {
+  const target = CommunitySettingsStore.getDiscordCommunityTarget(context);
+  if (!target && discordUserId !== context.userId) {
     return context.respond({choices: []});
   }
-  const response = await fetchReminders(context, {guildId: serverId || 0, userId});
+  const [user, community] = await Promise.all([
+    UserStore.getOrFetch(context, discordUserId, {readOnly: discordUserId !== context.userId}),
+    target ? CommunitySettingsStore.getOrFetch(context, target.serverId, {kind: target.kind}) : Promise.resolve(null),
+  ]);
+  if (!user || (target && !community)) {
+    return context.respond({choices: []});
+  }
+  const response = await fetchReminders(context, {communityId: community ? community.id : 0, userId: user.id});
   return respondWithReminders(context, response.reminders.reverse());
 }
 
@@ -560,9 +572,9 @@ async function respondWithReminders(context: Interaction.InteractionAutoComplete
           }; break;
           case 'location': {
             let location: string;
-            if (document.guild_id === serverId) {
+            if (document.discord_guild_id === serverId) {
               location = 'in here';
-            } else if (!document.guild_id) {
+            } else if (!document.discord_guild_id) {
               location = 'in DMs';
             } else {
               location = 'in another server';
@@ -578,7 +590,7 @@ async function respondWithReminders(context: Interaction.InteractionAutoComplete
         return document[field];
       },
       fields: ['content', 'location', 'position', 'timestamp'],
-      storeFields: ['content', 'guild_id', 'id', 'location', 'position', 'timestamp_start'],
+      storeFields: ['content', 'discord_guild_id', 'id', 'location', 'position', 'timestamp_start'],
       searchOptions: {
         boost: {position: 2},
         combineWith: 'AND',
@@ -603,9 +615,9 @@ async function respondWithReminders(context: Interaction.InteractionAutoComplete
     if (reminder.location) {
       content = `${content} ${reminder.location}`;
     } else {
-      if (reminder.guild_id === serverId) {
+      if (reminder.discord_guild_id === serverId) {
         content = `${content} in here`;
-      } else if (!reminder.guild_id) {
+      } else if (!reminder.discord_guild_id) {
         content = `${content} in DMs`;
       } else {
         content = `${content} in another server`;
@@ -646,11 +658,15 @@ export async function tags(context: Interaction.InteractionAutoCompleteContext) 
 
   if (!choices.length) {
     try {
-      const serverId = context.guildId || context.channelId!;
-      const { tags } = await fetchTagsServer(context, serverId, {
-        name: context.value,
+      const target = CommunitySettingsStore.getDiscordCommunityTarget(context);
+      const community = target ? await CommunitySettingsStore.getOrFetch(context, target.serverId, {kind: target.kind}) : null;
+      const user = (!community) ? await UserStore.getOrFetch(context, context.userId) : null;
+      const { tags } = await fetchTags(context, {
+        communityId: community?.id,
         limit: 25,
+        name: context.value,
         sortBy: TagSearchSortByFilters.LAST_USED,
+        userId: community ? undefined : user?.id,
       });
       choices = tags.map((tag) => ({name: tag.name, value: tag.name}));
     } catch(error) {
@@ -763,13 +779,17 @@ export async function tagsToShow(context: Interaction.InteractionAutoCompleteCon
   }
 
   // both at once, autocomplete only has 3 seconds to answer
-  const serverId = context.guildId || context.channelId!;
+  const target = CommunitySettingsStore.getDiscordCommunityTarget(context);
+  const community = target ? await CommunitySettingsStore.getOrFetch(context, target.serverId, {kind: target.kind}) : null;
+  const user = (!community) ? await UserStore.getOrFetch(context, context.userId) : null;
   const [ choices, serverTags ] = await Promise.all([
     linkedTagDirectoryChoices(context),
-    fetchTagsServer(context, serverId, {
-      name: context.value,
+    fetchTags(context, {
+      communityId: community?.id,
       limit: 25,
+      name: context.value,
       sortBy: TagSearchSortByFilters.LAST_USED,
+      userId: community ? undefined : user?.id,
     }).catch(() => null), // keep the linked tags
   ]);
   if (serverTags) {
@@ -801,18 +821,18 @@ export async function tagsToGet(context: Interaction.InteractionAutoCompleteCont
   }
 
   if (!choices.length || !context.value) {
-    if (context.inDm && context.isBotPresent) {
+    if (context.inDm && context.isBotPresent && !(context.channel && context.channel.isDmGroup)) {
       // we are in our one-on-one dms, we cannot add our own tags into here, only support tag directory
     } else {
       try {
         const user = await UserStore.getOrFetch(context, context.userId);
-        if (user && user.channelId) {
-          const serverId = user.channelId;
+        if (user) {
           // add filter to not allow aliases
-          const { tags } = await fetchTagsServer(context, serverId, {
-            name: context.value,
+          const { tags } = await fetchTags(context, {
             limit: 25,
+            name: context.value,
             sortBy: TagSearchSortByFilters.LAST_USED,
+            userId: user.id,
           });
           // after the linked tags, if there are any
           for (const tag of tags) {
@@ -831,24 +851,16 @@ export async function tagsToGet(context: Interaction.InteractionAutoCompleteCont
 
 
 
-// your own tags from your dms with the bot that aren't on the tag directory yet, for `tag directory add`
+// your own personal tags that aren't on the tag directory yet, for `tag directory add`
 export async function tagsToAddToDirectory(context: Interaction.InteractionAutoCompleteContext) {
   let choices: Array<{name: string, value: string}> = [];
   try {
-    let dmChannelId: string | null = null;
-    if (context.inDm && context.isBotPresent) {
-      // we are in our one-on-one dms with the bot
-      dmChannelId = context.channelId!;
-    } else {
-      const user = await UserStore.getOrFetch(context, context.userId);
-      dmChannelId = (user && user.channelId) || null;
-    }
-
-    if (dmChannelId) {
+    const user = await UserStore.getOrFetch(context, context.userId);
+    if (user) {
       if (context.value && isSnowflake(context.value)) {
         try {
           const tag = await fetchTagId(context, context.value);
-          if (tag.user.id === context.userId && tag.server_id === dmChannelId && !tag.is_on_directory && !tag.reference_tag) {
+          if (tag.user.id === user.id && !tag.community_id && !tag.is_on_directory && !tag.reference_tag) {
             choices.push({name: tag.name, value: tag.id});
           }
         } catch(error) {
@@ -857,11 +869,11 @@ export async function tagsToAddToDirectory(context: Interaction.InteractionAutoC
       }
 
       if (!choices.length) {
-        const { tags } = await fetchTagsServer(context, dmChannelId, {
-          name: context.value,
+        const { tags } = await fetchTags(context, {
           limit: 25,
+          name: context.value,
           sortBy: TagSearchSortByFilters.LAST_USED,
-          userId: context.userId,
+          userId: user.id,
         });
         choices = tags.filter((tag) => !tag.reference_tag && !tag.is_on_directory).map((tag) => {
           return {name: tag.name, value: tag.id};
@@ -878,12 +890,13 @@ export async function tagsToAddToDirectory(context: Interaction.InteractionAutoC
 // your own tags that are on the tag directory, for `tag directory edit`
 export async function tagsOnDirectoryToEdit(context: Interaction.InteractionAutoCompleteContext) {
   let choices: Array<{name: string, value: string}> = [];
-  if (context.value) {
+  const user = await UserStore.getOrFetch(context, context.userId).catch(() => null);
+  if (user && context.value) {
     const maybeTagId = parseTagDirectoryUrl(context.value) || context.value;
     if (isSnowflake(maybeTagId)) {
       try {
         const tag = await fetchTagId(context, maybeTagId);
-        if (tag.is_on_directory && tag.user.id === context.userId) {
+        if (tag.is_on_directory && tag.user.id === user.id) {
           choices.push({name: tag.name, value: tag.id});
         }
       } catch(error) {
@@ -892,21 +905,13 @@ export async function tagsOnDirectoryToEdit(context: Interaction.InteractionAuto
     }
   }
 
-  if (!choices.length) {
+  if (user && !choices.length) {
     try {
-      // directory tags are added from the user's dms with the bot
-      const user = await UserStore.getOrFetch(context, context.userId);
-      if (user && user.channelId) {
-        const { tags } = await fetchTagsServer(context, user.channelId, {
-          name: context.value,
-          limit: 25,
-          sortBy: TagSearchSortByFilters.LAST_USED,
-          userId: context.userId,
-        });
-        choices = tags.filter((tag) => tag.is_on_directory).map((tag) => {
-          return {name: tag.name, value: tag.id};
-        });
-      }
+      const { items } = await fetchTagsDirectory(context, {
+        limit: 25,
+        query: (context.value) ? `user:${user.id} ${context.value}` : `user:${user.id}`,
+      });
+      choices = items.map((item) => ({name: item.tag.name, value: item.tag.id}));
     } catch(error) {
       choices = [];
     }
@@ -950,12 +955,12 @@ export async function timezone(context: Interaction.InteractionAutoCompleteConte
     choices = searchTimezones(context.value).slice(0, 25);
   } else {
     const pinned: Array<string> = [];
-    const userSettings = UserSettingsStore.get(context.userId);
+    const userSettings = UserSettingsStore.getByDiscordId(context.userId);
     if (userSettings && userSettings.timezone) {
       pinned.push(userSettings.timezone);
     }
     if (context.guildId) {
-      const guildSettings = GuildSettingsStore.get(context.guildId);
+      const guildSettings = CommunitySettingsStore.getByDiscordId(context.guildId);
       if (guildSettings && guildSettings.timezone) {
         pinned.push(guildSettings.timezone);
       }
@@ -1011,10 +1016,14 @@ const VOICE_PLATFORM_SEARCH_BOOST = 0.5;
 // the user's own cloned voices and the server's (marked as the server's), the server's are left out in dms
 async function fetchUsableVoices(context: Interaction.InteractionAutoCompleteContext): Promise<Array<VoiceChoice>> {
   // both at once, autocomplete only has 3 seconds to answer
-  const hasServer = !!(context.guildId || (context.channel && context.channel.ownerId));
+  const target = CommunitySettingsStore.getDiscordCommunityTarget(context);
+  const user = await UserStore.getOrFetch(context, context.userId);
+  if (target) {
+    await CommunitySettingsStore.getOrFetch(context, target.serverId, {kind: target.kind}).catch(() => null);
+  }
   const [ userResponse, serverResponse ] = await Promise.all([
-    fetchUserVoices(context, context.userId).catch(() => null),
-    (hasServer) ? fetchServerVoices(context).catch(() => null) : null,
+    (user) ? fetchUserVoices(context, user.id).catch(() => null) : null,
+    (target) ? fetchServerVoices(context).catch(() => null) : null,
   ]);
 
   const voices: Array<VoiceChoice> = [];
@@ -1106,8 +1115,11 @@ export async function ttsVoices(context: Interaction.InteractionAutoCompleteCont
 export async function clonedVoices(context: Interaction.InteractionAutoCompleteContext) {
   let voices: Array<VoiceChoice> = [];
   try {
-    const response = await fetchUserVoices(context, context.userId);
-    voices = response.voices;
+    const user = await UserStore.getOrFetch(context, context.userId);
+    if (user) {
+      const response = await fetchUserVoices(context, user.id);
+      voices = response.voices;
+    }
   } catch(error) {
 
   }

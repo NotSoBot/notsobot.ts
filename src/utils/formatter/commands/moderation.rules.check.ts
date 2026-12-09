@@ -10,7 +10,7 @@ import {
   GuildRuleActions,
   StatusEmojis,
 } from '../../../constants';
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import {
   displayReply,
   getCommandCategory,
@@ -41,7 +41,7 @@ export async function createMessage(
 ) {
   const { translate } = await getTranslator(context);
   const guildId = context.guildId!;
-  const settings = (await GuildSettingsStore.getOrFetch(context, guildId))!;
+  const settings = (await CommunitySettingsStore.getOrFetch(context, guildId))!;
 
   const channel = args.channel || context.channel || null;
   const user = args.user || context.member || context.user;

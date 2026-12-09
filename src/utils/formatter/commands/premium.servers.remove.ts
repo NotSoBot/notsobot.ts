@@ -1,14 +1,15 @@
 import { Command, Interaction } from 'detritus-client';
 
 import PremiumServersStore, { getPremiumServerId } from '../../../stores/premiumservers';
+import UserStore from '../../../stores/users';
 import { getTranslator } from '../../i18n';
 
-import { deleteUserPremiumServer, fetchUserPremiumServers } from '../../../api';
+import { deleteUserPremiumCommunity, fetchUserPremiumCommunities } from '../../../api';
 import { getApiError } from '../../../api/errors';
 import { ApiErrorCodes, StatusEmojis } from '../../../constants';
 import { displayReply, displayTimestamp } from '../../../utils';
 
-import { createPayload } from './premium.servers';
+import { createPayload, getItemDiscordServerId } from './premium.servers';
 
 
 export const COMMAND_ID = 'premium.servers.remove';
@@ -26,28 +27,30 @@ export async function createMessage(
 
   const warn = (description: string) => displayReply(context, {description: `${StatusEmojis.WARNING} ${description}`, ephemeral: true});
 
-  const { items } = await fetchUserPremiumServers(context, context.userId);
+  const user = await UserStore.getOrFetch(context, context.userId);
+  const { items } = await fetchUserPremiumCommunities(context, user!.id);
 
-  let serverId: null | string = null;
+  let targetItem;
   const value = (args.server || '').trim();
   if (value) {
     const position = parseInt(value);
     if (String(position) === value && 1 <= position && position <= items.length) {
-      serverId = items[position - 1].server_id;
+      targetItem = items[position - 1];
     } else {
-      serverId = value;
+      targetItem = items.find((item) => item.community_id === value || getItemDiscordServerId(item) === value);
     }
   } else {
-    serverId = getPremiumServerId(context);
+    const currentServerId = getPremiumServerId(context);
+    targetItem = (currentServerId) ? items.find((item) => getItemDiscordServerId(item) === currentServerId) : undefined;
   }
 
-  if (!serverId || !items.some((item) => item.server_id === serverId)) {
+  if (!targetItem) {
     return warn(translate('premium_servers.unknown_server'));
   }
 
   let response;
   try {
-    response = await deleteUserPremiumServer(context, context.userId, serverId);
+    response = await deleteUserPremiumCommunity(context, user!.id, targetItem.community_id);
   } catch(error) {
     const information = await getApiError(error);
     if (information) {
@@ -64,12 +67,13 @@ export async function createMessage(
   }
 
   // a stacked server keeps the user's other slot
-  const left = response.items.find((x) => x.server_id === serverId);
+  const left = response.items.find((x) => x.community_id === targetItem!.community_id);
 
   // the api event updates every cluster, this one shouldn't wait on it
-  const userIds = PremiumServersStore.get(serverId);
-  if (userIds && !left) {
-    PremiumServersStore.insert(serverId, Array.from(userIds).filter((userId) => userId !== context.userId));
+  const discordServerId = getItemDiscordServerId(targetItem);
+  const userIds = (discordServerId) ? PremiumServersStore.get(discordServerId) : undefined;
+  if (discordServerId && userIds && !left) {
+    PremiumServersStore.insert(discordServerId, Array.from(userIds).filter((userId) => userId !== context.userId));
   }
 
   const payload = await createPayload(context, response);

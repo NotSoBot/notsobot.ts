@@ -21,7 +21,7 @@ export async function createMessage(
 ) {
   const { language, translate, translateMaybe } = await getTranslator(context);
 
-  const oldSettings = await UserSettingsStore.getOrFetch(context, context.userId);
+  const oldSettings = await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
 
   let text: string;
   if (args.timezone || args.clear) {
@@ -40,7 +40,6 @@ export async function createMessage(
       const settings = await editUserSettings(context, context.userId, {
         timezone: args.timezone,
       });
-      UserSettingsStore.insert(context.userId, settings);
 
       if (settings.timezone) {
         const languageText = timezoneCodeToText(settings.timezone);

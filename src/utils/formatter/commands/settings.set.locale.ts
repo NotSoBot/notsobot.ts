@@ -22,7 +22,7 @@ export async function createMessage(
 ) {
   let { language, translate, translateMaybe } = await getTranslator(context);
 
-  const oldSettings = await UserSettingsStore.getOrFetch(context, context.userId);
+  const oldSettings = await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
 
   let text: string;
   if (args.locale || args.clear) {
@@ -41,7 +41,6 @@ export async function createMessage(
       const settings = await editUserSettings(context, context.userId, {
         locale: args.locale,
       });
-      UserSettingsStore.insert(context.userId, settings);
 
       // reply in the language they just picked (or whatever they fall back to after clearing it)
       ({ translate } = getTranslatorForLanguage(resolveLanguage(context, settings)));

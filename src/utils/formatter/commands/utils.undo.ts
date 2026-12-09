@@ -3,6 +3,7 @@ import { Command, Interaction } from 'detritus-client';
 import { deleteCommandsResponses, fetchCommandsResponses } from '../../../api';
 import { CommandTypes, StatusEmojis } from '../../../constants';
 import CommandResponsesStore from '../../../stores/commandresponses';
+import UserStore from '../../../stores/users';
 import { getTranslator } from '../../i18n';
 import { displayReply } from '../../../utils';
 import { queueDeleteOf, queueMessageDelete } from '../../messagedeletes';
@@ -31,11 +32,14 @@ export async function createMessage(
   const currentTriggerId = (context instanceof Interaction.InteractionContext) ? context.interactionId : context.messageId;
 
   // the user's last command responses in this channel (prefixed and interactions), newest first
-  const { results } = await fetchCommandsResponses(context, {
-    channelId,
-    limit: amount + 1,
-    userId: context.userId,
-  });
+  const user = await UserStore.getOrFetch(context, context.userId);
+  const { results } = (user)
+    ? await fetchCommandsResponses(context, {
+      channelId,
+      limit: amount + 1,
+      userId: user.id,
+    })
+    : {results: []};
 
   const { channel } = context;
   const canDeleteTriggers = !context.inDm && !!channel && channel.canManageMessages;

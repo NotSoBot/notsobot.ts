@@ -1,7 +1,6 @@
 import { InteractionCommandClient, Interaction, Structures } from 'detritus-client';
 import { ApplicationCommandTypes, InteractionCallbackTypes, MessageFlags } from 'detritus-client/lib/constants';
-import GuildSettingsStore from './stores/guildsettings';
-import ServerSettingsStore from './stores/serversettings';
+import CommunitySettingsStore, { getDiscordCommunityTarget } from './stores/communitysettings';
 import UserStore from './stores/users';
 import UserSettingsStore from './stores/usersettings';
 
@@ -30,7 +29,7 @@ import {
 } from './utils';
 import { blockedGuildMessage, blockedServerMessage, blockedUserMessage } from './utils/componentchecks';
 import { acknowledgeUserWarnings } from './api';
-import type { GuildSettingsRule } from './api/structures/guildsettings';
+import type { CommunitySettingsRule } from './api/structures/communitysettings';
 import {
   CommandResults,
   getCommandGate,
@@ -142,17 +141,16 @@ async function deferEarly(context: Interaction.InteractionContext): Promise<void
 async function loadFirstAnswerChecks(context: Interaction.InteractionContext): Promise<void> {
   const loads: Array<Promise<unknown>> = [
     UserStore.getOrFetch(context, context.userId),
-    UserSettingsStore.getOrFetch(context, context.userId),
+    UserSettingsStore.getOrFetchByDiscordId(context, context.userId),
   ];
-  if (context.guildId) {
-    loads.push(GuildSettingsStore.getOrFetch(context, context.guildId));
-    if (launchesActivity(context)) {
-      // the server's command permissions (a user-install run where the server turned NotSoBot off): a launch asks in
-      // its `run`, started here so its wait is this one (a modal never asks, it's private as it is)
-      loads.push(isBlockedUserInstallRun(context));
-    }
-  } else if (context.channel && context.channel.ownerId && context.channelId) {
-    loads.push(ServerSettingsStore.getOrFetch(context, context.channelId));
+  const target = getDiscordCommunityTarget(context);
+  if (target) {
+    loads.push(CommunitySettingsStore.getOrFetch(context, target.serverId, {kind: target.kind}));
+  }
+  if (context.guildId && launchesActivity(context)) {
+    // the server's command permissions (a user-install run where the server turned NotSoBot off): a launch asks in
+    // its `run`, started here so its wait is this one (a modal never asks, it's private as it is)
+    loads.push(isBlockedUserInstallRun(context));
   }
   let timeout: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([
@@ -256,6 +254,16 @@ export class NotSoInteractionClient extends InteractionCommandClient {
     contextMetadata.started = Date.now();
 
     if (context.user.isClientOwner) {
+      if (answersItselfFirst(context)) {
+        await loadFirstAnswerChecks(context);
+      } else {
+        const target = getDiscordCommunityTarget(context);
+        await Promise.all([
+          UserStore.getOrFetch(context, context.userId),
+          UserSettingsStore.getOrFetchByDiscordId(context, context.userId),
+          ...(target ? [CommunitySettingsStore.getOrFetch(context, target.serverId, {kind: target.kind})] : []),
+        ]);
+      }
       return true;
     }
 
@@ -268,8 +276,8 @@ export class NotSoInteractionClient extends InteractionCommandClient {
     if (quick) {
       await loadFirstAnswerChecks(context);
       translate = I18n.getCachedTranslator(context).translate;
-      user = UserStore.get(context.userId) || null;
-      if (!user || !UserSettingsStore.has(context.userId)) {
+      user = UserStore.getByDiscordId(context.userId) || null;
+      if (!user || !UserSettingsStore.hasByDiscordId(context.userId)) {
         markChecksIncomplete(context);
       }
     } else {
@@ -303,8 +311,10 @@ export class NotSoInteractionClient extends InteractionCommandClient {
     if (context.inDm) {
       if (context.channel && context.channel.ownerId) {
         const serverId = context.channelId!;
-        const settings = (quick) ? ServerSettingsStore.get(serverId) || null : await ServerSettingsStore.getOrFetch(context, serverId);
-        if (settings && settings.blocked) {
+        const settings = (quick)
+          ? CommunitySettingsStore.getForUpdateByDiscordId(serverId) || null
+          : await CommunitySettingsStore.getOrFetch(context, serverId, {kind: 'context'});
+        if (settings && settings.isBlocked) {
           return setCommandGate(context, {kind: 'server_blocked', message: blockedServerMessage(translate, settings)});
         }
         if (quick && !settings) {
@@ -320,8 +330,10 @@ export class NotSoInteractionClient extends InteractionCommandClient {
     }
 
     const guildId = context.guildId!;
-    // (`getForUpdate`: what's cached, or the last copy known when the api is failing, like `getOrFetch` falls back to)
-    const settings = (quick) ? GuildSettingsStore.getForUpdate(guildId) || null : await GuildSettingsStore.getOrFetch(context, guildId);
+    // (`getForUpdateByDiscordId`: what's cached, or the last copy known when the api is failing, like `getOrFetch` falls back to)
+    const settings = (quick)
+      ? CommunitySettingsStore.getForUpdateByDiscordId(guildId) || null
+      : await CommunitySettingsStore.getOrFetch(context, guildId);
     if (settings && settings.isBlocked) {
       // if we aren't able to fetch the settings, it will surpass the blocked setting cuz it's rare to block a guild
       return setCommandGate(context, {kind: 'server_blocked', message: blockedGuildMessage(translate, settings)});
@@ -368,7 +380,7 @@ export class NotSoInteractionClient extends InteractionCommandClient {
       }
 
       if (!quick) {
-        await UserSettingsStore.getOrFetch(context, context.userId);
+        await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
         // load their settings into cache, todo: maybe only load it as needed?
         // loading as needed breaks the timestamp function in certain situations
       }
@@ -399,7 +411,10 @@ export class NotSoInteractionClient extends InteractionCommandClient {
     });
     if (gate && gate.kind === 'warnings_pending' && gate.warningIds) {
       // only once it was shown, a failed reply leaves them pending for the next command
-      await acknowledgeUserWarnings(context, context.userId, {warningIds: gate.warningIds}).catch(() => null);
+      const notsoUser = UserStore.getByDiscordId(context.userId) || await UserStore.getOrFetch(context, context.userId);
+      if (notsoUser) {
+        await acknowledgeUserWarnings(context, notsoUser.id, {warningIds: gate.warningIds}).catch(() => null);
+      }
     }
     if (gate && gate.kind === 'rule') {
       await this.autoWarnBlockedCommand(context, gate.rule).catch(() => null);
@@ -408,10 +423,10 @@ export class NotSoInteractionClient extends InteractionCommandClient {
   }
 
   // the server's auto-warn for running a command its rules block for them, told privately under the blocked reply
-  async autoWarnBlockedCommand(context: Interaction.InteractionContext, blockedBy: GuildSettingsRule): Promise<void> {
+  async autoWarnBlockedCommand(context: Interaction.InteractionContext, blockedBy: CommunitySettingsRule): Promise<void> {
     const AutoWarn = Formatter.Commands.ModerationAutowarn;
     const member = context.member;
-    const settings = (context.guildId) ? GuildSettingsStore.get(context.guildId) : null;
+    const settings = (context.guildId) ? CommunitySettingsStore.getByDiscordId(context.guildId) : null;
     if (!member || !settings) {
       return;
     }

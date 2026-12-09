@@ -1,7 +1,7 @@
 import { Command, CommandClient, Interaction, Structures } from 'detritus-client';
 import { Markup } from 'detritus-client/lib/utils';
 
-import type { GuildSettings, GuildSettingsRule } from '../api/structures/guildsettings';
+import type { CommunitySettings, CommunitySettingsRule } from '../api/structures/communitysettings';
 import {
   CommandCategories,
   CommandCategoryNames,
@@ -38,7 +38,7 @@ export interface GuildRuleSubject {
 export type GuildRuleMatchedVia = 'channel' | 'grandparent' | 'guild' | 'parent' | 'role' | 'user';
 
 export interface GuildRuleMatch {
-  rule: GuildSettingsRule,
+  rule: CommunitySettingsRule,
   via: GuildRuleMatchedVia,
 }
 
@@ -60,7 +60,7 @@ export const GUILD_RULE_CATEGORIES: ReadonlyArray<CommandCategories> = Object.fr
 );
 
 
-function matchGuildRuleTarget(rule: GuildSettingsRule, subject: GuildRuleSubject): GuildRuleMatchedVia | null {
+function matchGuildRuleTarget(rule: CommunitySettingsRule, subject: GuildRuleSubject): GuildRuleMatchedVia | null {
   switch (rule.targetType) {
     case GuildRuleTargetTypes.CHANNEL: {
       if (rule.targetId === subject.channelId) {
@@ -94,7 +94,7 @@ function matchGuildRuleTarget(rule: GuildSettingsRule, subject: GuildRuleSubject
 
 
 // how specific what the rule covers is, null if it doesn't cover the command
-function matchGuildRuleCoverage(rule: GuildSettingsRule, subject: GuildRuleSubject): number | null {
+function matchGuildRuleCoverage(rule: CommunitySettingsRule, subject: GuildRuleSubject): number | null {
   if (rule.command) {
     return (rule.command === subject.commandId) ? 2 : null;
   }
@@ -112,7 +112,7 @@ function matchGuildRuleCoverage(rule: GuildSettingsRule, subject: GuildRuleSubje
  * Rules the owner/admins bypass are skipped for them.
  */
 export function resolveGuildRule(
-  settings: GuildSettings,
+  settings: CommunitySettings,
   action: GuildRuleActions,
   subject: GuildRuleSubject,
 ): GuildRuleMatch | null {
@@ -299,7 +299,7 @@ function describeGuildRuleTargetName(
 // "Block **Fun** in #general", "Allow everything for @Mods"
 export function describeGuildRule(
   translate: Translator['translate'],
-  rule: GuildSettingsRule,
+  rule: CommunitySettingsRule,
   options: GuildRuleDescribeOptions = {},
 ): string {
   const covers = describeGuildRuleCoverage(translate, rule, options);

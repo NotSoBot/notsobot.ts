@@ -3,11 +3,11 @@ import { ChannelTypes, Permissions } from 'detritus-client/lib/constants';
 import { Markup } from 'detritus-client/lib/utils';
 
 import { deleteGuildTimedBans, editGuildSettings, putGuildTimedBans, putGuildWarnings } from '../../../api';
-import { GuildSettings, GuildSettingsRule } from '../../../api/structures/guildsettings';
+import { CommunitySettings, CommunitySettingsRule } from '../../../api/structures/communitysettings';
 import { RestResponsesRaw } from '../../../api/types';
 import GuildLoggingListener from '../../../listeners/guildlogging';
 import DecoyStore from '../../../stores/decoys';
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import {
   DateMomentLogFormat,
   EmbedColors,
@@ -57,13 +57,13 @@ const warnedMessages = new Collections.BaseCollection<string, boolean>({expire: 
 // category), then its parent's parent, then the server-wide one. For AutoMod, the rules for that AutoMod rule or for any
 // of them, the AutoMod rule's own goes first wherever they're both set
 export function resolveGuildWarningAuto(
-  settings: GuildSettings,
+  settings: CommunitySettings,
   trigger: GuildWarningAutoTriggers,
   channel: Structures.Channel | null,
   channelId: string | null,
   automodRuleId: string | null = null,
 ): RestResponsesRaw.GuildWarningAuto | null {
-  const rules = ((settings.settings) ? settings.settings.warningsAuto : []).filter((rule) => {
+  const rules = (settings.warningsAuto || []).filter((rule) => {
     return rule.trigger === trigger && (!rule.automod_rule_id || rule.automod_rule_id === automodRuleId);
   });
   if (!rules.length) {
@@ -225,11 +225,11 @@ async function deleteMessages(messages: Array<Structures.Message>): Promise<void
 
 
 export function isGuildWarningAutoExempt(
-  settings: GuildSettings,
+  settings: CommunitySettings,
   rule: RestResponsesRaw.GuildWarningAuto,
   member: Structures.Member,
 ): boolean {
-  const serverExempt = (settings.settings) ? settings.settings.warningsAutoExempt : null;
+  const serverExempt = settings.warningsAutoExempt;
   return matchesGuildWarningAutoExempt(member, serverExempt) || matchesGuildWarningAutoExempt(member, rule.exempt);
 }
 
@@ -425,7 +425,7 @@ export async function createMessage(
   args: CommandArgs = {},
 ) {
   const translator = await getTranslator(context);
-  const settings = await GuildSettingsStore.getOrFetch(context, context.guildId!);
+  const settings = await CommunitySettingsStore.getOrFetch(context, context.guildId!);
   if (!settings) {
     return displayReply(context, {description: `${StatusEmojis.WARNING} ${translator.translate('settings_server_set_warnings.error_fetching')}`, ephemeral: true});
   }
@@ -433,9 +433,9 @@ export async function createMessage(
     color: EmbedColors.DEFAULT,
     description: formatGuildWarningsAuto(
       translator,
-      settings.settings.warningsAuto || [],
-      settings.settings.warningsAutoExempt,
-      await fetchNamesIfNeeded(context, settings.settings.warningsAuto || []),
+      settings.warningsAuto || [],
+      settings.warningsAutoExempt,
+      await fetchNamesIfNeeded(context, settings.warningsAuto || []),
     ),
     ephemeral: true,
   });
@@ -507,7 +507,7 @@ export async function createSetMessage(
   const { language, translate } = translator;
   const reply = (text: string) => displayReply(context, {description: `${StatusEmojis.WARNING} ${text}`, ephemeral: true});
 
-  const settings = await GuildSettingsStore.getOrFetch(context, context.guildId!);
+  const settings = await CommunitySettingsStore.getOrFetch(context, context.guildId!);
   if (!settings) {
     return reply(translate('settings_server_set_warnings.error_fetching'));
   }
@@ -517,7 +517,7 @@ export async function createSetMessage(
   const isSame = (rule: RestResponsesRaw.GuildWarningAuto) => {
     return rule.trigger === args.trigger && rule.channel_id === channelId && (rule.automod_rule_id || null) === automodRuleId;
   };
-  const rules = settings.settings.warningsAuto || [];
+  const rules = settings.warningsAuto || [];
   const others = rules.filter((rule) => !isSame(rule));
 
   let rule: RestResponsesRaw.GuildWarningAuto | null = null;
@@ -561,7 +561,7 @@ export async function createSetMessage(
     };
   }
 
-  const { settings: updated } = await editGuildSettings(context, context.guildId!, {
+  const updated = await editGuildSettings(context, context.guildId!, {
     warningsAuto: (rule) ? [...others, rule] : others,
   });
   const names = await fetchNamesIfNeeded(context, [...(updated.warningsAuto || []), ...rules]);
@@ -610,7 +610,7 @@ export async function createExemptMessage(
   const { language, translate } = translator;
   const reply = (text: string) => displayReply(context, {description: `${StatusEmojis.WARNING} ${text}`, ephemeral: true});
 
-  const settings = await GuildSettingsStore.getOrFetch(context, context.guildId!);
+  const settings = await CommunitySettingsStore.getOrFetch(context, context.guildId!);
   if (!settings) {
     return reply(translate('settings_server_set_warnings.error_fetching'));
   }
@@ -618,8 +618,8 @@ export async function createExemptMessage(
     return displayReply(context, {
       color: EmbedColors.DEFAULT,
       description: [
-        (settings.settings.warningsAutoExempt) ? translate('moderation_autowarn.exempt_server', {
-          exempt: formatGuildWarningAutoExempt(translator, settings.settings.warningsAutoExempt),
+        (settings.warningsAutoExempt) ? translate('moderation_autowarn.exempt_server', {
+          exempt: formatGuildWarningAutoExempt(translator, settings.warningsAutoExempt),
         }) : translate('moderation_autowarn.exempt_server_none'),
         `-# ${translate('moderation_autowarn.exempt_note')}`,
       ].join('\n'),
@@ -630,8 +630,8 @@ export async function createExemptMessage(
     return reply(translate('moderation_autowarn.too_many_roles', {max: MAX_GUILD_WARNINGS_AUTO_EXEMPT_ROLES.toLocaleString(language)}));
   }
 
-  const exempt = (args.clear) ? null : createGuildWarningAutoExempt(settings.settings.warningsAutoExempt, args.roles, args.permissions);
-  const { settings: updated } = await editGuildSettings(context, context.guildId!, {warningsAutoExempt: exempt});
+  const exempt = (args.clear) ? null : createGuildWarningAutoExempt(settings.warningsAutoExempt, args.roles, args.permissions);
+  const updated = await editGuildSettings(context, context.guildId!, {warningsAutoExempt: exempt});
   return displayReply(context, {
     color: EmbedColors.DEFAULT,
     description: [
@@ -667,7 +667,7 @@ export interface AutoWarnOptions {
   // false: the ladder step comes back in the result without being done, the caller does it (the decoy turns it into
   // its own ban or softban)
   runStep?: boolean,
-  settings: GuildSettings,
+  settings: CommunitySettings,
 }
 
 export interface AutoWarnResult {
@@ -738,7 +738,7 @@ export async function runAutoWarn(
   const audit = await getGuildTranslator(languageContext);
   let dmSent = false;
   // before the step, a kick or ban would stop them getting it
-  if ((options.settings.settings.moderationDmDisabled & GuildModerationDmFlags.AUTOWARN) !== GuildModerationDmFlags.AUTOWARN) {
+  if ((options.settings.moderationDmDisabled & GuildModerationDmFlags.AUTOWARN) !== GuildModerationDmFlags.AUTOWARN) {
     try {
       const dm = await getTranslatorForUser(languageContext, member.id);
       const details = [
@@ -876,7 +876,7 @@ export function createAutoWarnReason(
   details: {
     automodRule?: string,
     // the server's rule that blocked the command, and the server for its channel/role/user's name
-    blockedBy?: GuildSettingsRule | null,
+    blockedBy?: CommunitySettingsRule | null,
     command?: string,
     // decoy: the channel's name, plain since it goes in their dm's codeblock and the audit log
     decoyChannelName?: string,

@@ -21,7 +21,7 @@ export async function createMessage(
 ) {
   const { language, translate, translateMaybe } = await getTranslator(context);
 
-  const oldSettings = await UserSettingsStore.getOrFetch(context, context.userId);
+  const oldSettings = await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
 
   let text: string;
   if (args.quality || args.clear) {
@@ -39,7 +39,6 @@ export async function createMessage(
       const settings = await editUserSettings(context, context.userId, {
         downloadQuality: args.quality,
       });
-      UserSettingsStore.insert(context.userId, settings);
 
       if (settings.download_quality) {
         text = translate('settings_set_download_quality.ok_set_your_download_quality_preference_to', {download_quality: Markup.bold(settings.download_quality)});

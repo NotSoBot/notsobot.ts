@@ -35,7 +35,7 @@ export async function createMessage(context: Command.Context | Interaction.Inter
           count: item.plays.toLocaleString(language),
           duration: (duration) ? formatTime(duration * item.plays) : '?',
         }) : null,
-        `<@${item.user_id}>`,
+        (item.discord_id) ? `<@${item.discord_id}>` : item.user_id,
         `<t:${Math.floor(item.played / 1000)}:R>`,
       ], true),
     ]);

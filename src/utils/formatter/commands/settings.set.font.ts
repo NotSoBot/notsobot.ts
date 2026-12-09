@@ -28,7 +28,7 @@ export async function createMessage(
 ) {
   const { translate } = await getTranslator(context);
 
-  const oldSettings = await UserSettingsStore.getOrFetch(context, context.userId);
+  const oldSettings = await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
 
   let text: string;
   if (args.font || args.clear) {
@@ -41,7 +41,6 @@ export async function createMessage(
       }
     } else {
       const settings = await editUserSettings(context, context.userId, {mediaFont: font});
-      UserSettingsStore.insert(context.userId, settings);
       if (settings.media_font) {
         text = translate('settings_set_font.set', {font: formatMediaFont(settings.media_font)});
       } else {

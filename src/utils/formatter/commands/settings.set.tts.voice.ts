@@ -1,6 +1,7 @@
 import { Command, Interaction } from 'detritus-client';
 import { Markup } from 'detritus-client/lib/utils';
 
+import UserStore from '../../../stores/users';
 import UserSettingsStore from '../../../stores/usersettings';
 import { getTranslator } from '../../i18n';
 
@@ -22,7 +23,11 @@ export interface CommandArgs {
 // their cloned voices (anyone can clone now), a failed fetch just leaves the built-in ones
 async function fetchVoicesSafe(context: Command.Context | Interaction.InteractionContext): Promise<Array<{id: string, name: string}>> {
   try {
-    return (await fetchUserVoices(context, context.userId)).voices;
+    const user = await UserStore.getOrFetch(context, context.userId);
+    if (!user) {
+      return [];
+    }
+    return (await fetchUserVoices(context, user.id)).voices;
   } catch(error) {
     return [];
   }
@@ -63,7 +68,7 @@ export async function createMessage(
   const { translate } = await getTranslator(context);
 
   const [ oldSettings, voices ] = await Promise.all([
-    UserSettingsStore.getOrFetch(context, context.userId),
+    UserSettingsStore.getOrFetchByDiscordId(context, context.userId),
     fetchVoicesSafe(context),
   ]);
 
@@ -85,7 +90,6 @@ export async function createMessage(
       }
     } else {
       const settings = await editUserSettings(context, context.userId, {ttsVoice: voice});
-      UserSettingsStore.insert(context.userId, settings);
 
       if (settings.tts_voice) {
         text = translate('settings_set_tts_voice.ok_set_your_tts_voice_to', {voice: Markup.bold(voiceToText(settings.tts_voice, voices))});

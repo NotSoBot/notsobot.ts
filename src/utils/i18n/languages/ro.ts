@@ -3195,8 +3195,11 @@ export const Romanian: Translations = Object.freeze({
 
   'api_errors.bots_cannot_use_endpoint': 'Boții nu pot folosi acest endpoint.',
   'api_errors.code_execution_failed': 'Execuția codului a eșuat.',
+  'api_errors.code_execution_failed_language': 'Execuția codului {language} a eșuat.',
   'api_errors.code_execution_timeout': 'Rularea codului a durat prea mult.',
+  'api_errors.code_execution_timeout_language': 'Rularea codului {language} a durat prea mult.',
   'api_errors.code_execution_timeout_max_seconds': 'Codul a rulat mai mult decât limita sa de {seconds} s.',
+  'api_errors.code_execution_timeout_language_max_seconds': 'Codul {language} a rulat mai mult decât limita sa de {seconds} s.',
   'api_errors.content_vision_failed': 'N-am reușit să analizez imaginea.',
   'api_errors.discord_api_error': 'Eroare API Discord.',
   'api_errors.discord_fetch_failed': 'N-am reușit să preiau datele de la Discord.',

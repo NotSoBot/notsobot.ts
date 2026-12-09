@@ -1,8 +1,7 @@
 import { Command, Interaction } from 'detritus-client';
 
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import { editGuildSettings } from '../../../api';
-import { GuildSettingsChild } from '../../../api/structures/guildsettings';
 import { BAN_CLEAN_MAX, StatusEmojis } from '../../../constants';
 import { Translator, getTranslator } from '../../i18n';
 import { Parameters, displayReply, formatDuration } from '../../../utils';
@@ -27,7 +26,7 @@ export function cleanParser(value: string, context: Command.Context | Interactio
   return Parameters.secondsWithOptions({float: false})(text, context);
 }
 
-export function formatBanClean(translator: Translator, settings: GuildSettingsChild): string {
+export function formatBanClean(translator: Translator, settings: {banClean: number}): string {
   const { language, translate } = translator;
   if (settings.banClean) {
     return translate('settings_server_moderation.ban_clean', {duration: formatDuration(settings.banClean * 1000, language)});
@@ -44,11 +43,11 @@ export async function createMessage(
   const { language, translate } = translator;
 
   if (args.clean === undefined || args.clean === null) {
-    const guildSettings = await GuildSettingsStore.getOrFetch(context, context.guildId!);
+    const guildSettings = await CommunitySettingsStore.getOrFetch(context, context.guildId!);
     if (!guildSettings) {
       return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('settings_server_set_warnings.error_fetching')}`, ephemeral: true});
     }
-    const text = [translate('settings_server_moderation.current'), `-> ${formatBanClean(translator, guildSettings.settings)}`].join('\n');
+    const text = [translate('settings_server_moderation.current'), `-> ${formatBanClean(translator, guildSettings)}`].join('\n');
     return displayReply(context, {description: text, ephemeral: true});
   }
 
@@ -58,7 +57,7 @@ export async function createMessage(
       ephemeral: true,
     });
   }
-  const { settings } = await editGuildSettings(context, context.guildId!, {banClean: args.clean});
-  const text = [translate('settings_server_moderation.updated'), `-> ${formatBanClean(translator, settings)}`].join('\n');
+  const updated = await editGuildSettings(context, context.guildId!, {banClean: args.clean});
+  const text = [translate('settings_server_moderation.updated'), `-> ${formatBanClean(translator, updated)}`].join('\n');
   return displayReply(context, {description: text, ephemeral: true});
 }

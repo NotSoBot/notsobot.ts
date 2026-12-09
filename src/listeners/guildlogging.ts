@@ -12,7 +12,7 @@ import { Components, Embed } from 'detritus-client/lib/utils';
 import { RequestTypes } from 'detritus-client-rest';
 import { EventSubscription, Timers } from 'detritus-utils';
 
-import type { GuildSettingsLogger } from '../api/structures/guildsettings';
+import type { CommunitySettingsLogger } from '../api/structures/communitysettings';
 import {
   EmbedBrands,
   GuildLoggerFlags,
@@ -22,7 +22,7 @@ import {
 } from '../constants';
 import { ApiEventsSpewer } from '../apievents';
 import { log } from '../log';
-import GuildSettingsStore from '../stores/guildsettings';
+import CommunitySettingsStore from '../stores/communitysettings';
 import UserAvatarDecorationStore, { UserAvatarDecorationStored } from '../stores/useravatardecorations';
 import { RedisPayloads } from '../types';
 import { Languages, languageFromLocale } from '../utils/i18n';
@@ -63,7 +63,7 @@ export interface GuildLogFlushRound {
 
 export interface GuildLogSend {
   attempts: number,
-  logger: GuildSettingsLogger,
+  logger: CommunitySettingsLogger,
   payload: RequestTypes.ExecuteWebhook,
   settled: boolean,
 }
@@ -157,7 +157,7 @@ class GuildLoggingListener extends Listener {
 
   async execute(
     shard: ShardClient,
-    logger: GuildSettingsLogger,
+    logger: CommunitySettingsLogger,
     options: RequestTypes.ExecuteWebhook | string = {},
   ) {
     if (!logger.webhookId || !logger.webhookToken) {
@@ -288,14 +288,14 @@ class GuildLoggingListener extends Listener {
       }
 
       try {
-        const settings = await GuildSettingsStore.getOrFetch({client: shard}, guildId);
+        const settings = await CommunitySettingsStore.getOrFetch({client: shard}, guildId);
         if (isAbandoned()) {
           return;
         }
         if (settings) {
           storage.settingsRetries = 0;
           const promises: Array<Promise<any>> = [];
-          const send = (logger: GuildSettingsLogger, payload: RequestTypes.ExecuteWebhook, attempts: number = 0) => {
+          const send = (logger: CommunitySettingsLogger, payload: RequestTypes.ExecuteWebhook, attempts: number = 0) => {
             const item: GuildLogSend = {attempts, logger, payload, settled: false};
             if (round) {
               round.sends.push(item);
@@ -472,7 +472,7 @@ class GuildLoggingListener extends Listener {
     event: GuildLoggingEventItem,
   ): Promise<void> {
     const { guildId } = event;
-    const settings = await GuildSettingsStore.getOrFetch({client: shard}, guildId);
+    const settings = await CommunitySettingsStore.getOrFetch({client: shard}, guildId);
     if (!settings || settings.isBlocked) {
       return;
     }
@@ -573,7 +573,7 @@ class GuildLoggingListener extends Listener {
   // if the server has a logger of this type, checked before downloading images for an event (avatars, role icons): it
   // used to download them for every change, almost no server logs them. `tryAdd` loads the same settings anyway
   async hasLogger(shard: ShardClient, guildId: string, type: GuildLoggerTypes): Promise<boolean> {
-    const settings = await GuildSettingsStore.getOrFetch({client: shard}, guildId);
+    const settings = await CommunitySettingsStore.getOrFetch({client: shard}, guildId);
     return !!settings && !settings.isBlocked && settings.loggers.some((logger) => logger.type === type);
   }
 
@@ -1273,7 +1273,7 @@ export function getEventIgnoreTargets(shard: ShardClient, event: GuildLoggingEve
 }
 
 
-export function isEventIgnoredByLogger(logger: GuildSettingsLogger, event: GuildLoggingEventItem): boolean {
+export function isEventIgnoredByLogger(logger: CommunitySettingsLogger, event: GuildLoggingEventItem): boolean {
   const targets = event.ignoreTargets;
   if (!logger.ignoredIds.length || !targets || !targets.length) {
     return false;

@@ -2,9 +2,10 @@ import { Command, Interaction } from 'detritus-client';
 import { Markup } from 'detritus-client/lib/utils';
 
 import GuildMetadataStore from '../../../stores/guildmetadata';
+import UserStore from '../../../stores/users';
 import { getTranslator } from '../../i18n';
 
-import { fetchUserPremiumServers } from '../../../api';
+import { fetchUserPremiumCommunities } from '../../../api';
 import { RestResponsesRaw } from '../../../api/types';
 import { EmbedColors, StatusEmojis } from '../../../constants';
 import { DisplayPayload, displayDetailsLine, displayReply, displayTimestamp } from '../../../utils';
@@ -35,6 +36,10 @@ export function getServerName(
   return null;
 }
 
+export function getItemDiscordServerId(item: RestResponsesRaw.PremiumServer): null | string {
+  return item.discord_guild_id || item.community?.discord_guild_id || item.guild?.id || null;
+}
+
 export async function createPayload(
   context: Command.Context | Interaction.InteractionContext,
   response: RestResponsesRaw.FetchUserPremiumServers,
@@ -48,12 +53,14 @@ export async function createPayload(
   if (response.items.length) {
     const now = Date.now();
     response.items.forEach((item, index) => {
-      const name = getServerName(context, item.server_id);
-      description.push(`${Markup.bold(String(index + 1))}: ${(name) ? Markup.escape.all(name) : Markup.codestring(item.server_id)}`);
+      const discordServerId = getItemDiscordServerId(item);
+      const name = (discordServerId && getServerName(context, discordServerId)) || item.community?.name || item.guild?.name || null;
+      const displayId = discordServerId || item.community_id;
+      description.push(`${Markup.bold(String(index + 1))}: ${(name) ? Markup.escape.all(name) : Markup.codestring(displayId)}`);
 
       const removableAt = new Date(item.removable_at);
       description.push(displayDetailsLine([
-        (name) ? item.server_id : null,
+        (name) ? displayId : null,
         (1 < item.slots) ? translate('premium_servers.slots', {count: item.slots.toLocaleString(language)}) : null,
         translate('premium_servers.added', {time: displayTimestamp(item.created)}),
         (now < removableAt.getTime()) ? translate('premium_servers.removable', {time: displayTimestamp(removableAt)}) : null,
@@ -79,6 +86,7 @@ export async function createMessage(
   context: Command.Context | Interaction.InteractionContext,
   args: CommandArgs,
 ) {
-  const response = await fetchUserPremiumServers(context, context.userId);
+  const user = await UserStore.getOrFetch(context, context.userId);
+  const response = await fetchUserPremiumCommunities(context, user!.id);
   return displayReply(context, await createPayload(context, response));
 }

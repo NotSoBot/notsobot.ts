@@ -2,7 +2,7 @@ import { Command, CommandClient } from 'detritus-client';
 import { Permissions } from 'detritus-client/lib/constants';
 
 import { CommandCategories, GuildLoggerTypes, StatusEmojis } from '../../../constants';
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import { Formatter, I18n, displayReply } from '../../../utils';
 
 import { BaseCommand } from '../basecommand';
@@ -39,7 +39,7 @@ export default class LoggersCommand extends BaseCommand {
   async run(context: Command.Context, args: Formatter.Commands.ServerLoggers.CommandArgs) {
     const guildId = context.guildId as string;
 
-    const settings = await GuildSettingsStore.getOrFetch(context, guildId);
+    const settings = await CommunitySettingsStore.getOrFetch(context, guildId);
     if (!settings) {
       const { translate } = await I18n.getTranslator(context);
       return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('errors.unknown_lol')}`});

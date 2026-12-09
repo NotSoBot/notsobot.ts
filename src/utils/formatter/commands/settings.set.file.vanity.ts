@@ -21,7 +21,7 @@ export async function createMessage(
 ) {
   const { language, translate, translateMaybe } = await getTranslator(context);
 
-  const oldSettings = await UserSettingsStore.getOrFetch(context, context.userId);
+  const oldSettings = await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
 
   let text: string;
   if (args.vanity || args.clear) {
@@ -39,7 +39,6 @@ export async function createMessage(
       const settings = await editUserSettings(context, context.userId, {
         vanity: args.vanity,
       });
-      UserSettingsStore.insert(context.userId, settings);
 
       if (settings.file_upload_vanity) {
         text = translate('settings_set_file_vanity.ok_set_your_file_upload_vanity_to', {file_upload_vanity: Markup.bold(settings.file_upload_vanity)});

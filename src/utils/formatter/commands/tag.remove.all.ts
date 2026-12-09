@@ -2,10 +2,12 @@ import { Command, Interaction, Structures } from 'detritus-client';
 import { InteractionCallbackTypes, MessageComponentButtonStyles, MessageFlags } from 'detritus-client/lib/constants';
 import { ComponentContext, Components } from 'detritus-client/lib/utils';
 
-import { deleteTagsServer, fetchTagsExport } from '../../../api';
+import { deleteTags, fetchTagsExport } from '../../../api';
 import { Confirmer } from '../../confirmer';
 import { getTranslator } from '../../i18n';
 import { StatusEmojis } from '../../../constants';
+import CommunitySettingsStore from '../../../stores/communitysettings';
+import UserStore from '../../../stores/users';
 import {
   createUserString,
   displayReply,
@@ -36,8 +38,6 @@ export async function createMessage(
     return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('tag_remove_all.bots_do_not_have_tags')}`});
   }
 
-  const serverId = context.guildId || context.channelId!;
-
   if (!args.user || (args.user && args.user.id !== context.userId)) {
     let hasPermissionsToForceRemove = context.user.isClientOwner;
     if (!hasPermissionsToForceRemove) {
@@ -64,13 +64,24 @@ export async function createMessage(
     filterText = translate('tag_remove_all.out_of_all_of_this_server_s');
   }
 
+  const communityTarget = CommunitySettingsStore.getDiscordCommunityTarget(context);
+  const [community, targetUser] = await Promise.all([
+    (communityTarget) ? CommunitySettingsStore.getOrFetch(context, communityTarget.serverId, {kind: communityTarget.kind}) : Promise.resolve(null),
+    (args.user) ? UserStore.getOrFetch(context, args.user.id, {readOnly: args.user.id !== context.userId}) : Promise.resolve(null),
+  ]);
+  const communityId = community?.id;
+
+  if (args.user && !targetUser) {
+    return displayReply(context, {description: translate('tag_remove_all.this_server_has_no_tags_matching_the')});
+  }
+
   const fetchTagsServerSearchOptions = {
     content: args.content,
     name: args.name,
-    userId: (args.user) ? args.user.id : undefined,
+    userId: targetUser?.id,
   };
 
-  const tags = await fetchTagsServerSearch(context, serverId, fetchTagsServerSearchOptions);
+  const tags = await fetchTagsServerSearch(context, communityId, fetchTagsServerSearchOptions);
   if (tags.length) {
     const confirmer = new Confirmer(context);
     const components = new Components({
@@ -96,7 +107,7 @@ export async function createMessage(
         }
 
         return confirmer.run(ctx, async () => {
-          const { count } = await deleteTagsServer(context, serverId, fetchTagsServerSearchOptions);
+          const { count } = await deleteTags(context, {...fetchTagsServerSearchOptions, communityId});
           await displayReply(context, {
             description: translate('tag_remove_all.ok_successfully_removed_tags', {count: count.toLocaleString(language), filterText: filterText}),
           }, {replyTo: ctx});
@@ -138,7 +149,7 @@ export async function createMessage(
         // the api builds and signs the export (so it can be imported later), that can take longer than discord waits
         // ephemeral like the cached reply above, the first press used to post every user's tags in the channel
         await ctx.respond(InteractionCallbackTypes.DEFERRED_CHANNEL_MESSAGE_WITH_SOURCE, {flags: MessageFlags.EPHEMERAL});
-        const response = await fetchTagsExport(context, serverId, fetchTagsServerSearchOptions);
+        const response = await fetchTagsExport(context, {...fetchTagsServerSearchOptions, communityId});
         exportedTagsFile = {filename: response.filename, value: JSON.stringify(response.export)};
         return ctx.editOrRespond(renderEphemeralDisplay(ctx, {translate}, {description: content, files: [exportedTagsFile]}));
       },

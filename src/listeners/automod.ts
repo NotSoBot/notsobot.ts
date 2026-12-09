@@ -5,7 +5,7 @@ import { EventSubscription } from 'detritus-utils';
 import { ApiEventsSpewer } from '../apievents';
 import { GuildWarningAutoTriggers } from '../constants';
 import { log } from '../log';
-import GuildSettingsStore from '../stores/guildsettings';
+import CommunitySettingsStore from '../stores/communitysettings';
 import { Formatter, I18n } from '../utils';
 
 import { Listener } from './listener';
@@ -39,7 +39,7 @@ class AutomodListener extends Listener {
         }
         const context = {client: shard, guild, guildId, me: guild.me, rest: shard.rest};
         try {
-          const settings = await GuildSettingsStore.getOrFetch(context, guildId);
+          const settings = await CommunitySettingsStore.getOrFetch(context, guildId);
           if (!settings) {
             return;
           }

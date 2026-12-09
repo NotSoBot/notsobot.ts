@@ -3,12 +3,10 @@ import { InteractionCallbackTypes, MessageFlags } from 'detritus-client/lib/cons
 import { Markup, ComponentContext } from 'detritus-client/lib/utils';
 
 import { acknowledgeUserWarnings } from '../api';
-import type { GuildSettings } from '../api/structures/guildsettings';
-import type { ServerSettings } from '../api/structures/serversettings';
+import type { CommunitySettings } from '../api/structures/communitysettings';
 import type { UserFull } from '../api/structures/user';
 import { GuildRuleActions } from '../constants';
-import GuildSettingsStore from '../stores/guildsettings';
-import ServerSettingsStore from '../stores/serversettings';
+import CommunitySettingsStore from '../stores/communitysettings';
 import UserStore from '../stores/users';
 
 // a cycle (the formatter imports utils), only read at runtime
@@ -29,7 +27,7 @@ export function blockedUserMessage(translate: Translator['translate'], user: Use
   return message + displayBlockedUntil(translate, user.blockedUntil);
 }
 
-export function blockedGuildMessage(translate: Translator['translate'], settings: GuildSettings): string {
+export function blockedGuildMessage(translate: Translator['translate'], settings: CommunitySettings): string {
   let message = translate('blocked.server');
   if (settings.blockedReason) {
     message = `${message} (${translate('logger.reason')}: \`${Markup.codestring(settings.blockedReason)}\`)`;
@@ -37,7 +35,7 @@ export function blockedGuildMessage(translate: Translator['translate'], settings
   return message + displayBlockedUntil(translate, settings.blockedUntil);
 }
 
-export function blockedServerMessage(translate: Translator['translate'], settings: ServerSettings): string {
+export function blockedServerMessage(translate: Translator['translate'], settings: CommunitySettings): string {
   let message = translate('blocked.server');
   if (settings.blockedReason) {
     message = `${message} (${translate('logger.reason')}: \`${Markup.codestring(settings.blockedReason)}\`)`;
@@ -47,7 +45,7 @@ export function blockedServerMessage(translate: Translator['translate'], setting
 
 
 // the server's own rule (ACCESS) against `commandId` for whoever pressed, in the channel the button is in
-function blockingRule(context: ComponentContext | Interaction.InteractionContext, settings: GuildSettings, commandId: string) {
+function blockingRule(context: ComponentContext | Interaction.InteractionContext, settings: CommunitySettings, commandId: string) {
   const member = context.member || null;
   const match = resolveGuildRule(settings, GuildRuleActions.ACCESS, {
     category: getCommandCategory(context.client.commandClient, commandId),
@@ -85,7 +83,7 @@ export function checkComponentAccess(context: ComponentContext, commandId: strin
     return access;
   }
   const { translate } = getCachedTranslator(context);
-  const user = UserStore.get(context.userId);
+  const user = UserStore.getByDiscordId(context.userId);
   if (user && user.isBlocked) {
     access.blocked = blockedUserMessage(translate, user);
     return access;
@@ -96,14 +94,16 @@ export function checkComponentAccess(context: ComponentContext, commandId: strin
   if (!context.guildId) {
     // a group dm counts as a server (its settings are by the channel)
     const channel = context.channel;
-    const settings = (channel && channel.ownerId && context.channelId) ? ServerSettingsStore.get(context.channelId) : null;
-    if (settings && settings.blocked) {
+    const settings = (channel && channel.ownerId && context.channelId)
+      ? CommunitySettingsStore.getForUpdateByDiscordId(context.channelId)
+      : null;
+    if (settings && settings.isBlocked) {
       access.blocked = blockedServerMessage(translate, settings);
     }
     return access;
   }
   // what's cached, or the last copy known while the api is failing
-  const settings = GuildSettingsStore.getForUpdate(context.guildId);
+  const settings = CommunitySettingsStore.getForUpdateByDiscordId(context.guildId);
   if (!settings) {
     return access;
   }
@@ -131,9 +131,9 @@ export async function isComponentRuleBlocked(
   if (!context.guildId || context.user.isClientOwner) {
     return false;
   }
-  let settings: GuildSettings | null = null;
+  let settings: CommunitySettings | null = null;
   try {
-    settings = await GuildSettingsStore.getOrFetch(context, context.guildId);
+    settings = await CommunitySettingsStore.getOrFetch(context, context.guildId);
   } catch {
     return true;
   }
@@ -158,5 +158,8 @@ export async function answerWarningsPending(
     content: warnings.content,
     flags: MessageFlags.EPHEMERAL,
   });
-  await acknowledgeUserWarnings(context, context.userId, {warningIds: warnings.warningIds}).catch(() => null);
+  const user = UserStore.getByDiscordId(context.userId) || await UserStore.getOrFetch(context, context.userId);
+  if (user) {
+    await acknowledgeUserWarnings(context, user.id, {warningIds: warnings.warningIds}).catch(() => null);
+  }
 }

@@ -1,7 +1,7 @@
 import { Command, Interaction } from 'detritus-client';
 import { Markup } from 'detritus-client/lib/utils';
 
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import UserSettingsStore from '../../../stores/usersettings';
 import { getTranslator, getTranslatorForLanguage, resolveLanguage } from '../../i18n';
 
@@ -23,7 +23,7 @@ export async function createMessage(
 ) {
   let { translate } = await getTranslator(context);
 
-  const oldSettings = await GuildSettingsStore.getOrFetch(context, context.guildId!);
+  const oldSettings = await CommunitySettingsStore.getOrFetch(context, context.guildId!);
 
   let text: string;
   if (args.locale || args.clear) {
@@ -43,7 +43,7 @@ export async function createMessage(
       });
 
       // reply in the language the user now gets, their own setting and discord locale still win over the server's
-      const settings = await UserSettingsStore.getOrFetch(context, context.userId);
+      const settings = await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
       ({ translate } = getTranslatorForLanguage(resolveLanguage(context, settings, guildSettings)));
 
       if (guildSettings.locale) {

@@ -3195,8 +3195,11 @@ export const Swedish: Translations = Object.freeze({
 
   'api_errors.bots_cannot_use_endpoint': 'Botar kan inte använda den här endpointen.',
   'api_errors.code_execution_failed': 'Kodkörningen misslyckades.',
+  'api_errors.code_execution_failed_language': '{language}-kodkörningen misslyckades.',
   'api_errors.code_execution_timeout': 'Koden tog för lång tid att köra.',
+  'api_errors.code_execution_timeout_language': '{language}-koden tog för lång tid att köra.',
   'api_errors.code_execution_timeout_max_seconds': 'Koden körde längre än sin gräns på {seconds} sekunder.',
+  'api_errors.code_execution_timeout_language_max_seconds': '{language}-koden körde längre än sin gräns på {seconds} sekunder.',
   'api_errors.content_vision_failed': 'Kunde inte analysera bilden.',
   'api_errors.discord_api_error': 'Fel i Discords API.',
   'api_errors.discord_fetch_failed': 'Kunde inte hämta data från Discord.',

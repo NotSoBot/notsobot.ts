@@ -1,7 +1,7 @@
 import { Command, Interaction, Structures } from 'detritus-client';
 import { ComponentContext, Markup } from 'detritus-client/lib/utils';
 
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import { DateMomentLogFormat, EmbedColors, GuildModerationDmFlags, StatusEmojis } from '../../../constants';
 import { Translator, getGuildTranslator, getTranslator, getTranslatorForUser } from '../../i18n';
 import { DisplayPayload, DisplayReplyOptions, Parameters, createTimestampMomentFromGuild, displayReply, formatDuration, formatUserTag } from '../../../utils';
@@ -86,7 +86,7 @@ export async function createMessage(
   };
   const audit = await getGuildTranslator(context);
   const reason = createReason(audit);
-  const sendDms = !!context.guild && await GuildSettingsStore.canModerationDm(context, context.guild.id, GuildModerationDmFlags.MUTE);
+  const sendDms = !!context.guild && await CommunitySettingsStore.canModerationDm(context, context.guild.id, GuildModerationDmFlags.MUTE);
 
   const muted: Array<Structures.Member> = [];
   const unable: Array<string> = [];

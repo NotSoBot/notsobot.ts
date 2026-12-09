@@ -8,6 +8,8 @@ import { getTranslator } from '../../i18n';
 import { RestResponsesRaw } from '../../../api/types';
 import { reminderJumpLink } from './reminder.list.me';
 import { EmbedColors } from '../../../constants';
+import CommunitySettingsStore from '../../../stores/communitysettings';
+import UserStore from '../../../stores/users';
 import {
   DisplayPayload,
   Paginator,
@@ -34,11 +36,16 @@ export async function createMessage(
     args.user = context.user;
   }
 
-  const serverId = context.guildId || null;
-  const guildId = serverId || 0;
-  const userId = (args.user) ? args.user.id : undefined;
+  const communityTarget = CommunitySettingsStore.getDiscordCommunityTarget(context);
+  const [community, targetUser] = await Promise.all([
+    (communityTarget) ? CommunitySettingsStore.getOrFetch(context, communityTarget.serverId, {kind: communityTarget.kind}) : Promise.resolve(null),
+    (args.user) ? UserStore.getOrFetch(context, args.user.id, {readOnly: args.user.id !== context.userId}) : Promise.resolve(null),
+  ]);
+  const communityId = community?.id || 0;
 
-  const result = await fetchReminders(context, {guildId, userId});
+  const result = (args.user && !targetUser)
+    ? {count: 0, reminders: []}
+    : await fetchReminders(context, {communityId, userId: targetUser?.id});
   const results = result.reminders.reverse();
 
   const pages = chunkArray<RestResponsesRaw.Reminder>(results, RESULTS_PER_PAGE);
@@ -91,12 +98,15 @@ export async function createMessage(
             let text = `${Markup.bold(String(i + 1 + ((pageNumber - 1) * RESULTS_PER_PAGE)))}: ${timestamp}`;
             if (!args.user) {
               let noun: string;
-              if (context.users.has(reminder.user.id)) {
-                const user = context.users.get(reminder.user.id)!;
-                noun = createUserString(reminder.user.id, user);
-              } else {
+              const discordId = reminder.user.discord_id;
+              if (discordId && context.users.has(discordId)) {
+                const user = context.users.get(discordId)!;
+                noun = createUserString(discordId, user);
+              } else if (discordId) {
                 const name = `${reminder.user.username}#${reminder.user.discriminator}`;
-                noun = createUserString(reminder.user.id, null, name);
+                noun = createUserString(discordId, null, name);
+              } else {
+                noun = Markup.escape.all(reminder.user.username);
               }
               text = translate('reminder_list_server.by_id', {noun: noun, position: reminder.position, text: text});
             }

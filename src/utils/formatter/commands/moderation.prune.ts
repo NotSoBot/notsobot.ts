@@ -11,7 +11,7 @@ import { ComponentContext, Components, InteractionModalContext, Markup, Snowflak
 import { EventSubscription, Timers } from 'detritus-utils';
 
 import { formatPermissions, replyWarning } from '../../../commands/errors';
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import ServerExecutionsStore from '../../../stores/serverexecutions';
 import { Confirmer } from '../../confirmer';
 import { I18n, displayDetail, displayDetailsLine, displayReply, formatUserForAuditLog } from '../../../utils';
@@ -636,7 +636,7 @@ export async function getCommandPrefixes(
     return [];
   }
   const prefixes: Array<string> = Array.from(commandClient.prefixes.mention);
-  const settings = (context.guildId) ? await GuildSettingsStore.getOrFetch(context, context.guildId) : null;
+  const settings = (context.guildId) ? await CommunitySettingsStore.getOrFetch(context, context.guildId) : null;
   if (settings && settings.prefixes.length) {
     prefixes.push(...settings.prefixes.map(({prefix}) => prefix));
   } else {

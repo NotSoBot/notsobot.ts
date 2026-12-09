@@ -48,12 +48,15 @@ export async function createMessage(
   const typeLabel = (report: Report) => {
     switch (report.type) {
       case ReportTypes.BUG: return translate('report_list.type_bug');
-      case ReportTypes.USER: return translate('report_list.type_user', {target: `<@${report.target_id}>`});
-      case ReportTypes.SERVER: return translate('report_list.type_server', {target: Markup.codestring(report.target_id || '')});
+      case ReportTypes.USER: {
+        const target = (report.platform_user_id) ? `<@${report.platform_user_id}>` : Markup.codestring(report.target_id || '');
+        return translate('report_list.type_user', {target});
+      };
+      case ReportTypes.SERVER: return translate('report_list.type_server', {target: Markup.codestring(report.platform_community_id || report.target_id || '')});
       case ReportTypes.MESSAGE: {
         // message reports store the reported message, not where the report was sent from
         const target = (report.channel_id && report.message_id)
-          ? Endpoints.Routes.URL + Endpoints.Routes.MESSAGE(report.guild_id, report.channel_id, report.message_id)
+          ? Endpoints.Routes.URL + Endpoints.Routes.MESSAGE(report.platform_community_id, report.channel_id, report.message_id)
           : Markup.codestring(report.message_id || '');
         return translate('report_list.type_message', {target});
       };

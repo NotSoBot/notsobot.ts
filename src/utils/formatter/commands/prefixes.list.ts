@@ -2,10 +2,10 @@ import { Collections, Command, Interaction } from 'detritus-client';
 import { MarkupTimestampStyles } from 'detritus-client/lib/constants';
 import { Markup } from 'detritus-client/lib/utils';
 
-import { GuildSettingsPrefix } from '../../../api/structures/guildsettings';
+import { CommunitySettingsPrefix } from '../../../api/structures/communitysettings';
 import { getCachedTranslator, getTranslator } from '../../i18n';
 import { EmbedColors } from '../../../constants';
-import GuildSettingsStore from '../../../stores/guildsettings';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import { DisplayPayload, displayReply } from '../../tools';
 
 
@@ -13,7 +13,7 @@ export const COMMAND_ID = 'server.prefixes.list';
 
 export function formatPrefixes(
   context: Command.Context | Interaction.InteractionContext,
-  prefixes: Collections.BaseCollection<string, GuildSettingsPrefix>,
+  prefixes: Collections.BaseCollection<string, CommunitySettingsPrefix>,
   payload: DisplayPayload = {},
 ): DisplayPayload {
   const { translate } = getCachedTranslator(context);
@@ -56,7 +56,7 @@ export async function createMessage(
   payload.color = EmbedColors.DEFAULT;
   payload.title = translate('prefixes_list.showing_prefixes');
 
-  const settings = await GuildSettingsStore.getOrFetch(context, guildId);
+  const settings = await CommunitySettingsStore.getOrFetch(context, guildId);
   if (settings) {
     formatPrefixes(context, settings.prefixes, payload);
   }

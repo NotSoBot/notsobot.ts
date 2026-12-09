@@ -1,6 +1,7 @@
 import { Command, Interaction } from 'detritus-client';
 import { Markup } from 'detritus-client/lib/utils';
 
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import SavedFontsStore from '../../../stores/savedfonts';
 import { Translator, getTranslator } from '../../i18n';
 
@@ -31,7 +32,7 @@ export async function fetchScopedFonts(
   context: Command.Context | Interaction.InteractionContext,
   translator: Translator,
   server?: boolean,
-): Promise<null | {fonts: RestResponsesRaw.SavedFonts | null, guildId?: string}> {
+): Promise<null | {communityId?: string, fonts: RestResponsesRaw.SavedFonts | null, guildId?: string}> {
   const { translate } = translator;
   if (server) {
     if (!context.guildId) {
@@ -45,8 +46,11 @@ export async function fetchScopedFonts(
     }
   }
 
+  const community = (server) ? await CommunitySettingsStore.getOrFetch(context, context.guildId!) : null;
+  const communityId = community?.id;
+
   // fresh, someone else (or the dashboard) could have changed them since they were cached
-  const payload = await fetchSavedFonts(context);
+  const payload = await fetchSavedFonts(context, {communityId});
   if (payload.user) {
     SavedFontsStore.insert(context, payload.user);
   }
@@ -54,7 +58,7 @@ export async function fetchScopedFonts(
     SavedFontsStore.insert(context, payload.guild, context.guildId);
   }
   if (server) {
-    return {fonts: payload.guild, guildId: context.guildId!};
+    return {communityId, fonts: payload.guild, guildId: context.guildId!};
   }
   return {fonts: payload.user};
 }
@@ -73,7 +77,8 @@ export async function createMessage(
     return displayReply(context, {description: translate('fonts.server_only'), ephemeral: true});
   }
 
-  const payload = await fetchSavedFonts(context);
+  const community = (args.server && context.guildId) ? await CommunitySettingsStore.getOrFetch(context, context.guildId) : null;
+  const payload = await fetchSavedFonts(context, {communityId: community?.id});
   if (payload.user) {
     SavedFontsStore.insert(context, payload.user);
   }

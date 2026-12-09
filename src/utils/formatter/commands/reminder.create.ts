@@ -7,6 +7,7 @@ import { createReminder, editReminder } from '../../../api';
 import { getTranslator } from '../../i18n';
 import { ONE_DAY } from '../../../constants';
 import { ReminderInterval } from '../../../listeners';
+import CommunitySettingsStore from '../../../stores/communitysettings';
 import { Parameters, displayReply } from '../../../utils';
 
 
@@ -23,11 +24,16 @@ export async function createMessage(
   const { language, translate } = await getTranslator(context);
   const isFromInteraction = (context instanceof Interaction.InteractionContext);
 
+  const communityTarget = CommunitySettingsStore.getDiscordCommunityTarget(context);
+  const community = (communityTarget)
+    ? await CommunitySettingsStore.getOrFetch(context, communityTarget.serverId, {kind: communityTarget.kind})
+    : null;
+
   const { result } = args;
   const reminder = await createReminder(context, {
     channelId: context.channelId,
+    communityId: community?.id,
     content: result.content,
-    guildId: context.guildId,
     messageId: (context instanceof Command.Context) ? context.messageId : null,
     timestampEnd: (result.end) ? result.end.getTime() : undefined,
     timestampStart: result.start.getTime(),

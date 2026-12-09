@@ -23,7 +23,7 @@ export async function createMessage(
 
   let text: string = translate('settings_set_fallbacks_media_image.unknown_error_sorry');
   if (args.fallback === undefined) {
-    const settings = await UserSettingsStore.getOrFetch(context, context.userId);
+    const settings = await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
     if (settings) {
       switch (settings.fallbacks_media_image) {
         case UserSettingsFallbacksMediaImageTypes.SEARCH_GOOGLE_IMAGES: {

@@ -530,9 +530,9 @@ async function canAnnounce(context: LaunchContext, surface: EditorLaunchSurface)
   }
   // their reply setting: the launch already answered, so waiting on the api here costs nothing (a button never loaded
   // it, a launch command's checks may not have had the time). not known means not posted, the message carries their name
-  let settings: Awaited<ReturnType<typeof UserSettingsStore.getOrFetch>> = null;
+  let settings: Awaited<ReturnType<typeof UserSettingsStore.getOrFetchByDiscordId>> = null;
   try {
-    settings = await UserSettingsStore.getOrFetch(context, context.userId);
+    settings = await UserSettingsStore.getOrFetchByDiscordId(context, context.userId);
   } catch {
     return false;
   }

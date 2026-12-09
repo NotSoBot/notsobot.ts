@@ -7,6 +7,7 @@ import { getTranslator } from '../../i18n';
 
 import { deleteUserLLMMemories } from '../../../api';
 import { EmbedColors } from '../../../constants';
+import UserStore from '../../../stores/users';
 import { DisplayPayload, displayReply } from '../../../utils';
 
 
@@ -40,7 +41,11 @@ export async function createMessage(
       }
       return confirmer.run(ctx, async () => {
         try {
-          const response = await deleteUserLLMMemories(context, context.userId);
+          const user = await UserStore.getOrFetch(context, context.userId);
+          if (!user) {
+            throw new Error('Unknown user');
+          }
+          const response = await deleteUserLLMMemories(context, user.id);
           payload.color = EmbedColors.LOG_CREATION;
           payload.title = translate('settings_ai_memory.cleared', {count: response.count.toLocaleString(language)});
         } catch(error) {

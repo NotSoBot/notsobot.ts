@@ -76,11 +76,92 @@ export const Api = Object.freeze({
   COMMANDS:
     '/commands',
   COMMANDS_RESPONSES:
-    '/commands/responses',
+    '/platforms/discord/commands/responses',
   COMMANDS_RESPONSE_EXTRA:
-    '/commands/responses/:triggerId/extra',
+    '/platforms/discord/commands/responses/:triggerId/extra',
   COMMANDS_USAGE:
     '/commands/usage',
+
+  COMMUNITIES_PLATFORM:
+    '/communities/platforms/:platform/:platformServerId',
+  COMMUNITY:
+    '/communities/:communityId',
+  COMMUNITY_DISCORD:
+    '/communities/:communityId/discord',
+  COMMUNITY_DISCORD_LOGGERS:
+    '/communities/:communityId/discord/loggers',
+  COMMUNITY_DISCORD_LOGGERS_DELETE:
+    '/communities/:communityId/discord/loggers/delete',
+  COMMUNITY_DISCORD_MUSIC_QUEUE:
+    '/communities/:communityId/discord/music/queue',
+  COMMUNITY_DISCORD_MUSIC_QUEUE_BATCH:
+    '/communities/:communityId/discord/music/queue/batch',
+  COMMUNITY_DISCORD_MUSIC_QUEUE_HISTORY:
+    '/communities/:communityId/discord/music/queue/history',
+  COMMUNITY_DISCORD_MUSIC_QUEUE_POSITION:
+    '/communities/:communityId/discord/music/queue/position/:itemId',
+  COMMUNITY_DISCORD_MUSIC_QUEUE_POSITIONS:
+    '/communities/:communityId/discord/music/queue/position',
+  COMMUNITY_DISCORD_MUSIC_QUEUE_STATS:
+    '/communities/:communityId/discord/music/queue/stats',
+  COMMUNITY_DISCORD_MUSIC_SOUND:
+    '/communities/:communityId/discord/music/sound',
+  COMMUNITY_DISCORD_PREFIXES:
+    '/communities/:communityId/discord/prefixes',
+  COMMUNITY_DISCORD_PREFIXES_DELETE:
+    '/communities/:communityId/discord/prefixes/delete',
+  COMMUNITY_DISCORD_REPORT:
+    '/communities/:communityId/discord/reports/:reportId',
+  COMMUNITY_DISCORD_REPORT_LOG_MESSAGES:
+    '/communities/:communityId/discord/reports/:reportId/log-messages',
+  COMMUNITY_DISCORD_REPORT_MEMBER:
+    '/communities/:communityId/discord/reports/:reportId/member',
+  COMMUNITY_DISCORD_REPORT_MESSAGES:
+    '/communities/:communityId/discord/reports/:reportId/messages',
+  COMMUNITY_DISCORD_REPORT_MESSAGE_DELIVERED:
+    '/communities/:communityId/discord/reports/:reportId/messages/:messageId/delivered',
+  COMMUNITY_DISCORD_REPORT_QUOTE:
+    '/communities/:communityId/discord/reports/:reportId/quote',
+  COMMUNITY_DISCORD_REPORT_REPORTER_MUTED:
+    '/communities/:communityId/discord/reports/:reportId/reporter-muted',
+  COMMUNITY_DISCORD_REPORTS:
+    '/communities/:communityId/discord/reports',
+  COMMUNITY_DISCORD_RULE:
+    '/communities/:communityId/discord/rules/:ruleId',
+  COMMUNITY_DISCORD_RULES:
+    '/communities/:communityId/discord/rules',
+  COMMUNITY_DISCORD_RULES_DELETE:
+    '/communities/:communityId/discord/rules/delete',
+  COMMUNITY_DISCORD_TABLETOP:
+    '/communities/:communityId/discord/tabletop',
+  COMMUNITY_DISCORD_TABLETOP_MUSIC_NEXT:
+    '/communities/:communityId/discord/tabletop/music/next',
+  COMMUNITY_DISCORD_TABLETOP_SCENE:
+    '/communities/:communityId/discord/tabletop/scene',
+  COMMUNITY_DISCORD_TABLETOP_SFX:
+    '/communities/:communityId/discord/tabletop/sfx',
+  COMMUNITY_DISCORD_TABLETOP_TRACK:
+    '/communities/:communityId/discord/tabletop/track',
+  COMMUNITY_DISCORD_WARNING:
+    '/communities/:communityId/discord/warnings/:warningId',
+  COMMUNITY_DISCORD_WARNINGS:
+    '/communities/:communityId/discord/warnings',
+  COMMUNITY_DISCORD_WARNINGS_DELETE:
+    '/communities/:communityId/discord/warnings/delete',
+  COMMUNITY_FEATURES:
+    '/communities/:communityId/features',
+  COMMUNITY_FEATURES_REMOVE:
+    '/communities/:communityId/features/remove',
+  COMMUNITY_LLM_KNOWLEDGE:
+    '/communities/:communityId/llm/knowledge',
+  COMMUNITY_LLM_KNOWLEDGE_ITEM:
+    '/communities/:communityId/llm/knowledge/:position',
+  COMMUNITY_REMINDERS_POSITIONAL:
+    '/communities/:communityId/reminders/positional/:userId',
+  COMMUNITY_REMINDER_POSITIONAL:
+    '/communities/:communityId/reminders/positional/:userId/:position',
+  COMMUNITY_TAGS_COMMANDS:
+    '/communities/:communityId/tags/commands',
 
   FILE:
     '/files/:fileId',
@@ -118,34 +199,8 @@ export const Api = Object.freeze({
   SRD5E_ROLL:
     '/srd5e/roll',
 
-  GUILD:
-    '/guilds/:guildId',
-  GUILD_LLM_KNOWLEDGE:
-    '/guilds/:guildId/llm/knowledge',
-  GUILD_LLM_KNOWLEDGE_ITEM:
-    '/guilds/:guildId/llm/knowledge/:position',
-  GUILD_LOGGERS:
-    '/guilds/:guildId/loggers',
-  GUILD_LOGGERS_DELETE:
-    '/guilds/:guildId/loggers/delete',
-  GUILD_FEATURES:
-    '/guilds/:guildId/features',
-  GUILD_FEATURES_REMOVE:
-    '/guilds/:guildId/features/remove',
-  GUILD_PREFIXES:
-    '/guilds/:guildId/prefixes',
-  GUILD_PREFIXES_DELETE:
-    '/guilds/:guildId/prefixes/delete',
-  GUILD_RULES:
-    '/guilds/:guildId/rules',
   GUILD_SWEEP:
-    '/guilds/:guildId/sweep',
-  GUILD_RULES_DELETE:
-    '/guilds/:guildId/rules/delete',
-  GUILD_RULE:
-    '/guilds/:guildId/rules/:ruleId',
-  GUILD_TAGS_COMMANDS:
-    '/guilds/:guildId/tags/commands',
+    '/platforms/discord/guilds/:guildId/sweep',
 
   IMAGE_CREATE_COLOR_HEX:
     '/image/create/:width:x:height:/colors/:hex:.:format:',
@@ -1331,17 +1386,19 @@ export const Api = Object.freeze({
     '/moderation/text-scan',
 
   INFO_DISCORD:
-    '/info/discord',
+    '/platforms/discord/info',
   INFO_DISCORD_GUILDS:
-    '/info/discord/guilds',
+    '/platforms/discord/info/guilds',
   INFO_DISCORD_GUILDS_CHANGES:
-    '/info/discord/guilds/changes',
+    '/platforms/discord/info/guilds/changes',
   INFO_METRICS:
     '/info/metrics',
 
   ME:
     '/users/@me',
 
+  DISCORD_PREMIUM:
+    '/platforms/discord/premium',
   PREMIUM_CREDITS:
     '/premium/credits',
   PREMIUM_CREDITS_GIVE:
@@ -1349,26 +1406,20 @@ export const Api = Object.freeze({
   PREMIUM_LIMITS:
     '/premium/limits',
 
-  PREMIUM_SERVERS:
-    '/premium/servers',
-
-  PREMIUM_USERS:
-    '/premium/users',
-
   REMINDERS:
     '/reminders',
   REMINDER:
     '/reminders/:reminderId',
   GUILD_DECOY:
-    '/guilds/:guildId/decoy',
+    '/platforms/discord/guilds/:guildId/decoy',
   GUILD_DECOY_DELETE:
-    '/guilds/:guildId/decoy/delete',
+    '/platforms/discord/guilds/:guildId/decoy/delete',
   GUILD_DECOY_TRIGGER:
-    '/guilds/:guildId/decoy/trigger',
+    '/platforms/discord/guilds/:guildId/decoy/trigger',
   GUILD_DECOY_NOTICE_ADOPT:
-    '/guilds/:guildId/decoy/notice/adopt',
+    '/platforms/discord/guilds/:guildId/decoy/notice/adopt',
   DECOYS:
-    '/decoys',
+    '/platforms/discord/decoys',
   SELECTED_MEDIA:
     '/selected-media',
   USER_SELECTED_MEDIA:
@@ -1376,73 +1427,27 @@ export const Api = Object.freeze({
   USER_SELECTED_MEDIA_DELETE:
     '/users/:userId/selected-media/delete',
   GUILD_TIMED_BANS:
-    '/guilds/:guildId/bans/timed',
+    '/platforms/discord/guilds/:guildId/bans/timed',
   GUILD_TIMED_BANS_DELETE:
-    '/guilds/:guildId/bans/timed/delete',
+    '/platforms/discord/guilds/:guildId/bans/timed/delete',
   GUILD_TIMED_BAN:
-    '/guilds/:guildId/bans/timed/:userId',
+    '/platforms/discord/guilds/:guildId/bans/timed/:userId',
   GUILD_TIMED_BAN_LIFTED:
-    '/guilds/:guildId/bans/timed/:userId/lifted',
-  GUILD_WARNINGS:
-    '/guilds/:guildId/warnings',
-  GUILD_WARNINGS_DELETE:
-    '/guilds/:guildId/warnings/delete',
-  GUILD_WARNING:
-    '/guilds/:guildId/warnings/:warningId',
-  GUILD_REPORTS:
-    '/guilds/:guildId/reports',
-  GUILD_REPORT:
-    '/guilds/:guildId/reports/:reportId',
-  GUILD_REPORT_LOG_MESSAGES:
-    '/guilds/:guildId/reports/:reportId/log-messages',
-  GUILD_REPORT_MESSAGES:
-    '/guilds/:guildId/reports/:reportId/messages',
-  GUILD_REPORT_MESSAGE_DELIVERED:
-    '/guilds/:guildId/reports/:reportId/messages/:messageId/delivered',
+    '/platforms/discord/guilds/:guildId/bans/timed/:userId/lifted',
   GUILD_REPORT_MESSAGES_UNDELIVERED:
-    '/guild-reports/messages/undelivered',
-  GUILD_REPORT_MEMBER:
-    '/guilds/:guildId/reports/:reportId/member',
-  GUILD_REPORT_QUOTE:
-    '/guilds/:guildId/reports/:reportId/quote',
-  GUILD_REPORT_REPORTER_MUTED:
-    '/guilds/:guildId/reports/:reportId/reporter-muted',
+    '/platforms/discord/guild-reports/messages/undelivered',
   MUSIC_NODES:
-    '/music/nodes',
+    '/platforms/discord/music/nodes',
   MUSIC_SEARCH:
-    '/music/search',
-  MUSIC_QUEUE:
-    '/music/queue/:guildId',
-  MUSIC_QUEUE_BATCH:
-    '/music/queue/:guildId/batch',
-  MUSIC_QUEUE_HISTORY:
-    '/music/queue/:guildId/history',
-  MUSIC_QUEUE_NEXT:
-    '/music/queue/:guildId/next',
-  MUSIC_QUEUE_STATS:
-    '/music/queue/:guildId/stats',
-  MUSIC_QUEUE_POSITIONS:
-    '/music/queue/:guildId/position',
-  MUSIC_QUEUE_POSITION:
-    '/music/queue/:guildId/position/:itemId',
+    '/platforms/discord/music/search',
   MUSIC_QUEUE_SESSION:
-    '/music/queue/:guildId/session',
-  MUSIC_QUEUE_SOUND:
-    '/music/queue/:guildId/sound',
+    '/platforms/discord/music/queue/:guildId/session',
+  MUSIC_QUEUE_NEXT:
+    '/platforms/discord/music/queue/:guildId/next',
   MUSIC_SESSIONS:
-    '/music/sessions',
-  MUSIC_TABLETOP:
-    '/music/tabletop/:guildId',
-  MUSIC_TABLETOP_MUSIC_NEXT:
-    '/music/tabletop/:guildId/music/next',
-  MUSIC_TABLETOP_SCENE:
-    '/music/tabletop/:guildId/scene',
-  MUSIC_TABLETOP_SFX:
-    '/music/tabletop/:guildId/sfx',
-  MUSIC_TABLETOP_TRACK:
-    '/music/tabletop/:guildId/track',
+    '/platforms/discord/music/sessions',
   TIMED_BANS:
-    '/bans/timed',
+    '/platforms/discord/bans/timed',
   REMINDER_MOVE_TO_DMS:
     '/reminders/:reminderId/move-to-dms',
   REMINDER_SENT:
@@ -1514,9 +1519,6 @@ export const Api = Object.freeze({
   SEARCH_YOUTUBE:
     '/search/youtube',
 
-  SERVER:
-    '/servers/:serverId',
-
   TAGS:
     '/tags',
   TAGS_DELETE:
@@ -1552,16 +1554,18 @@ export const Api = Object.freeze({
   TAG_VARIABLE:
     '/tags/:tagId/variables/:storageType/:storageId',
 
+  USERS_PLATFORM:
+    '/users/platforms/:platform/:platformUserId',
   USER:
     '/users/:userId',
   USER_LLM_MEMORIES:
     '/users/:userId/llm/memories',
   USER_LLM_MEMORY:
     '/users/:userId/llm/memories/:position',
-  USER_PREMIUM_SERVERS:
-    '/users/:userId/premium/servers',
-  USER_PREMIUM_SERVER:
-    '/users/:userId/premium/servers/:serverId',
+  USER_PREMIUM_COMMUNITIES:
+    '/users/:userId/premium/communities',
+  USER_PREMIUM_COMMUNITY:
+    '/users/:userId/premium/communities/:communityId',
   USER_REMINDERS:
     '/users/:userId/reminders',
   USER_REMINDERS_EXPIRED:
@@ -1588,7 +1592,7 @@ export const Api = Object.freeze({
     '/activity/instances/:instanceId/launch',
   // a server ban: the rooms the banned person made in its activity are deleted
   EDITOR_GUILD_USER_ROOMS:
-    '/activity/guilds/:guildId/users/:userId/rooms',
+    '/platforms/discord/guilds/:guildId/users/:userId/rooms',
 
   UTILITIES_CODE_RUN:
     '/utilities/code/run',

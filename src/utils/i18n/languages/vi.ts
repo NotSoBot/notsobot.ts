@@ -3195,8 +3195,11 @@ export const Vietnamese: Translations = Object.freeze({
 
   'api_errors.bots_cannot_use_endpoint': 'Bot không thể dùng endpoint này.',
   'api_errors.code_execution_failed': 'Chạy code thất bại.',
+  'api_errors.code_execution_failed_language': 'Chạy code {language} thất bại.',
   'api_errors.code_execution_timeout': 'Mã chạy quá lâu.',
+  'api_errors.code_execution_timeout_language': 'Mã {language} chạy quá lâu.',
   'api_errors.code_execution_timeout_max_seconds': 'Mã đã chạy quá giới hạn {seconds} giây.',
+  'api_errors.code_execution_timeout_language_max_seconds': 'Mã {language} đã chạy quá giới hạn {seconds} giây.',
   'api_errors.content_vision_failed': 'Không phân tích được ảnh.',
   'api_errors.discord_api_error': 'Lỗi API Discord.',
   'api_errors.discord_fetch_failed': 'Không lấy được dữ liệu từ Discord.',
