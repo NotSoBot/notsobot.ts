@@ -55,7 +55,7 @@ export async function createMessage(
   }
 
   // positions are per user across every server, so make sure it was made here
-  if (!context.guildId || reminder.discord_guild_id !== context.guildId) {
+  if (reminder.platform !== 'discord' || !context.guildId || reminder.discord_guild_id !== context.guildId) {
     return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('reminder_delete_me.unknown_reminder')}`});
   }
 

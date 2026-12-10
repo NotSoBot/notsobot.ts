@@ -35,7 +35,7 @@ export function isValidReport(context: Command.Context, args: Formatter.Commands
       return !!serverId && isSnowflake(serverId);
     };
     case ReportTypes.TAG: {
-      return !!args.tag && args.tag.user.id !== context.userId;
+      return !!args.tag && args.tag.user.discord_id !== context.userId;
     };
   }
   return true;

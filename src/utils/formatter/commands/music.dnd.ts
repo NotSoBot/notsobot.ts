@@ -1,12 +1,17 @@
 import { Command, Interaction } from 'detritus-client';
 import { MessageComponentButtonStyles } from 'detritus-client/lib/constants';
-import { Components } from 'detritus-client/lib/utils';
+import { Components, Markup } from 'detritus-client/lib/utils';
 
+import { postGuildTabletopMusicIntensity } from '../../../api';
+import { StatusEmojis } from '../../../constants';
+import CommunitySettingsStore from '../../../stores/communitysettings';
+import UserStore from '../../../stores/users';
 import { displayDetails, displayReply } from '../../../utils';
 import VoiceNode from '../../../voicenode';
 import { getTranslator } from '../../i18n';
 
-import { createTabletopBoardReply, mixerWebUrl } from './music.tabletop.board';
+import { canManageMusic } from './music.shared';
+import { createTabletopBoardReply, formatIntensityLabel, mixerWebUrl, parseIntensityArg } from './music.tabletop.board';
 
 
 export const COMMAND_ID = 'music.dnd';
@@ -14,6 +19,7 @@ export const COMMAND_ID = 'music.dnd';
 export type DndModeArg = 'on' | 'off' | 'status' | 'board' | 'pad';
 
 export interface CommandArgs {
+  intensity?: null | string,
   mode?: DndModeArg | null,
 }
 
@@ -32,7 +38,7 @@ export async function createMessage(context: Command.Context | Interaction.Inter
     components.createButton({
       label: 'Open Web Mixer',
       style: MessageComponentButtonStyles.LINK,
-      url: mixerWebUrl(guildId),
+      url: mixerWebUrl((await CommunitySettingsStore.getOrFetch(context, guildId))?.id),
     });
     return displayReply(context, {
       components,
@@ -61,6 +67,38 @@ export async function createMessage(context: Command.Context | Interaction.Inter
     return displayReply(context, {description: translate('music_controls.join_my_channel', {channel: `<#${botChannelId}>`})});
   }
 
+  if (args.intensity && !args.mode) {
+    const parsed = parseIntensityArg(args.intensity);
+    if (parsed === null) {
+      return displayReply(context, {
+        description: `${StatusEmojis.WARNING} Provide \`explore\` (20%), \`tension\` (55%), \`combat\` (95%), or a percentage from \`0\` to \`100\`.`,
+      });
+    }
+    try {
+      const actor = await UserStore.getOrFetch(context, context.userId);
+      if (!actor) {
+        throw new Error('Could not load your NotSoBot account.');
+      }
+      const res = await postGuildTabletopMusicIntensity(context, guildId, {
+        canManageMusic: canManageMusic(member),
+        channelId: channel.id,
+        intensity: parsed,
+        userId: actor.id,
+      });
+      return displayReply(context, {
+        description: displayDetails([
+          `🎚️ **${Markup.escape.all(res.title)}** intensity set to **${formatIntensityLabel(res.intensity)}**`,
+          '-# Layers transition live on the beat in voice.',
+        ]),
+      });
+    } catch (error: any) {
+      const msg = error?.raw?.message || error?.message || 'Could not update adaptive intensity.';
+      return displayReply(context, {
+        description: `${StatusEmojis.WARNING} ${String(msg)}`,
+      });
+    }
+  }
+
   if (args.mode === 'board' || args.mode === 'pad') {
     if (!active) {
       await VoiceNode.setMode(guildId, 'tabletop', channel.id);
@@ -79,7 +117,7 @@ export async function createMessage(context: Command.Context | Interaction.Inter
     components.createButton({
       label: 'Open Web Mixer',
       style: MessageComponentButtonStyles.LINK,
-      url: mixerWebUrl(guildId),
+      url: mixerWebUrl((await CommunitySettingsStore.getOrFetch(context, guildId))?.id),
     });
     return displayReply(context, {
       components,

@@ -43,10 +43,7 @@ export async function createMessage(
     args = {...args, tag: args.tag.reference_tag};
   }
 
-  const communityTarget = CommunitySettingsStore.getDiscordCommunityTarget(context);
-  const community = (communityTarget)
-    ? await CommunitySettingsStore.getOrFetch(context, communityTarget.serverId, {kind: communityTarget.kind})
-    : null;
+  const community = await CommunitySettingsStore.resolveContextCommunity(context);
   const communityId = community?.id;
 
   const isAlreadyHere = (communityId)

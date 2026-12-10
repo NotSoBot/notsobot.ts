@@ -39,7 +39,7 @@ export async function createMessage(context: Command.Context | Interaction.Inter
       return displayReply(context, {description: translate('music_queue_clear.not_from_playlist', {position: args.playlist.toLocaleString(language)})});
     }
     const items = music.queue.filter((x) => x.batch_id === item.batch_id);
-    if (items.some((x) => (x.discord_id || x.user_id) !== context.userId) && !canManageOthersMusic(context.member, music)) {
+    if (items.some((x) => x.discord_id !== context.userId) && !canManageOthersMusic(context.member, music)) {
       return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('music_queue_remove.not_yours')}`});
     }
     const { deleted } = await deleteGuildMusicQueue(context, context.guildId, {batchId: item.batch_id});
@@ -52,14 +52,17 @@ export async function createMessage(context: Command.Context | Interaction.Inter
     const music = await fetchGuildMusic(context, context.guildId);
     if (!canManageOthersMusic(context.member, music)) {
       const others = music.queue.some((item) => {
-        const itemUserId = item.discord_id || item.user_id;
+        const itemUserId = item.discord_id;
         return itemUserId !== context.userId && (!discordUserId || itemUserId === discordUserId);
       });
       if (others) {
         return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('music_queue_remove.not_yours')}`});
       }
+      if (discordUserId) {
+        return displayReply(context, {description: translate('music_queue_remove.removed', {count: '0'})});
+      }
       // only theirs, even if someone queued something since
-      discordUserId = discordUserId || context.userId;
+      discordUserId = context.userId;
     }
   }
   const targetUser = (discordUserId)

@@ -1034,10 +1034,9 @@ export async function increaseUsage(
   }
 
   try {
-    const communityTarget = CommunitySettingsStore.getDiscordCommunityTarget(context);
     const [user, community] = await Promise.all([
       UserStore.getOrFetch(context, context.userId),
-      (communityTarget) ? CommunitySettingsStore.getOrFetch(context, communityTarget.serverId, {kind: communityTarget.kind}) : Promise.resolve(null),
+      CommunitySettingsStore.resolveContextCommunity(context),
     ]);
     if (!user) {
       return false;

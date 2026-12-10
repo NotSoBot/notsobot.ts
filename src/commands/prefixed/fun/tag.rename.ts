@@ -33,7 +33,7 @@ export default class TagRenameCommand extends BaseCommand {
   }
 
   onBeforeRun(context: Command.Context, args: Formatter.Commands.TagRename.CommandArgsBefore) {
-    if (args.tag && args.tag.user.id !== context.userId) {
+    if (args.tag && args.tag.user.discord_id !== context.userId) {
       return false;
     }
     return !!args.tag && !!args.name;
@@ -48,7 +48,7 @@ export default class TagRenameCommand extends BaseCommand {
       if (!args.name) {
         return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('tag.rename_needs_name')}`});
       }
-      if (args.tag && args.tag.user.id !== context.userId) {
+      if (args.tag && args.tag.user.discord_id !== context.userId) {
         return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('tag.not_owner')}`});
       }
     }

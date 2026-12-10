@@ -40,10 +40,10 @@ export function createNotSoBotLine(
   context: {applicationId: string},
   translator: Translator,
   user: UserFull,
-  viewerId?: string,
+  viewerDiscordId?: string,
 ): string {
   const { translate } = translator;
-  const showTier = !user.premiumBadgeHidden || viewerId === user.id;
+  const showTier = !user.premiumBadgeHidden || (!!viewerDiscordId && viewerDiscordId === user.discordId);
   const tier = (showTier) ? getPremiumTierFromType(user.premiumType, user.flags) : null;
   const details = displayDetailsLine([
     (tier) && formatPremiumTierLink(context, tier),

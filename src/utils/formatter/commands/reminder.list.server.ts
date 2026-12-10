@@ -43,9 +43,9 @@ export async function createMessage(
   ]);
   const communityId = community?.id || 0;
 
-  const result = (args.user && !targetUser)
+  const result = ((communityTarget && !community) || (args.user && !targetUser))
     ? {count: 0, reminders: []}
-    : await fetchReminders(context, {communityId, userId: targetUser?.id});
+    : await fetchReminders(context, {communityId, platform: 'discord', userId: targetUser?.id});
   const results = result.reminders.reverse();
 
   const pages = chunkArray<RestResponsesRaw.Reminder>(results, RESULTS_PER_PAGE);

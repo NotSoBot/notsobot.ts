@@ -86,6 +86,10 @@ class PremiumUsersStore extends Store<string, true> {
     }
     {
       const subscription = apiEvents.subscribe(RedisChannels.USER_UPDATE, (payload: RedisPayloads.UserUpdate) => {
+        if (payload.previous_discord_id) {
+          this.loader.markUpdated(payload.previous_discord_id);
+          this.delete(payload.previous_discord_id);
+        }
         if (payload.premium_type === undefined || !payload.discord_id) {
           return;
         }

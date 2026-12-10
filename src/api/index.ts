@@ -379,8 +379,9 @@ export async function deleteGuildPrefix(
 export async function deleteReminder(
   context: RequestContext,
   reminderId: string,
+  platform?: string,
 ) {
-  return raw.deleteReminder(context, reminderId);
+  return raw.deleteReminder(context, reminderId, platform);
 }
 
 
@@ -1023,6 +1024,16 @@ export async function postGuildTabletopMusicNext(
 ) {
   const communityId = await resolveDiscordGuildCommunityId(context, guildId);
   return raw.postCommunityTabletopMusicNext(context, communityId, options);
+}
+
+
+export async function postGuildTabletopMusicIntensity(
+  context: RequestContext,
+  guildId: string,
+  options: RestOptions.PostGuildTabletopMusicIntensity,
+) {
+  const communityId = await resolveDiscordGuildCommunityId(context, guildId);
+  return raw.postCommunityTabletopMusicIntensity(context, communityId, options);
 }
 
 

@@ -46,7 +46,7 @@ export async function fetchScopedFonts(
     }
   }
 
-  const community = (server) ? await CommunitySettingsStore.getOrFetch(context, context.guildId!) : null;
+  const community = (server) ? await CommunitySettingsStore.resolveContextCommunity(context) : null;
   const communityId = community?.id;
 
   // fresh, someone else (or the dashboard) could have changed them since they were cached
@@ -77,7 +77,7 @@ export async function createMessage(
     return displayReply(context, {description: translate('fonts.server_only'), ephemeral: true});
   }
 
-  const community = (args.server && context.guildId) ? await CommunitySettingsStore.getOrFetch(context, context.guildId) : null;
+  const community = (args.server) ? await CommunitySettingsStore.resolveContextCommunity(context) : null;
   const payload = await fetchSavedFonts(context, {communityId: community?.id});
   if (payload.user) {
     SavedFontsStore.insert(context, payload.user);

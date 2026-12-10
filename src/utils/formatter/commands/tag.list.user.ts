@@ -39,10 +39,9 @@ export async function createMessage(
   }
 
 
-  const communityTarget = (!args.global) ? CommunitySettingsStore.getDiscordCommunityTarget(context) : null;
   const [targetUser, community] = await Promise.all([
     UserStore.getOrFetch(context, args.user.id, {readOnly: args.user.id !== context.userId}),
-    (communityTarget) ? CommunitySettingsStore.getOrFetch(context, communityTarget.serverId, {kind: communityTarget.kind}) : Promise.resolve(null),
+    args.global ? null : CommunitySettingsStore.resolveContextCommunity(context),
   ]);
   const communityId = community?.id;
 

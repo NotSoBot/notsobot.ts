@@ -6,6 +6,7 @@ import { CommunitySettings, CommunitySettingsRule } from '../../../api/structure
 import { getTranslator, TranslationKey, Translator } from '../../i18n';
 import { EmbedColors, GuildPrefixCommandPermissions, GuildRuleTargetTypes, StatusEmojis } from '../../../constants';
 import CommunitySettingsStore from '../../../stores/communitysettings';
+import UserStore from '../../../stores/users';
 import {
   DisplayPayload,
   Paginator,
@@ -54,12 +55,14 @@ export function sortGuildRules(rules: Array<CommunitySettingsRule>): Array<Commu
 
 
 // the rule, then its id, who added it and if the owner/admins follow it as subtext
-export function formatGuildRule(
+export async function formatGuildRule(
+  context: Command.Context | Interaction.InteractionContext,
   translate: Translator['translate'],
   settings: CommunitySettings,
   rule: CommunitySettingsRule,
   index?: number,
-): string {
+): Promise<string> {
+  const creator = await UserStore.discordIdForUser(context, rule.userId);
   const lines = [
     `${(index !== undefined) ? `**${index}.** ` : ''}${(rule.allows) ? StatusEmojis.YES : StatusEmojis.NOT_ALLOWED} ${describeGuildRule(translate, rule)}`,
   ];
@@ -68,7 +71,7 @@ export function formatGuildRule(
   }
   lines.push(displayDetailsLine([
     Markup.codestring(rule.id),
-    (rule.userId) ? translate('rules.list.added_by', {time: displayTimestamp(rule.added), user: `<@${rule.userId}>`}) : displayTimestamp(rule.added),
+    creator ? translate('rules.list.added_by', {time: displayTimestamp(rule.added), user: `<@${creator}>`}) : displayTimestamp(rule.added),
     (!settings.canAdminBypass(rule)) ? translate('rules.list.admins_follow') : null,
   ], true));
   return lines.join('\n');
@@ -220,7 +223,7 @@ export async function createRulesEmbed(
   const footer = translate('rules.list.footer', {count: rules.length.toLocaleString()});
   const paginator = new Paginator(context, {
     pageLimit,
-    onPage: (pageNumber) => {
+    onPage: async (pageNumber) => {
       const payload: DisplayPayload = {fields: []};
       payload.color = EmbedColors.DEFAULT;
       if (pageNumber <= rulePages.length) {
@@ -230,7 +233,7 @@ export async function createRulesEmbed(
         payload.description = (page.length) ? [
           adminBypassLine,
           '',
-          page.map((rule, i) => formatGuildRule(translate, settings, rule, ((pageNumber - 1) * RULES_PER_PAGE) + i + 1)).join('\n'),
+          (await Promise.all(page.map((rule, i) => formatGuildRule(context, translate, settings, rule, ((pageNumber - 1) * RULES_PER_PAGE) + i + 1)))).join('\n'),
         ].join('\n') : [translate('rules.list.no_rules'), adminBypassLine].join('\n');
       } else {
         const page = integrationPages[pageNumber - rulePages.length - 1];

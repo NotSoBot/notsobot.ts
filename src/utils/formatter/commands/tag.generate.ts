@@ -195,7 +195,7 @@ async function fetchAIParentId(context: Command.Context, message: Structures.Mes
       responseIds: [message.id],
     });
     const result = results.find((x) => x.message_response_id === message.id && x.command_id === COMMAND_ID);
-    return (result && result.llm_response_id && (result.discord_id || result.user_id) === context.userId) ? result.llm_response_id : null;
+    return (result && result.discord_id === context.userId) ? result.llm_response_id || null : null;
   } catch(error) {
     return null;
   }

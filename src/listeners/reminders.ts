@@ -76,7 +76,7 @@ class ReminderInterval extends Listener {
   }
 
   insertReminder(cluster: ClusterClient, reminder: RestResponsesRaw.Reminder): void {
-    if (!this.shouldHandle(cluster)) {
+    if (!this.shouldHandle(cluster) || reminder.platform !== 'discord') {
       return;
     }
 
@@ -118,14 +118,19 @@ class ReminderInterval extends Listener {
     reminder: RestResponsesRaw.Reminder,
     content: string,
   ): Promise<void> {
-    if (this.handled.has(reminder.id) || this.completed.has(reminder.id)) {
+    if (reminder.platform !== 'discord' || this.handled.has(reminder.id) || this.completed.has(reminder.id)) {
       return;
     }
     this.handled.add(reminder.id);
     this.sending.add(reminder.id);
     this.removeReminder(reminder.id);
     try {
-      if (await this.claimDelivery(shard, reminder)) {
+      const claimed = await this.claimDelivery(shard, reminder);
+      if (claimed === null) {
+        this.handled.delete(reminder.id);
+        return;
+      }
+      if (claimed) {
         await this.sendReminder(shard, reminder, content);
       }
     } finally {
@@ -135,23 +140,22 @@ class ReminderInterval extends Listener {
   }
 
   // Marks it as being sent on the api before it goes out: true when it's this delivery's to send. False for one an
-  // earlier delivery already marked (its delete failed, then a restart forgot it was `handled`) and for one deleted
-  // meanwhile, both are only deleted. An api that can't be asked (down, or an older one without the route) doesn't
-  // hold it back: a reminder sent late or never is worse than one sent twice, which is all this guards against
-  async claimDelivery(shard: ShardClient, reminder: RestResponsesRaw.Reminder): Promise<boolean> {
+  // earlier delivery already marked. If it moved platforms, disappeared, or the API can't confirm the claim,
+  // leave it alone; catch-up scans retry outstanding Discord reminders.
+  async claimDelivery(shard: ShardClient, reminder: RestResponsesRaw.Reminder): Promise<boolean | null> {
     if (reminder.sent_at) {
       return false;
     }
     try {
       const marked = await postReminderSent({client: shard}, reminder.id);
-      return marked.claimed !== false;
+      return marked.platform === 'discord' ? marked.claimed : null;
     } catch(error) {
       const information = await getApiError(error);
       if (information && information.code === ApiErrorCodes.UNKNOWN_REMINDER) {
-        return false;
+        return null;
       }
-      log.warn(`Couldn't mark reminder ${reminder.id} as sent, sending it anyway`, error);
-      return true;
+      log.warn(`Couldn't claim Discord reminder ${reminder.id}`, error);
+      return null;
     }
   }
 
@@ -227,7 +231,7 @@ class ReminderInterval extends Listener {
   async deleteHandledReminder(shard: ShardClient, reminderId: string, attempt: number = 0): Promise<void> {
     this.stopDeleteRetry(reminderId);
     try {
-      await deleteReminder({client: shard}, reminderId);
+      await deleteReminder({client: shard}, reminderId, 'discord');
     } catch(error) {
       // a 404 means it's already gone
       if (!(error.response && error.response.statusCode === 404)) {
@@ -275,11 +279,14 @@ class ReminderInterval extends Listener {
       const response = await fetchReminders({client: shard}, {
         after,
         limit,
+        platform: 'discord',
         timestampMax,
         timestampMin,
       });
       for (let reminder of response.reminders) {
-        reminders.set(reminder.id, reminder);
+        if (reminder.platform === 'discord') {
+          reminders.set(reminder.id, reminder);
+        }
       }
 
       const last = response.reminders[response.reminders.length - 1];

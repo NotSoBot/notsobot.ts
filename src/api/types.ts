@@ -651,7 +651,7 @@ export namespace RestOptions {
     assetId?: string,
     canManageMusic?: boolean,
     channelId: string,
-    source?: 'starter' | 'guild' | 'discord_soundboard',
+    source?: 'starter' | 'community' | 'guild' | 'discord_soundboard',
     userId: string,
   }
 
@@ -661,11 +661,18 @@ export namespace RestOptions {
     userId: string,
   }
 
+  export interface PostGuildTabletopMusicIntensity {
+    canManageMusic?: boolean,
+    channelId: string,
+    intensity: number,
+    userId: string,
+  }
+
   export interface PostGuildTabletopScene {
     canManageMusic?: boolean,
     channelId: string,
     sceneId: string,
-    source: 'starter' | 'guild',
+    source: 'starter' | 'community' | 'guild',
     userId: string,
   }
 
@@ -4275,7 +4282,7 @@ export namespace RestResponsesRaw {
     emoji: null | string,
     id: string,
     name: string,
-    source: 'starter' | 'guild' | 'discord_soundboard',
+    source: 'starter' | 'community' | 'guild' | 'discord_soundboard',
   }
 
   export interface TabletopBoardScene {
@@ -4283,24 +4290,28 @@ export namespace RestResponsesRaw {
     id: string,
     name: string,
     pinned_sfx: Array<{id: string, source: string}>,
-    source: 'starter' | 'guild',
+    source: 'starter' | 'community' | 'guild',
   }
 
   export interface FetchGuildTabletopBoard {
     active_scene_id: null | string,
     channel_id: null | string,
+    community_id: string,
     discord_soundboard_guild: Array<TabletopBoardPad>,
     guild_sfx: Array<TabletopBoardPad>,
     locked: boolean,
     mode: 'music' | 'tabletop',
     music: null | {
+      adaptive?: boolean,
       id: string,
+      intensity?: number,
       paused: boolean,
       shuffle: boolean,
       source: string,
       title: string,
       track_count: number,
       track_index: number,
+      walzer_track?: string,
     },
     scenes: Array<TabletopBoardScene>,
     sfx_locked: boolean,
@@ -4320,6 +4331,12 @@ export namespace RestResponsesRaw {
     title: string,
     track_count: number,
     track_index: number,
+  }
+
+  export interface PostGuildTabletopMusicIntensity {
+    intensity: number,
+    title: string,
+    walzer_track: string,
   }
 
   export interface FetchGuildTimedBans {
@@ -4740,6 +4757,7 @@ export namespace RestResponsesRaw {
 
   export interface FetchDiscordPremium {
     communities: Array<{
+      user_ids: Array<string>,
       community_id: string,
       discord_guild_id: string,
       discord_user_ids: Array<string>,

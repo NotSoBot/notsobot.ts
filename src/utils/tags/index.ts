@@ -1681,12 +1681,9 @@ async function resolveTagContextIds(
   let promise = tagContextIdsCache.get(tag.variables);
   if (!promise) {
     promise = (async () => {
-      const target = CommunitySettingsStore.getDiscordCommunityTarget(context);
       const [user, community] = await Promise.all([
         withDeadline(context, tag, () => UserStore.getOrFetch(context, context.userId)),
-        target
-          ? withDeadline(context, tag, () => CommunitySettingsStore.getOrFetch(context, target.serverId, {kind: target.kind}))
-          : Promise.resolve(null),
+        withDeadline(context, tag, () => CommunitySettingsStore.resolveContextCommunity(context)),
       ]);
       if (!user) {
         throw new Error('Failed to resolve current user');
@@ -2589,7 +2586,7 @@ function aiMusicItem(music: {current: null | RestResponsesRaw.GuildMusicQueueIte
     artist: (x.track) ? x.track.artist : null,
     duration: (x.track) ? x.track.duration : null,
     position: musicItemPosition(music, x),
-    queued_by: x.discord_id || x.user_id,
+    queued_by: x.discord_id ?? null,
     title: (x.track) ? x.track.title : null,
     url: x.url,
   };

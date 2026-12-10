@@ -6,11 +6,11 @@ import { Store } from './store';
 
 import {
   RequestContext,
-  fetchCommunity,
   fetchPlatformDiscordCommunity,
   putPlatformDiscordCommunity,
   sweepGuild,
 } from '../api';
+import { fetchCommunity } from '../api/raw';
 import { CommunitySettings } from '../api/structures/communitysettings';
 import { RestOptions } from '../api/types';
 import { BAN_CLEAN_DEFAULT, GuildModerationDmFlags, GuildRuleTargetTypes, RedisChannels } from '../constants';
@@ -43,7 +43,7 @@ export interface CommunityTarget {
 }
 
 export function getDiscordCommunityTarget(context: {
-  channel?: {id?: string, ownerId?: string | null} | null,
+  channel?: {id?: string, isDmGroup?: boolean, ownerId?: string | null} | null,
   channelId?: string | null,
   guild?: {ownerId?: string | null} | null,
   guildId?: string | null,
@@ -55,10 +55,10 @@ export function getDiscordCommunityTarget(context: {
       serverId: context.guildId,
     };
   }
-  if (context.channel && context.channel.ownerId && (context.channel.id || context.channelId)) {
+  if (context.channel && (context.channel.isDmGroup || context.channel.ownerId) && (context.channel.id || context.channelId)) {
     return {
       kind: 'context',
-      ownerDiscordId: context.channel.ownerId,
+      ownerDiscordId: context.channel.ownerId || null,
       serverId: (context.channel.id || context.channelId)!,
     };
   }
@@ -102,10 +102,10 @@ function buildDiscordCommunityPayload(
     return {body, fingerprint, hasEntity: true, kind: 'guild'};
   }
 
-  if (channel && channel.ownerId) {
+  if (channel && (channel.isDmGroup || channel.ownerId)) {
     const icon = channel.icon ?? null;
     const name = channel.name ?? undefined;
-    const ownerId = channel.ownerId;
+    const ownerId = channel.ownerId || undefined;
     const body: RestOptions.PutPlatformDiscordCommunity = {
       icon,
       kind: 'context',
@@ -127,7 +127,7 @@ function buildDiscordCommunityPayload(
 
 // Stores Community Settings keyed by NotSoBot `Community.id`, with secondary index `discordServerId -> communityId`
 class CommunitySettingsStore extends Store<string, CommunitySettings> {
-  discordServerIds = new Map<string, string>();
+  discordServerIds = new BaseCollection<string, string>({expire: LAST_KNOWN_EXPIRE});
   lastSynced = new Map<string, string>();
   failedFetches = new BaseCollection<string, number>({expire: FAILED_FETCH_RETRY_AFTER});
   lastKnown = new BaseCollection<string, CommunitySettings>({expire: LAST_KNOWN_EXPIRE});
@@ -145,7 +145,9 @@ class CommunitySettingsStore extends Store<string, CommunitySettings> {
     const existing = this.cache.get(communityId);
     const discordServerId = existing?.discordGuildId;
     if (discordServerId && this.discordServerIds.get(discordServerId) === communityId) {
-      this.discordServerIds.delete(discordServerId);
+      if (!this.lastKnown.has(communityId)) {
+        this.discordServerIds.delete(discordServerId);
+      }
       this.lastSynced.delete(discordServerId);
     }
     this.fetches.bump(communityId);
@@ -160,6 +162,15 @@ class CommunitySettingsStore extends Store<string, CommunitySettings> {
 
   getDiscordCommunityTarget(context: Parameters<typeof getDiscordCommunityTarget>[0]): CommunityTarget | null {
     return getDiscordCommunityTarget(context);
+  }
+
+  // Only a personal DM has no community. A failed guild/group lookup must not select personal data.
+  async resolveContextCommunity(context: RequestContext): Promise<CommunitySettings | null> {
+    const target = getDiscordCommunityTarget(context);
+    if (!target) return null;
+    const community = await this.getOrFetch(context, target.serverId, {kind: target.kind});
+    if (!community) throw new Error(`Unable to resolve community for ${target.serverId}`);
+    return community;
   }
 
   hasById(communityId: string): boolean {
@@ -181,23 +192,34 @@ class CommunitySettingsStore extends Store<string, CommunitySettings> {
       return null;
     }
     const settings = this.get(communityId) || null;
-    if (!settings) {
+    if (!settings && !this.lastKnown.has(communityId)) {
       this.discordServerIds.delete(discordServerId);
       this.lastSynced.delete(discordServerId);
     }
     return settings;
   }
 
+  private indexDiscordGuild(communityId: string, guildId: string | null): void {
+    const previous = this.getForUpdateById(communityId)?.discordGuildId;
+    if (previous && previous !== guildId && this.discordServerIds.get(previous) === communityId) {
+      this.fetches.bump(`discord:${previous}`);
+      this.discordServerIds.delete(previous);
+      this.lastSynced.delete(previous);
+      this.failedFetches.delete(previous);
+    }
+    if (guildId) {
+      this.fetches.bump(`discord:${guildId}`);
+      this.discordServerIds.set(guildId, communityId);
+      this.failedFetches.delete(guildId);
+    }
+  }
+
   insert(payload: CommunitySettings): void {
     this.fetches.bump(payload.id);
-    if (payload.discordGuildId) {
-      this.fetches.bump(`discord:${payload.discordGuildId}`);
-      this.discordServerIds.set(payload.discordGuildId, payload.id);
-      this.failedFetches.delete(payload.discordGuildId);
-    }
+    this.indexDiscordGuild(payload.id, payload.discordGuildId);
     this.set(payload.id, payload);
     this.lastKnown.set(payload.id, payload);
-    this.failedFetches.delete(payload.id);
+    this.failedFetches.delete(`community:${payload.id}`);
   }
 
   getForUpdateById(communityId: string): CommunitySettings | undefined {
@@ -249,7 +271,7 @@ class CommunitySettingsStore extends Store<string, CommunitySettings> {
     if (this.promisesById.has(communityId)) {
       return this.promisesById.get(communityId)!.promise;
     }
-    if (this.failedFetches.has(communityId)) {
+    if (this.failedFetches.has(`community:${communityId}`)) {
       return this.lastKnown.get(communityId) || null;
     }
 
@@ -265,16 +287,18 @@ class CommunitySettingsStore extends Store<string, CommunitySettings> {
 
       const version = this.fetches.start(communityId);
       try {
-        const settings = await fetchCommunity(context, communityId);
+        const settings = new CommunitySettings(await fetchCommunity(context, communityId));
         if (this.fetches.end(communityId, version)) {
           this.insert(settings);
+          resolve(settings);
+        } else {
+          resolve(this.getForUpdateById(communityId) || null);
         }
-        resolve(settings);
       } catch(error: any) {
         this.fetches.end(communityId, version);
         const statusCode = error?.response?.statusCode ?? error?.status ?? null;
         if (statusCode !== 404 && !this.has(communityId)) {
-          this.failedFetches.set(communityId, Date.now());
+          this.failedFetches.set(`community:${communityId}`, Date.now());
         }
         resolve((statusCode === 404) ? null : (this.lastKnown.get(communityId) || null));
       } finally {
@@ -343,11 +367,13 @@ class CommunitySettingsStore extends Store<string, CommunitySettings> {
           resolve(null);
           return;
         }
-        if (this.fetches.end(versionKey, version)) {
-          this.insert(settings);
-          if (!options.readOnly && hasEntity) {
-            this.lastSynced.set(discordServerId, fingerprint);
-          }
+        if (!this.fetches.end(versionKey, version)) {
+          resolve(this.getForUpdateByDiscordId(discordServerId) || null);
+          return;
+        }
+        this.insert(settings);
+        if (!options.readOnly && hasEntity) {
+          this.lastSynced.set(discordServerId, fingerprint);
         }
         resolve(settings);
         if (kind === 'guild' && !options.readOnly) {
@@ -473,9 +499,11 @@ class CommunitySettingsStore extends Store<string, CommunitySettings> {
         const communityId = this.discordServerIds.get(guildId);
         if (communityId) {
           this.fetches.bump(communityId);
-          this.delete(communityId);
           this.lastKnown.delete(communityId);
-          this.failedFetches.delete(communityId);
+          this.discordServerIds.delete(guildId);
+          this.lastSynced.delete(guildId);
+          this.delete(communityId);
+          this.failedFetches.delete(`community:${communityId}`);
         }
       });
       subscriptions.push(subscription);
@@ -521,9 +549,8 @@ class CommunitySettingsStore extends Store<string, CommunitySettings> {
     {
       const subscription = apiEvents.subscribe(RedisChannels.COMMUNITY_SETTINGS_UPDATE, (payload: RedisPayloads.CommunitySettingsUpdate) => {
         this.fetches.bump(payload.id);
-        if (payload.discord_guild_id) {
-          this.fetches.bump(`discord:${payload.discord_guild_id}`);
-          this.discordServerIds.set(payload.discord_guild_id, payload.id);
+        if (payload.discord_guild_id !== undefined) {
+          this.indexDiscordGuild(payload.id, payload.discord_guild_id);
         }
         const settings = this.getForUpdateById(payload.id);
         if (settings) {
@@ -536,8 +563,7 @@ class CommunitySettingsStore extends Store<string, CommunitySettings> {
       const subscription = apiEvents.subscribe(RedisChannels.DISCORD_GUILD_SETTINGS_UPDATE, (payload: RedisPayloads.DiscordGuildSettingsUpdate) => {
         const communityId = payload.community_id;
         this.fetches.bump(communityId);
-        this.fetches.bump(`discord:${payload.guild_id}`);
-        this.discordServerIds.set(payload.guild_id, communityId);
+        this.indexDiscordGuild(communityId, payload.guild_id);
         const settings = this.getForUpdateById(communityId);
         if (settings) {
           settings.mergeDiscordGuild(payload);
@@ -547,10 +573,11 @@ class CommunitySettingsStore extends Store<string, CommunitySettings> {
     }
     {
       const subscription = apiEvents.subscribe(RedisChannels.GUILD_LOGGER_UPDATE, (payload: RedisPayloads.GuildLoggerUpdate) => {
+        this.fetches.bump(`discord:${payload.id}`);
+        if (payload.community_id) this.fetches.bump(payload.community_id);
         const settings = this.getForUpdateByDiscordId(payload.id);
-        if (settings) {
+        if (settings && (!payload.community_id || settings.id === payload.community_id)) {
           this.fetches.bump(settings.id);
-          this.fetches.bump(`discord:${payload.id}`);
           settings.merge({discord: {loggers: payload.loggers}});
         }
       });
@@ -558,10 +585,11 @@ class CommunitySettingsStore extends Store<string, CommunitySettings> {
     }
     {
       const subscription = apiEvents.subscribe(RedisChannels.GUILD_PREFIX_UPDATE, (payload: RedisPayloads.GuildPrefixUpdate) => {
+        this.fetches.bump(`discord:${payload.id}`);
+        if (payload.community_id) this.fetches.bump(payload.community_id);
         const settings = this.getForUpdateByDiscordId(payload.id);
-        if (settings) {
+        if (settings && (!payload.community_id || settings.id === payload.community_id)) {
           this.fetches.bump(settings.id);
-          this.fetches.bump(`discord:${payload.id}`);
           settings.merge({discord: {prefixes: payload.prefixes}});
         }
       });
@@ -569,10 +597,11 @@ class CommunitySettingsStore extends Store<string, CommunitySettings> {
     }
     {
       const subscription = apiEvents.subscribe(RedisChannels.GUILD_RULES_UPDATE, (payload: RedisPayloads.GuildRulesUpdate) => {
+        this.fetches.bump(`discord:${payload.id}`);
+        if (payload.community_id) this.fetches.bump(payload.community_id);
         const settings = this.getForUpdateByDiscordId(payload.id);
-        if (settings) {
+        if (settings && (!payload.community_id || settings.id === payload.community_id)) {
           this.fetches.bump(settings.id);
-          this.fetches.bump(`discord:${payload.id}`);
           settings.merge({discord: {rules: payload.rules}});
         }
       });

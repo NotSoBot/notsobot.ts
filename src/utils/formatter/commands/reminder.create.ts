@@ -24,10 +24,7 @@ export async function createMessage(
   const { language, translate } = await getTranslator(context);
   const isFromInteraction = (context instanceof Interaction.InteractionContext);
 
-  const communityTarget = CommunitySettingsStore.getDiscordCommunityTarget(context);
-  const community = (communityTarget)
-    ? await CommunitySettingsStore.getOrFetch(context, communityTarget.serverId, {kind: communityTarget.kind})
-    : null;
+  const community = await CommunitySettingsStore.resolveContextCommunity(context);
 
   const { result } = args;
   const reminder = await createReminder(context, {

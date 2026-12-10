@@ -134,6 +134,8 @@ export const Api = Object.freeze({
     '/communities/:communityId/discord/rules/delete',
   COMMUNITY_DISCORD_TABLETOP:
     '/communities/:communityId/discord/tabletop',
+  COMMUNITY_DISCORD_TABLETOP_MUSIC_INTENSITY:
+    '/communities/:communityId/discord/tabletop/music/intensity',
   COMMUNITY_DISCORD_TABLETOP_MUSIC_NEXT:
     '/communities/:communityId/discord/tabletop/music/next',
   COMMUNITY_DISCORD_TABLETOP_SCENE:
@@ -1386,7 +1388,7 @@ export const Api = Object.freeze({
     '/moderation/text-scan',
 
   INFO_DISCORD:
-    '/platforms/discord/info',
+    '/platforms/discord/info/shards',
   INFO_DISCORD_GUILDS:
     '/platforms/discord/info/guilds',
   INFO_DISCORD_GUILDS_CHANGES:
@@ -1399,6 +1401,8 @@ export const Api = Object.freeze({
 
   DISCORD_PREMIUM:
     '/platforms/discord/premium',
+  DISCORD_PREMIUM_SPONSORS:
+    '/platforms/discord/premium/:guildId/sponsors',
   PREMIUM_CREDITS:
     '/premium/credits',
   PREMIUM_CREDITS_GIVE:

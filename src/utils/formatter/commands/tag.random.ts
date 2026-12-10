@@ -25,9 +25,8 @@ export async function createMessage(
   args: CommandArgs,
 ) {
   const { language, translate, translateMaybe } = await getTranslator(context);
-  const communityTarget = CommunitySettingsStore.getDiscordCommunityTarget(context);
   const [community, targetUser] = await Promise.all([
-    (communityTarget) ? CommunitySettingsStore.getOrFetch(context, communityTarget.serverId, {kind: communityTarget.kind}) : Promise.resolve(null),
+    CommunitySettingsStore.resolveContextCommunity(context),
     (args.user) ? UserStore.getOrFetch(context, args.user.id, {readOnly: args.user.id !== context.userId}) : Promise.resolve(null),
   ]);
   const tag = await fetchTagRandom(context, {

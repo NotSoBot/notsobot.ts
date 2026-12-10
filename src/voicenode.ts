@@ -108,7 +108,7 @@ type NodeEvent =
   // a `speak` clip is done (`finished`, `stopped`, `voice`, `failed`)
   {op: 'SPEAK_END', data: {guildId: string, id: string, reason: string}} |
   // tabletop 3-bus mixer state & SFX lifecycle notifications
-  {op: 'MIXER_STATE', data: {guildId: string, mode: 'music' | 'tabletop', music?: null | {id?: string, source?: string, title: string, url: string, trackIndex?: number, trackCount?: number}, ambience: Array<{id: string, title: string, url: string, volume: number}>, activeSfxIds: Array<string>}} |
+  {op: 'MIXER_STATE', data: {guildId: string, mode: 'music' | 'tabletop', music?: null | {id?: string, source?: string, title: string, url: string, trackIndex?: number, trackCount?: number, walzerTrack?: string, intensity?: number}, ambience: Array<{id: string, title: string, url: string, volume: number}>, activeSfxIds: Array<string>}} |
   {op: 'SFX_END', data: {guildId: string, triggerId: string, reason: string}};
 
 // why a listen ended: the node's (`stopped` when we asked, `time` its duration ran out, `voice` its voice connection
@@ -171,7 +171,7 @@ export interface NodePlayer {
   queue: boolean,
   // how fast the effects and the tempo play it, 1 without either
   speed: number,
-  tabletopMusic?: null | {url: string, title: string, volume?: number, loop?: boolean},
+  tabletopMusic?: null | {url: string, title: string, volume?: number, loop?: boolean, walzerTrack?: string, intensity?: number},
   // percent of the track's own tempo (its pitch kept), 100 is the file as it is. Missing from a node older than it
   tempo?: number,
   track: null | {length: number, queueItemId: null | string, title: string, url: string},

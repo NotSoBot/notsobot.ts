@@ -551,7 +551,7 @@ export async function reminderServer(context: Interaction.InteractionAutoComplet
   if (!user || (target && !community)) {
     return context.respond({choices: []});
   }
-  const response = await fetchReminders(context, {communityId: community ? community.id : 0, userId: user.id});
+  const response = await fetchReminders(context, {communityId: community ? community.id : 0, platform: 'discord', userId: user.id});
   return respondWithReminders(context, response.reminders.reverse());
 }
 
@@ -640,6 +640,19 @@ async function respondWithReminders(context: Interaction.InteractionAutoComplete
 
 
 
+async function fetchContextTags(context: Interaction.InteractionAutoCompleteContext) {
+  const community = await CommunitySettingsStore.resolveContextCommunity(context);
+  const user = community ? null : await UserStore.getOrFetch(context, context.userId);
+  if (!community && !user) return null;
+  return fetchTags(context, {
+    communityId: community?.id,
+    limit: 25,
+    name: context.value,
+    sortBy: TagSearchSortByFilters.LAST_USED,
+    userId: user?.id,
+  });
+}
+
 export async function tags(context: Interaction.InteractionAutoCompleteContext) {
   let choices: Array<{name: string, value: string}> = [];
   if (context.value) {
@@ -657,21 +670,8 @@ export async function tags(context: Interaction.InteractionAutoCompleteContext) 
   }
 
   if (!choices.length) {
-    try {
-      const target = CommunitySettingsStore.getDiscordCommunityTarget(context);
-      const community = target ? await CommunitySettingsStore.getOrFetch(context, target.serverId, {kind: target.kind}) : null;
-      const user = (!community) ? await UserStore.getOrFetch(context, context.userId) : null;
-      const { tags } = await fetchTags(context, {
-        communityId: community?.id,
-        limit: 25,
-        name: context.value,
-        sortBy: TagSearchSortByFilters.LAST_USED,
-        userId: community ? undefined : user?.id,
-      });
-      choices = tags.map((tag) => ({name: tag.name, value: tag.name}));
-    } catch(error) {
-      choices = [];
-    }
+    const result = await fetchContextTags(context).catch(() => null);
+    choices = result?.tags.map((tag) => ({name: tag.name, value: tag.name})) ?? [];
   }
   return context.respond({choices});
 }
@@ -779,18 +779,9 @@ export async function tagsToShow(context: Interaction.InteractionAutoCompleteCon
   }
 
   // both at once, autocomplete only has 3 seconds to answer
-  const target = CommunitySettingsStore.getDiscordCommunityTarget(context);
-  const community = target ? await CommunitySettingsStore.getOrFetch(context, target.serverId, {kind: target.kind}) : null;
-  const user = (!community) ? await UserStore.getOrFetch(context, context.userId) : null;
   const [ choices, serverTags ] = await Promise.all([
     linkedTagDirectoryChoices(context),
-    fetchTags(context, {
-      communityId: community?.id,
-      limit: 25,
-      name: context.value,
-      sortBy: TagSearchSortByFilters.LAST_USED,
-      userId: community ? undefined : user?.id,
-    }).catch(() => null), // keep the linked tags
+    fetchContextTags(context).catch(() => null), // keep the linked tags
   ]);
   if (serverTags) {
     for (const tag of serverTags.tags) {

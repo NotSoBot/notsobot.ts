@@ -99,6 +99,15 @@ export const GAME_NAMES: Record<GamePointsGames, TranslationKey> = {
   [GamePointsGames.SLAP_STACK]: 'games_points.game.slap_stack',
   [GamePointsGames.WAR]: 'games_points.game.war',
   [GamePointsGames.OLD_MAID]: 'games_points.game.old_maid',
+  [GamePointsGames.BACKGAMMON]: 'games_points.game.backgammon',
+  [GamePointsGames.BADUK]: 'games_points.game.baduk',
+  [GamePointsGames.BRIDGE]: 'games_points.game.bridge',
+  [GamePointsGames.HANAFUDA]: 'games_points.game.hanafuda',
+  [GamePointsGames.AIR_HOCKEY]: 'games_points.game.air_hockey',
+  [GamePointsGames.DIE_TOSS]: 'games_points.game.die_toss',
+  [GamePointsGames.FOUR_SQUARE]: 'games_points.game.four_square',
+  [GamePointsGames.ROUNDNET]: 'games_points.game.roundnet',
+  [GamePointsGames.TETHERBALL]: 'games_points.game.tetherball',
 };
 
 // games only NotSoBot's owners play for now: their line shows only when an owner asks
@@ -119,6 +128,15 @@ const OWNERS_ONLY_GAMES: ReadonlySet<GamePointsGames> = new Set([
   GamePointsGames.SPEED,
   GamePointsGames.GATE_RUSH,
   GamePointsGames.SLAP_STACK,
+  GamePointsGames.BACKGAMMON,
+  GamePointsGames.BADUK,
+  GamePointsGames.BRIDGE,
+  GamePointsGames.HANAFUDA,
+  GamePointsGames.AIR_HOCKEY,
+  GamePointsGames.DIE_TOSS,
+  GamePointsGames.FOUR_SQUARE,
+  GamePointsGames.ROUNDNET,
+  GamePointsGames.TETHERBALL,
 ]);
 
 // the table games score by result (a win, tie or loss, or a place), so their best score says nothing
@@ -197,6 +215,15 @@ const FIXED_SCORE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.SLAP_STACK,
   GamePointsGames.WAR,
   GamePointsGames.OLD_MAID,
+  GamePointsGames.BACKGAMMON,
+  GamePointsGames.BADUK,
+  GamePointsGames.BRIDGE,
+  GamePointsGames.HANAFUDA,
+  GamePointsGames.AIR_HOCKEY,
+  GamePointsGames.DIE_TOSS,
+  GamePointsGames.FOUR_SQUARE,
+  GamePointsGames.ROUNDNET,
+  GamePointsGames.TETHERBALL,
 ];
 
 export interface CommandArgs {
@@ -253,6 +280,9 @@ const PLACE_GAMES: Array<GamePointsGames> = [
   GamePointsGames.SPOONS,
   GamePointsGames.SLAP_STACK,
   GamePointsGames.OLD_MAID,
+  GamePointsGames.BRIDGE,
+  GamePointsGames.HANAFUDA,
+  GamePointsGames.FOUR_SQUARE,
 ];
 const PLACE_KEYS: Array<TranslationKey> = [
   'games_points.record.place_1',

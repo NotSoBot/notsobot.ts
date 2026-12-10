@@ -4,13 +4,14 @@ import { ComponentContext, Components, Markup } from 'detritus-client/lib/utils'
 
 import {
   fetchGuildTabletopBoard,
+  postGuildTabletopMusicIntensity,
   postGuildTabletopMusicNext,
   postGuildTabletopScene,
   postGuildTabletopSfx,
 } from '../../../api';
 import { Domains } from '../../../api/endpoints';
-import { RequestContext } from '../../../api/raw';
 import { RestResponsesRaw } from '../../../api/types';
+import UserStore from '../../../stores/users';
 import { MessageComponentCustomIds, StatusEmojis } from '../../../constants';
 import { DisplayPayload, displayDetails, displayReply, renderEphemeralDisplay } from '../../../utils';
 import VoiceNode from '../../../voicenode';
@@ -61,6 +62,7 @@ const MORE_STARTER_IDS: ReadonlyArray<string> = [
 ];
 
 const SOURCE_TO_CODE: Record<RestResponsesRaw.TabletopBoardPad['source'], string> = {
+  community: 'g',
   discord_soundboard: 'd',
   guild: 'g',
   starter: 's',
@@ -68,7 +70,7 @@ const SOURCE_TO_CODE: Record<RestResponsesRaw.TabletopBoardPad['source'], string
 
 const CODE_TO_SOURCE: Record<string, RestResponsesRaw.TabletopBoardPad['source']> = {
   d: 'discord_soundboard',
-  g: 'guild',
+  g: 'community',
   s: 'starter',
 };
 
@@ -97,6 +99,10 @@ function padMap(board: RestResponsesRaw.FetchGuildTabletopBoard): Map<string, Re
   const map = new Map<string, RestResponsesRaw.TabletopBoardPad>();
   for (const pad of [...board.starter_sfx, ...board.guild_sfx, ...board.discord_soundboard_guild]) {
     map.set(`${pad.source}:${pad.id}`, pad);
+    if (pad.source === 'community' || pad.source === 'guild') {
+      map.set(`guild:${pad.id}`, pad);
+      map.set(`community:${pad.id}`, pad);
+    }
   }
   return map;
 }
@@ -160,22 +166,64 @@ function boardId(action: string, page: TabletopBoardPage, extra?: string): strin
   return [MessageComponentCustomIds.TABLETOP_BOARD, action, page, extra].filter(Boolean).join('.');
 }
 
-export function mixerWebUrl(guildId: string): string {
-  return `${Domains.STABLE}/dashboard/servers/${guildId}/music?view=tabletop`;
+export const ADAPTIVE_INTENSITY_PRESETS = [
+  {id: 'explore', label: 'Explore (20%)', value: 0.2},
+  {id: 'tension', label: 'Tension (55%)', value: 0.55},
+  {id: 'combat', label: 'Combat (95%)', value: 0.95},
+] as const;
+
+export function parseIntensityArg(raw: string): number | null {
+  const cleaned = raw.trim().toLowerCase().replace(/%$/, '');
+  if (!cleaned) {
+    return null;
+  }
+  if (cleaned === 'explore' || cleaned === 'calm' || cleaned === 'low') {
+    return 0.2;
+  }
+  if (cleaned === 'tension' || cleaned === 'mid' || cleaned === 'medium') {
+    return 0.55;
+  }
+  if (cleaned === 'combat' || cleaned === 'boss' || cleaned === 'high') {
+    return 0.95;
+  }
+  const num = Number(cleaned);
+  if (!Number.isFinite(num)) {
+    return null;
+  }
+  if (num >= 0 && num <= 1 && cleaned.includes('.')) {
+    return Math.round(num * 1000) / 1000;
+  }
+  if (num >= 0 && num <= 100) {
+    return Math.round((num / 100) * 1000) / 1000;
+  }
+  return null;
+}
+
+export function formatIntensityLabel(intensity: number): string {
+  const pct = Math.round(Math.max(0, Math.min(1, intensity)) * 100);
+  const tier = (intensity >= 0.7) ? 'Combat' : (intensity >= 0.35) ? 'Tension' : 'Explore';
+  return `${tier} (${pct}%)`;
+}
+
+export function mixerWebUrl(communityId?: string): string {
+  const base = `${Domains.STABLE}/dashboard/communities`;
+  return communityId ? `${base}/${communityId}/discord/music?view=tabletop` : base;
 }
 
 export function renderTabletopBoard(
-  guildId: string,
   board: RestResponsesRaw.FetchGuildTabletopBoard,
   page: TabletopBoardPage = 'quick',
   statusLine?: string,
 ): DisplayPayload {
   const activeScene = board.scenes.find((s) => s.id === board.active_scene_id) || null;
-  const pads = selectPadsForPage(board, page);
+  const isAdaptive = Boolean(board.music?.walzer_track || board.music?.adaptive);
+  const activeIntensity = (typeof board.music?.intensity === 'number') ? board.music.intensity : 0.25;
+  // Reserve 1 action row for live mood presets when an adaptive score is active (stay within Discord's 5-row cap)
+  const pads = selectPadsForPage(board, page).slice(0, isAdaptive ? 10 : 15);
   const trackCount = board.music?.track_count ?? 0;
   const trackIdx = (board.music?.track_index ?? 0) + 1;
   const trackInfo = (board.music)
-    ? `🎵 **${Markup.escape.all(board.music.title)}**${(trackCount > 1) ? ` (${trackIdx}/${trackCount})` : ''}`
+    ? `🎵 **${Markup.escape.all(board.music.title)}**${isAdaptive ? ` · 🎚️ ${formatIntensityLabel(activeIntensity)}` : (trackCount > 1) ? ` (${trackIdx}/${trackCount})` : ''}`
     : '🎵 No background track';
   const sceneInfo = (activeScene)
     ? `${activeScene.emoji ? `${activeScene.emoji} ` : ''}**${Markup.escape.all(activeScene.name)}**`
@@ -211,6 +259,20 @@ export function renderTabletopBoard(
         emoji: pad.emoji || undefined,
         label: truncateLabel(pad.name, 20),
         style: MessageComponentButtonStyles.SECONDARY,
+      });
+    }
+  }
+
+  if (isAdaptive) {
+    const activeTier = (activeIntensity >= 0.7) ? 'combat' : (activeIntensity >= 0.35) ? 'tension' : 'explore';
+    const intensityRow = components.createActionRow();
+    for (const preset of ADAPTIVE_INTENSITY_PRESETS) {
+      intensityRow.createButton({
+        customId: boardId('intensity', page, preset.id),
+        label: preset.label,
+        style: (activeTier === preset.id)
+          ? MessageComponentButtonStyles.PRIMARY
+          : MessageComponentButtonStyles.SECONDARY,
       });
     }
   }
@@ -258,7 +320,7 @@ export function renderTabletopBoard(
   controlRow.createButton({
     label: 'Web Mixer',
     style: MessageComponentButtonStyles.LINK,
-    url: mixerWebUrl(guildId),
+    url: mixerWebUrl(board.community_id),
   });
 
   return {
@@ -274,7 +336,7 @@ export async function createTabletopBoardReply(
   options: {ephemeral?: boolean, page?: TabletopBoardPage, statusLine?: string} = {},
 ) {
   const board = await fetchGuildTabletopBoard(context, guildId);
-  const display = renderTabletopBoard(guildId, board, options.page ?? 'quick', options.statusLine);
+  const display = renderTabletopBoard(board, options.page ?? 'quick', options.statusLine);
   return displayReply(context, {
     ...display,
     ...(options.ephemeral ? {ephemeral: true} : {}),
@@ -312,7 +374,7 @@ export async function onTabletopBoardComponent(context: ComponentContext) {
   if (action === 'page' || action === 'refresh') {
     await context.respond(InteractionCallbackTypes.DEFERRED_UPDATE_MESSAGE);
     const board = await fetchGuildTabletopBoard(context, guildId);
-    const display = renderTabletopBoard(guildId, board, page);
+    const display = renderTabletopBoard(board, page);
     const invokerId = (context.interaction.message) ? await findCommandInvokerId(context, context.interaction.message) : null;
     return displayReply(context, display, {invokerId: invokerId || undefined});
   }
@@ -338,6 +400,10 @@ export async function onTabletopBoardComponent(context: ComponentContext) {
 
   let statusLine: string | undefined;
   try {
+    const actor = await UserStore.getOrFetch(context, context.userId);
+    if (!actor) {
+      return followUpEphemeral('Could not load your NotSoBot account.');
+    }
     if (action === 'sfx') {
       const sourceCode = rest[0] || '';
       const assetId = rest.slice(1).join('.');
@@ -351,7 +417,7 @@ export async function onTabletopBoardComponent(context: ComponentContext) {
         canManageMusic: isManager,
         channelId: channel.id,
         source,
-        userId: context.userId,
+        userId: actor.id,
       });
       statusLine = `🔊 Last: ${res.emoji ? `${res.emoji} ` : ''}**${Markup.escape.all(res.name || 'Sound')}** · <@${context.userId}>`;
     } else if (action === 'stop') {
@@ -359,14 +425,27 @@ export async function onTabletopBoardComponent(context: ComponentContext) {
         action: 'stop_all',
         canManageMusic: isManager,
         channelId: channel.id,
-        userId: context.userId,
+        userId: actor.id,
       });
       statusLine = `⏹ Stopped all SFX · <@${context.userId}>`;
+    } else if (action === 'intensity') {
+      const presetKey = rest[0] || '';
+      const nextIntensity = parseIntensityArg(presetKey);
+      if (nextIntensity === null) {
+        return followUpEphemeral('Invalid intensity preset.');
+      }
+      const res = await postGuildTabletopMusicIntensity(context, guildId, {
+        canManageMusic: isManager,
+        channelId: channel.id,
+        intensity: nextIntensity,
+        userId: actor.id,
+      });
+      statusLine = `🎚️ Intensity: **${formatIntensityLabel(res.intensity)}** · <@${context.userId}>`;
     } else if (action === 'next') {
       const res = await postGuildTabletopMusicNext(context, guildId, {
         canManageMusic: isManager,
         channelId: channel.id,
-        userId: context.userId,
+        userId: actor.id,
       });
       statusLine = `⏭ Track ${res.track_index + 1}/${res.track_count}: **${Markup.escape.all(res.title)}** · <@${context.userId}>`;
     } else if (action === 'scene') {
@@ -374,7 +453,7 @@ export async function onTabletopBoardComponent(context: ComponentContext) {
       const colonIdx = selected.indexOf(':');
       const sourceRaw = (colonIdx > 0) ? selected.slice(0, colonIdx) : '';
       const sceneId = (colonIdx > 0) ? selected.slice(colonIdx + 1) : '';
-      if ((sourceRaw !== 'starter' && sourceRaw !== 'guild') || !sceneId) {
+      if ((sourceRaw !== 'starter' && sourceRaw !== 'community' && sourceRaw !== 'guild') || !sceneId) {
         return followUpEphemeral('Invalid scene selection.');
       }
       const updated = await postGuildTabletopScene(context, guildId, {
@@ -382,11 +461,10 @@ export async function onTabletopBoardComponent(context: ComponentContext) {
         channelId: channel.id,
         sceneId,
         source: sourceRaw,
-        userId: context.userId,
+        userId: actor.id,
       });
       const activeScene = updated.scenes.find((s) => s.id === updated.active_scene_id);
       const display = renderTabletopBoard(
-        guildId,
         updated,
         page,
         activeScene
@@ -403,7 +481,7 @@ export async function onTabletopBoardComponent(context: ComponentContext) {
   }
 
   const board = await fetchGuildTabletopBoard(context, guildId);
-  const display = renderTabletopBoard(guildId, board, page, statusLine);
+  const display = renderTabletopBoard(board, page, statusLine);
   const invokerId = (context.interaction.message) ? await findCommandInvokerId(context, context.interaction.message) : null;
   return displayReply(context, display, {invokerId: invokerId || undefined});
 }

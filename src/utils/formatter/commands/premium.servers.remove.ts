@@ -73,7 +73,7 @@ export async function createMessage(
   const discordServerId = getItemDiscordServerId(targetItem);
   const userIds = (discordServerId) ? PremiumServersStore.get(discordServerId) : undefined;
   if (discordServerId && userIds && !left) {
-    PremiumServersStore.insert(discordServerId, Array.from(userIds).filter((userId) => userId !== context.userId));
+    PremiumServersStore.insert(discordServerId, Array.from(userIds).filter((userId) => userId !== user!.id));
   }
 
   const payload = await createPayload(context, response);

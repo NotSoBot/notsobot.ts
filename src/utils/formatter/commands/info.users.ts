@@ -108,7 +108,7 @@ export async function createMessage(
       if (isMember) {
         lines.push(...createMemberLines(context, translator, member));
       }
-      const notsoUser = UserStore.get(user.id);
+      const notsoUser = UserStore.getByDiscordId(user.id);
       if (notsoUser) {
         lines.push(createNotSoBotLine(context, translator, notsoUser, context.userId));
       }

@@ -735,16 +735,18 @@ async function onChatMessage(game: Game, message: Structures.Message): Promise<v
   if (message.channelId !== game.channelId || message.fromBot || game.finished || game.carrying) {
     return;
   }
-  const memberUser = UserStore.get(message.author.id);
-  if (memberUser && memberUser.isBlocked) {
-    return;
-  }
   const content = message.content;
   // only short messages are guesses
   if (!content || MAX_GUESS_LENGTH < content.length) {
     return;
   }
   if (!game.matcher.isCorrect(game.country, content)) {
+    return;
+  }
+  const author = UserStore.getByDiscordId(message.author.id) ?? await UserStore.getOrFetch(
+    {client: game.context.client, user: message.author}, message.author.id,
+  );
+  if (!author || author.isBlocked || game.finished || game.carrying) {
     return;
   }
   const emoji = StatusEmojis.YES.replace(/^<:|>$/g, '');

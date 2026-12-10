@@ -21,10 +21,7 @@ export async function createMessage(
   args: CommandArgs,
 ) {
   const { language, translate, translateMaybe } = await getTranslator(context);
-  const communityTarget = CommunitySettingsStore.getDiscordCommunityTarget(context);
-  const community = (communityTarget)
-    ? await CommunitySettingsStore.getOrFetch(context, communityTarget.serverId, {kind: communityTarget.kind})
-    : null;
+  const community = await CommunitySettingsStore.resolveContextCommunity(context);
   const communityId = community?.id;
 
   let isEdit = false;

@@ -64,9 +64,8 @@ export async function createMessage(
     filterText = translate('tag_remove_all.out_of_all_of_this_server_s');
   }
 
-  const communityTarget = CommunitySettingsStore.getDiscordCommunityTarget(context);
   const [community, targetUser] = await Promise.all([
-    (communityTarget) ? CommunitySettingsStore.getOrFetch(context, communityTarget.serverId, {kind: communityTarget.kind}) : Promise.resolve(null),
+    CommunitySettingsStore.resolveContextCommunity(context),
     (args.user) ? UserStore.getOrFetch(context, args.user.id, {readOnly: args.user.id !== context.userId}) : Promise.resolve(null),
   ]);
   const communityId = community?.id;

@@ -49,7 +49,7 @@ export async function createMessage(
   }
 
   const [community, targetUser] = await Promise.all([
-    (context.guildId) ? CommunitySettingsStore.getOrFetch(context, context.guildId) : Promise.resolve(null),
+    CommunitySettingsStore.resolveContextCommunity(context),
     (args.user) ? UserStore.getOrFetch(context, args.user.id, {readOnly: args.user.id !== context.userId}) : Promise.resolve(null),
   ]);
 

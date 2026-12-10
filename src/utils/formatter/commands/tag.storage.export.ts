@@ -27,10 +27,7 @@ export async function createMessage(
     return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('tag_storage_export.only_the_owner_can_export_storage')}`});
   }
 
-  const communityTarget = CommunitySettingsStore.getDiscordCommunityTarget(context);
-  const community = (communityTarget)
-    ? await CommunitySettingsStore.getOrFetch(context, communityTarget.serverId, {kind: communityTarget.kind})
-    : null;
+  const community = await CommunitySettingsStore.resolveContextCommunity(context);
 
   const response = await fetchTagStorage(context, args.tag.id, {
     communityId: community?.id,

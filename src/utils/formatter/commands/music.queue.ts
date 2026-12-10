@@ -79,7 +79,7 @@ export async function createMusicQueuePage(
   const speed = musicPlayerSpeed(player);
 
   // their tracks keep their real positions (what's playing is #1, the queue starts at #2)
-  const queue = (fromId) ? music.queue.filter((item) => (item.discord_id || item.user_id) === fromId) : music.queue;
+  const queue = (fromId) ? music.queue.filter((item) => item.discord_id === fromId) : music.queue;
 
   // links that haven't been converted yet have no duration, so the total is at least this long
   const queueDuration = queue.reduce((total, item) => total + ((item.track) ? item.track.duration : 0), 0);
@@ -131,7 +131,7 @@ export async function createMusicQueuePage(
       displayDetailsLine([
         translate('music_queue.batch_tracks', {count: entry.length.toLocaleString(language)}),
         formatTime(musicListeningTime(duration, speed)) + ((entry.some((item) => !item.track)) ? '+' : ''),
-        `<@${first.user_id}>`,
+        (first.discord_id) ? `<@${first.discord_id}>` : first.user_id,
         musicItemQueuedAt(first, MUSIC_QUEUED_AT_AFTER),
       ], true),
       // each of its tracks dashed under it, only their titles when they're all by the same artist (an album, a playlist

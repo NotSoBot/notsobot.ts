@@ -181,7 +181,7 @@ export function canControlMusicItem(
   if (canControlMusic(member)) {
     return true;
   }
-  if (!isMusicVoteOn(kind, music) || (!music.dj_only && (item.discord_id || item.user_id) === member.id)) {
+  if (!isMusicVoteOn(kind, music) || (!music.dj_only && item.discord_id === member.id)) {
     return true;
   }
   return Math.ceil(musicListeners(member, channel).size / 2) <= 1;

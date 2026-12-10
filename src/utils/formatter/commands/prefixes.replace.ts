@@ -29,7 +29,7 @@ export async function createMessage(
   payload.title = translate('prefixes_replace.replaced_prefixes_with', {prefix: Markup.escape.all(args.prefix)});
 
   const { prefixes } = await editGuildSettings(context, guildId, {prefixes: [args.prefix]});
-  PrefixesList.formatPrefixes(context, prefixes, payload);
+  await PrefixesList.formatPrefixes(context, prefixes, payload);
 
   return displayReply(context, payload);
 }

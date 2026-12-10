@@ -36,10 +36,7 @@ export async function createMessage(
 ) {
   const { language, translate, translateMaybe } = await getTranslator(context);
 
-  const communityTarget = CommunitySettingsStore.getDiscordCommunityTarget(context);
-  const community = (communityTarget)
-    ? await CommunitySettingsStore.getOrFetch(context, communityTarget.serverId, {kind: communityTarget.kind})
-    : null;
+  const community = await CommunitySettingsStore.resolveContextCommunity(context);
   const communityId = community?.id;
 
   const { tag } = args;

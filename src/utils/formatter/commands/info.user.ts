@@ -6,8 +6,7 @@ import { RequestTypes } from 'detritus-client-rest';
 import UserAvatarDecorations, { UserAvatarDecorationStored, getAvatarDecorationName } from '../../../stores/useravatardecorations';
 import UserStore from '../../../stores/users';
 
-import { fetchUser, utilitiesFetchMedia } from '../../../api';
-import { UserFull } from '../../../api/structures/user';
+import { utilitiesFetchMedia } from '../../../api';
 import { PresenceStatusColors } from '../../../constants';
 import { getTranslator } from '../../i18n';
 import {
@@ -61,17 +60,7 @@ export async function createMessage(
       return null;
     })(),
     // what NotSoBot has on them, only read (looking someone up shouldn't make them a NotSoBot user). Unknown to us is a 404
-    (async (): Promise<UserFull | null> => {
-      const stored = UserStore.get(user.id) || null;
-      if (stored || user.bot) {
-        return stored;
-      }
-      try {
-        return await fetchUser(context, user.id);
-      } catch(error) {
-        return null;
-      }
-    })(),
+    user.bot ? UserStore.getByDiscordId(user.id) : UserStore.getOrFetch(context, user.id, {readOnly: true}),
     (async (): Promise<Array<RequestTypes.File>> => {
       try {
         const maxFileSize = (context.guild) ? context.guild.maxAttachmentSize : MAX_ATTACHMENT_SIZE;

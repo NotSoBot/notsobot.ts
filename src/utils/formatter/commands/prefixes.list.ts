@@ -6,25 +6,28 @@ import { CommunitySettingsPrefix } from '../../../api/structures/communitysettin
 import { getCachedTranslator, getTranslator } from '../../i18n';
 import { EmbedColors } from '../../../constants';
 import CommunitySettingsStore from '../../../stores/communitysettings';
+import UserStore from '../../../stores/users';
 import { DisplayPayload, displayReply } from '../../tools';
 
 
 export const COMMAND_ID = 'server.prefixes.list';
 
-export function formatPrefixes(
+export async function formatPrefixes(
   context: Command.Context | Interaction.InteractionContext,
   prefixes: Collections.BaseCollection<string, CommunitySettingsPrefix>,
   payload: DisplayPayload = {},
-): DisplayPayload {
+): Promise<DisplayPayload> {
   const { translate } = getCachedTranslator(context);
   if (prefixes.length) {
     let i = 1;
-    const description = prefixes.map((prefix) => {
+    const description = await Promise.all(prefixes.map(async (prefix) => {
+      const index = i++;
+      const creator = await UserStore.discordIdForUser(context, prefix.userId);
       return [
-        translate('prefixes_list.added', {addedAtText: Markup.timestamp(Date.parse(prefix.added), MarkupTimestampStyles.RELATIVE), i: i++, prefix: Markup.escape.all(prefix.prefix)}),
-        translate('prefixes_list.by', {userId: prefix.userId}),
-      ].join('\n');
-    });
+        translate('prefixes_list.added', {addedAtText: Markup.timestamp(Date.parse(prefix.added), MarkupTimestampStyles.RELATIVE), i: index, prefix: Markup.escape.all(prefix.prefix)}),
+        creator && translate('prefixes_list.by', {userId: creator}),
+      ].filter(Boolean).join('\n');
+    }));
     payload.description = description.join('\n');
   } else {
     const description: Array<string> = [];
@@ -58,7 +61,7 @@ export async function createMessage(
 
   const settings = await CommunitySettingsStore.getOrFetch(context, guildId);
   if (settings) {
-    formatPrefixes(context, settings.prefixes, payload);
+    await formatPrefixes(context, settings.prefixes, payload);
   }
 
   return displayReply(context, payload);

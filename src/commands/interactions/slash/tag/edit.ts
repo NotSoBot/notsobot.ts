@@ -42,7 +42,7 @@ export class TagEditCommand extends BaseInteractionTagWriteCommandOption {
   }
 
   onBeforeRun(context: Interaction.InteractionContext, args: Formatter.Commands.TagEdit.CommandArgsBefore) {
-    if (args.tag && args.tag.user.id !== context.userId) {
+    if (args.tag && args.tag.user.discord_id !== context.userId) {
       return false;
     }
     return !!args.tag && !!args.content;
@@ -56,7 +56,7 @@ export class TagEditCommand extends BaseInteractionTagWriteCommandOption {
         content = translate('tag.unknown');
       } else if (!args.content) {
         content = translate('tag.needs_content');
-      } else if (args.tag && args.tag.user.id !== context.userId) {
+      } else if (args.tag && args.tag.user.discord_id !== context.userId) {
         content = translate('tag.not_owner');
       }
       if (content) {

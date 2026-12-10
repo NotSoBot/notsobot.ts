@@ -571,11 +571,8 @@ class TagCustomSlashListener extends Listener {
     }
     {
       const subscription = apiEvents.subscribe(RedisChannels.USER_UPDATE, (payload: RedisPayloads.UserUpdate) => {
-        if (!payload.discord_id) {
-          return;
-        }
         for (const [serverId, userIds] of PremiumServersStore) {
-          if (userIds.has(payload.discord_id) && this.isKnownGuildOnCluster(cluster, serverId)) {
+          if (userIds.has(payload.id) && this.isKnownGuildOnCluster(cluster, serverId)) {
             this.scheduleSync(cluster, serverId, 2000, {forceRemoteCheck: !payload.premium_type});
           }
         }

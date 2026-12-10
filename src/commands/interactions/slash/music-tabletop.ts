@@ -35,6 +35,27 @@ export default class MusicTabletopCommand extends BaseSlashCommand {
             {name: 'pad (private quick-SFX buttons)', value: 'pad'},
           ],
         },
+        {
+          name: 'intensity',
+          description: 'Adaptive music mood: explore (20%), tension (55%), combat (95%), or 0–100',
+          onAutoComplete: async (context) => {
+            const raw = String(context.value || '').trim().toLowerCase();
+            const presets = [
+              {name: 'Explore (20%) — Calm & atmospheric', value: 'explore'},
+              {name: 'Tension (55%) — Investigation & pulse', value: 'tension'},
+              {name: 'Combat (95%) — Boss & battle climax', value: 'combat'},
+            ];
+            const filtered = raw
+              ? presets.filter((p) => p.name.toLowerCase().includes(raw) || p.value.includes(raw))
+              : presets;
+            const num = Number(raw.replace(/%$/, ''));
+            if (raw && Number.isFinite(num) && num >= 0 && num <= 100) {
+              const pct = Math.round(num);
+              filtered.unshift({name: `Custom intensity (${pct}%)`, value: String(pct)});
+            }
+            return context.respond({choices: filtered.slice(0, 25)});
+          },
+        },
       ],
     });
   }

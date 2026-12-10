@@ -431,7 +431,7 @@ export async function onMusicControl(
       if (!item) {
         return followUp(translate('music_controls.not_queued'));
       }
-      if ((item.discord_id || item.user_id) !== context.userId && !canManageOthersMusic(context.member, music)) {
+      if (item.discord_id !== context.userId && !canManageOthersMusic(context.member, music)) {
         return followUp(translate('music_controls.not_yours'));
       }
       await editGuildMusicQueueItem(context, guildId, item.id, {position: 1});
@@ -546,7 +546,7 @@ async function playMusicNow(
   if (!music || !item) {
     return reply(translate('music_controls.not_queued'));
   }
-  if ((item.discord_id || item.user_id) !== context.userId && !canManageOthersMusic(member, music)) {
+  if (item.discord_id !== context.userId && !canManageOthersMusic(member, music)) {
     return reply(translate('music_controls.not_yours'));
   }
   const held = !guild && !!music.current && music.held_position !== null;

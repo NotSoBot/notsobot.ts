@@ -5,7 +5,8 @@ import { EventSubscription, Timers } from 'detritus-utils';
 import { Store } from './store';
 import UserSettingsStore from './usersettings';
 
-import { fetchUser, fetchPlatformDiscordUser, putPlatformDiscordUser, RequestContext } from '../api';
+import { fetchPlatformDiscordUser, putPlatformDiscordUser, RequestContext } from '../api';
+import { fetchUser } from '../api/raw';
 import { UserFull } from '../api/structures/user';
 import { RestOptions, RestResponsesRaw } from '../api/types';
 import { RedisChannels } from '../constants';
@@ -268,8 +269,9 @@ class UserStore extends Store<string, UserFull> {
           if (!options.readOnly && hasProfile) {
             this.lastSynced.set(discordId, resolvedFingerprint);
           }
-        } else if ('settings' in response && response.settings) {
-          UserSettingsStore.insert(user.id, response.settings, user.discordId);
+        } else {
+          resolve(this.getByDiscordId(discordId));
+          return;
         }
         resolve(user);
       } catch {
@@ -313,11 +315,13 @@ class UserStore extends Store<string, UserFull> {
 
       const version = this.fetches.start(userId);
       try {
-        const user = await fetchUser(context, userId);
+        const user = new UserFull(await fetchUser(context, userId));
         if (this.fetches.end(userId, version)) {
           this.insert(user);
+          resolve(user);
+        } else {
+          resolve(this.getById(userId));
         }
-        resolve(user);
       } catch(error: any) {
         this.fetches.end(userId, version);
         if (error?.response?.statusCode === 404 || error?.status === 404) {
@@ -338,10 +342,31 @@ class UserStore extends Store<string, UserFull> {
     return promise;
   }
 
+  async discordIdForUser(context: UserFetchContext, userId: string | null): Promise<string | null> {
+    return userId ? (await this.getOrFetchById(context, userId))?.discordId ?? null : null;
+  }
+
   create(cluster: ClusterClient, apiEvents: ApiEventsSpewer) {
     const subscriptions: Array<EventSubscription> = [];
     {
       const subscription = apiEvents.subscribe(RedisChannels.USER_UPDATE, (payload: RedisPayloads.UserUpdate) => {
+        if (payload.previous_discord_id || payload.merged_from_user_id) {
+          // Refetch identity, settings and pending warnings together after the link changes.
+          for (const id of [payload.id, payload.merged_from_user_id]) {
+            if (id) {
+              this.delete(id);
+              UserSettingsStore.delete(id);
+              UserSettingsStore.lastKnown.delete(id);
+            }
+          }
+          const discordId = payload.previous_discord_id || payload.discord_id;
+          if (discordId) {
+            this.fetches.bump(`discord:${discordId}`);
+            this.discordIds.delete(discordId);
+            this.lastSynced.delete(discordId);
+          }
+          return;
+        }
         this.fetches.bump(payload.id);
         if (payload.discord_id) {
           this.fetches.bump(`discord:${payload.discord_id}`);

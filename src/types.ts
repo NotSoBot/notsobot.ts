@@ -26,11 +26,13 @@ export namespace RedisPayloads {
   export type DiscordGuildSettingsUpdate = RestResponsesRaw.DiscordGuildSettings;
 
   export interface GuildLoggerUpdate {
+    community_id?: string,
     id: string,
     loggers: Array<RestResponsesRaw.GuildLogger>,
   }
 
   export interface GuildPrefixUpdate {
+    community_id?: string,
     id: string,
     prefixes: Array<RestResponsesRaw.GuildPrefix>,
   }
@@ -51,6 +53,7 @@ export namespace RedisPayloads {
   }
 
   export interface GuildRulesUpdate {
+    community_id?: string,
     id: string,
     rules: Array<RestResponsesRaw.GuildRule>,
   }
@@ -163,5 +166,8 @@ export namespace RedisPayloads {
     settings: RestResponsesRaw.UserSettings,
   }
 
-  export type UserUpdate = RestResponsesRaw.User;
+  export type UserUpdate = RestResponsesRaw.User & {
+    merged_from_user_id?: string,
+    previous_discord_id?: string,
+  };
 }

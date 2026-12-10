@@ -426,7 +426,7 @@ export class NotSoInteractionClient extends InteractionCommandClient {
   async autoWarnBlockedCommand(context: Interaction.InteractionContext, blockedBy: CommunitySettingsRule): Promise<void> {
     const AutoWarn = Formatter.Commands.ModerationAutowarn;
     const member = context.member;
-    const settings = (context.guildId) ? CommunitySettingsStore.getByDiscordId(context.guildId) : null;
+    const settings = (context.guildId) ? CommunitySettingsStore.getForUpdateByDiscordId(context.guildId) : null;
     if (!member || !settings) {
       return;
     }

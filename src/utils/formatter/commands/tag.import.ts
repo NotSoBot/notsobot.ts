@@ -79,10 +79,7 @@ export async function createMessage(
   }
 
   const url = args.url;
-  const communityTarget = CommunitySettingsStore.getDiscordCommunityTarget(context);
-  const community = (communityTarget)
-    ? await CommunitySettingsStore.getOrFetch(context, communityTarget.serverId, {kind: communityTarget.kind})
-    : null;
+  const community = await CommunitySettingsStore.resolveContextCommunity(context);
   const canManage = canManageServerTags(context);
   const importOptions = {canManage, communityId: community?.id || null, url};
 

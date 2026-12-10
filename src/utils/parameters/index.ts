@@ -902,8 +902,7 @@ export async function NotSoTag(
         return false;
       }
 
-      const target = CommunitySettingsStore.getDiscordCommunityTarget(context);
-      const community = target ? await CommunitySettingsStore.getOrFetch(context, target.serverId, {kind: target.kind}) : null;
+      const community = await CommunitySettingsStore.resolveContextCommunity(context);
       return await fetchTag(context, {
         communityId: community?.id,
         name: value,

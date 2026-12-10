@@ -647,7 +647,7 @@ export class NotSoCommandClient extends CommandClient {
   resolveBlockedCommandAutoWarn(context: Command.Context): RestResponsesRaw.GuildWarningAuto | null {
     const AutoWarn = Formatter.Commands.ModerationAutowarn;
     const member = context.member;
-    const settings = (context.guildId) ? CommunitySettingsStore.getByDiscordId(context.guildId) : null;
+    const settings = (context.guildId) ? CommunitySettingsStore.getForUpdateByDiscordId(context.guildId) : null;
     if (!member || member.bot || !settings) {
       return null;
     }
@@ -672,16 +672,18 @@ export class NotSoCommandClient extends CommandClient {
     let notice: null | string = null;
     if (rule) {
       try {
-        const settings = CommunitySettingsStore.getByDiscordId(context.guildId!)!;
-        const audit = await I18n.getGuildTranslator(context);
-        const reason = AutoWarn.createAutoWarnReason(audit, rule, {
-          blockedBy,
-          command: commandName,
-          guild: context.guild,
-        });
-        const result = await AutoWarn.runAutoWarn(context, {member, messageId: context.messageId, reason, rule, settings});
-        if (result) {
-          notice = AutoWarn.formatAutoWarnNotice(audit, member, rule, result, reason);
+        const settings = CommunitySettingsStore.getForUpdateByDiscordId(context.guildId!);
+        if (settings) {
+          const audit = await I18n.getGuildTranslator(context);
+          const reason = AutoWarn.createAutoWarnReason(audit, rule, {
+            blockedBy,
+            command: commandName,
+            guild: context.guild,
+          });
+          const result = await AutoWarn.runAutoWarn(context, {member, messageId: context.messageId, reason, rule, settings});
+          if (result) {
+            notice = AutoWarn.formatAutoWarnNotice(audit, member, rule, result, reason);
+          }
         }
       } catch(error) {
         // the rule's message still goes out

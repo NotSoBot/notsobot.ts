@@ -20,7 +20,7 @@ export const COMMAND_ID = 'reminder.list.user';
 
 // a slash reminder has no message of its own (it used to link to `.../null`), it links to its channel instead
 export function reminderJumpLink(reminder: RestResponsesRaw.Reminder): null | string {
-  if (!reminder.channel_id) {
+  if (reminder.platform !== 'discord' || !reminder.channel_id || (reminder.community_id && !reminder.discord_guild_id)) {
     return null;
   }
   const path = (reminder.message_id) ?
@@ -42,10 +42,9 @@ export async function createMessage(
   const { language, translate } = await getTranslator(context);
 
   const serverId = context.guildId || null;
-  const communityTarget = (!args.global) ? CommunitySettingsStore.getDiscordCommunityTarget(context) : null;
   const [user, community] = await Promise.all([
     UserStore.getOrFetch(context, context.user.id),
-    (communityTarget) ? CommunitySettingsStore.getOrFetch(context, communityTarget.serverId, {kind: communityTarget.kind}) : Promise.resolve(null),
+    args.global ? null : CommunitySettingsStore.resolveContextCommunity(context),
   ]);
   const communityId = (args.global) ? undefined : (community?.id || 0);
 

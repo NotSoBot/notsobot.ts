@@ -3,6 +3,7 @@ import { MarkupTimestampStyles } from 'detritus-client/lib/constants';
 import { Markup } from 'detritus-client/lib/utils';
 
 import { CommunitySettingsLogger } from '../../../api/structures/communitysettings';
+import UserStore from '../../../stores/users';
 import { EmbedColors, GuildLoggerTypes } from '../../../constants';
 import { DisplayPayload, I18n, Paginator, chunkArray, displayReply } from '../../../utils';
 
@@ -75,7 +76,7 @@ export async function createLoggersEmbed(
     const pageLimit = pages.length;
     const paginator = new Paginator(context, {
       pageLimit,
-      onPage: (pageNumber) => {
+      onPage: async (pageNumber) => {
         const payload: DisplayPayload = {fields: []};
         payload.color = EmbedColors.DEFAULT;
 
@@ -84,18 +85,19 @@ export async function createLoggersEmbed(
 
         const page = pages[pageNumber - 1];
         {
-          const description: Array<string> = page.map((logger, i) => {
+          const description = await Promise.all(page.map(async (logger, i) => {
+            const creator = await UserStore.discordIdForUser(context, logger.userId);
             const type = getLoggerTypeText(translate, logger.type);
             const lines = [
               translate('moderation.entry_added', {index: ((pageNumber - 1) * ELEMENTS_PER_PAGE) + i + 1, type, when: Markup.timestamp(Date.parse(logger.added), MarkupTimestampStyles.RELATIVE)}),
-              `-> ${translate('loggers.by_in', {channel: `<#${logger.channelId}>`, user: `<@${logger.userId}>`})}`,
+              `-> ${translate('loggers.by_in', {channel: `<#${logger.channelId}>`, user: creator ? `<@${creator}>` : translate('common.unknown')})}`,
             ];
             if (logger.ignoredIds.length) {
               const targets = logger.ignoredIds.map((id) => ServerLoggersIgnore.formatIgnoredId(logger.type, id)).join(', ');
               lines.push(`-> ${translate('loggers.ignore.ignoring', {targets})}`);
             }
             return lines.join('\n');
-          });
+          }));
 
           payload.description = description.join('\n');
           if (options.note) {

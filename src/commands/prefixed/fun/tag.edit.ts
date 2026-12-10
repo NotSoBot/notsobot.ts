@@ -32,7 +32,7 @@ export default class TagEditCommand extends BaseCommand {
   }
 
   onBeforeRun(context: Command.Context, args: Formatter.Commands.TagEdit.CommandArgsBefore) {
-    if (args.tag && args.tag.user.id !== context.userId) {
+    if (args.tag && args.tag.user.discord_id !== context.userId) {
       return false;
     }
     return !!args.tag && !!args.content;
@@ -47,7 +47,7 @@ export default class TagEditCommand extends BaseCommand {
       if (!args.content) {
         return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('tag.needs_content')}`});
       }
-      if (args.tag && args.tag.user.id !== context.userId) {
+      if (args.tag && args.tag.user.discord_id !== context.userId) {
         return displayReply(context, {description: `${StatusEmojis.WARNING} ${translate('tag.not_owner')}`});
       }
     }

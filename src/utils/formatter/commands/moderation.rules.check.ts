@@ -85,7 +85,7 @@ export async function createMessage(
     });
     if (match) {
       lines.push(`${(match.rule.allows) ? StatusEmojis.YES : StatusEmojis.NOT_ALLOWED} ${translate((match.rule.allows) ? 'rules.check.allowed_by' : 'rules.check.blocked_by')}`);
-      lines.push(formatGuildRule(translate, settings, match.rule));
+      lines.push(await formatGuildRule(context, translate, settings, match.rule));
       switch (match.via) {
         case 'parent':
         case 'grandparent': {

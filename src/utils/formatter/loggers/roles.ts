@@ -383,10 +383,10 @@ export function formatGuildRoleUpdate(
 
   const { added, removed } = getGuildRolePermissionChanges(old, role, translator);
   if (added.length) {
-    embed.addField(translate('logger.role.enabled_permissions'), Markup.codeblock(added.join('\n')), true);
+    embed.addField(translate('logger.role.enabled_permissions'), added.join('\n'), true);
   }
   if (removed.length) {
-    embed.addField(translate('logger.role.removed_permissions'), Markup.codeblock(removed.join('\n')), true);
+    embed.addField(translate('logger.role.removed_permissions'), removed.join('\n'), true);
   }
 }
 
@@ -417,10 +417,10 @@ export function formatGuildRoleUpdateComponents(
   const { added, removed } = getGuildRolePermissionChanges(old, role, translator);
 
   container.setAccentColor(EmbedColors.LOG_UPDATE);
-  // the changes go next to the role's icon/color thumbnail, the permission codeblocks are too wide for that so they stay in the body
+  // Keep the permission lists at full width below the role thumbnail.
   const permissions: Array<ContainerSection> = [
-    {title: translate('logger.role.enabled_permissions'), lines: (added.length) ? [Markup.codeblock(added.join('\n'))] : []},
-    {title: translate('logger.role.removed_permissions'), lines: (removed.length) ? [Markup.codeblock(removed.join('\n'))] : []},
+    {title: translate('logger.role.enabled_permissions'), lines: added},
+    {title: translate('logger.role.removed_permissions'), lines: removed},
   ];
   addContainerHeader(container, getRoleHeaderLines(role, role.id, translator), urls.current || getRoleThumbnailUrl(role), hasContainerSections(permissions), [
     {title: translate('logger.moderation_action'), lines: getRoleModerationLines(audits, translate('logger.updated_by'), translator)},

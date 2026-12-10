@@ -41,7 +41,7 @@ export class TagRenameCommand extends BaseInteractionTagWriteCommandOption {
   }
 
   onBeforeRun(context: Interaction.InteractionContext, args: Formatter.Commands.TagRename.CommandArgsBefore) {
-    if (args.tag && args.tag.user.id !== context.userId) {
+    if (args.tag && args.tag.user.discord_id !== context.userId) {
       return false;
     }
     return !!args.tag && !!args.name;
@@ -55,7 +55,7 @@ export class TagRenameCommand extends BaseInteractionTagWriteCommandOption {
         content = translate('tag.unknown');
       } else if (!args.name) {
         content = translate('tag.rename_needs_name');
-      } else if (args.tag && args.tag.user.id !== context.userId) {
+      } else if (args.tag && args.tag.user.discord_id !== context.userId) {
         content = translate('tag.not_owner');
       }
       if (content) {

@@ -90,9 +90,8 @@ async function applyAuthContextHeaders(
   let notsoUser: import('./structures/user').UserFull | null = null;
   if (discordUserId && !headers.has(NotSoHeaders.USER_ID)) {
     notsoUser = await UserStore.getOrFetch(context as any, discordUserId);
-    if (notsoUser) {
-      headers.set(NotSoHeaders.USER_ID, notsoUser.id);
-    }
+    if (!notsoUser) throw new Error('Unable to resolve the Discord command user');
+    headers.set(NotSoHeaders.USER_ID, notsoUser.id);
   } else if (discordUserId) {
     notsoUser = UserStore.getByDiscordId(discordUserId) || null;
   }
@@ -100,22 +99,21 @@ async function applyAuthContextHeaders(
   const target = getDiscordCommunityTarget(ctx);
   if (target) {
     const community = await CommunitySettingsStore.getOrFetch(context as any, target.serverId, {kind: target.kind});
-    if (community) {
-      if (!headers.has(NotSoHeaders.COMMUNITY_ID)) {
-        headers.set(NotSoHeaders.COMMUNITY_ID, community.id);
+    if (!community) throw new Error(`Unable to resolve community for ${target.serverId}`);
+    if (!headers.has(NotSoHeaders.COMMUNITY_ID)) {
+      headers.set(NotSoHeaders.COMMUNITY_ID, community.id);
+    }
+    // only send `x-community-owner-id` for group DMs (`kind === 'context'`); guilds use premium slots
+    if (target.kind === 'context' && !headers.has(NotSoHeaders.COMMUNITY_OWNER_ID) && target.ownerDiscordId) {
+      let ownerUserId: string | null = null;
+      if (target.ownerDiscordId === discordUserId && notsoUser) {
+        ownerUserId = notsoUser.id;
+      } else {
+        const owner = await UserStore.getOrFetch(context as any, target.ownerDiscordId, {readOnly: true});
+        ownerUserId = (owner) ? owner.id : null;
       }
-      // only send `x-community-owner-id` for group DMs (`kind === 'context'`); guilds use premium slots
-      if (target.kind === 'context' && !headers.has(NotSoHeaders.COMMUNITY_OWNER_ID) && target.ownerDiscordId) {
-        let ownerUserId: string | null = null;
-        if (target.ownerDiscordId === discordUserId && notsoUser) {
-          ownerUserId = notsoUser.id;
-        } else {
-          const owner = await UserStore.getOrFetch(context as any, target.ownerDiscordId, {readOnly: true});
-          ownerUserId = (owner) ? owner.id : null;
-        }
-        if (ownerUserId) {
-          headers.set(NotSoHeaders.COMMUNITY_OWNER_ID, ownerUserId);
-        }
+      if (ownerUserId) {
+        headers.set(NotSoHeaders.COMMUNITY_OWNER_ID, ownerUserId);
       }
     }
   }
@@ -826,8 +824,10 @@ export async function putCommunityRules(
 export async function deleteReminder(
   context: RequestContext,
   reminderId: string,
+  platform?: string,
 ): Promise<RestResponsesRaw.DeleteReminder> {
   return request(context, {
+    query: {platform},
     route: {
       method: HTTPMethods.DELETE,
       path: Api.REMINDER,
@@ -1176,6 +1176,7 @@ export async function postReminderSent(
 ): Promise<RestResponsesRaw.PostReminderSent> {
   const params = {reminderId};
   return request(context, {
+    query: {platform: 'discord'},
     route: {
       method: HTTPMethods.POST,
       path: Api.REMINDER_SENT,
@@ -2130,6 +2131,27 @@ export async function postCommunityTabletopMusicNext(
     route: {
       method: HTTPMethods.POST,
       path: Api.COMMUNITY_DISCORD_TABLETOP_MUSIC_NEXT,
+      params: {communityId},
+    },
+  });
+}
+
+
+export async function postCommunityTabletopMusicIntensity(
+  context: RequestContext,
+  communityId: string,
+  options: RestOptions.PostGuildTabletopMusicIntensity,
+): Promise<RestResponsesRaw.PostGuildTabletopMusicIntensity> {
+  return request(context, {
+    body: {
+      can_manage_music: Boolean(options.canManageMusic),
+      channel_id: options.channelId,
+      intensity: options.intensity,
+      user_id: options.userId,
+    },
+    route: {
+      method: HTTPMethods.POST,
+      path: Api.COMMUNITY_DISCORD_TABLETOP_MUSIC_INTENSITY,
       params: {communityId},
     },
   });
@@ -3234,6 +3256,13 @@ export async function postPremiumCreditsGive(
       method: HTTPMethods.POST,
       path: Api.PREMIUM_CREDITS_GIVE,
     },
+  });
+}
+
+
+export async function fetchDiscordPremiumSponsors(context: RequestContext, guildId: string): Promise<{user_ids: string[]}> {
+  return request(context, {
+    route: {method: HTTPMethods.GET, path: Api.DISCORD_PREMIUM_SPONSORS, params: {guildId}},
   });
 }
 

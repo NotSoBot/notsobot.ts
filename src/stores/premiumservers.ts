@@ -2,10 +2,12 @@ import { ClusterClient, Collections, Command, Interaction } from 'detritus-clien
 import { EventSubscription } from 'detritus-utils';
 
 import { Store } from './store';
+import { getDiscordCommunityTarget } from './communitysettings';
 import UserStore from './users';
 import { loadSharedDiscordPremium } from './premiumusers';
 
-import { RequestContext, fetchDiscordPremium } from '../api';
+import { RequestContext } from '../api';
+import { fetchDiscordPremiumSponsors } from '../api/raw';
 import { UserFull } from '../api/structures/user';
 import { RestResponsesRaw } from '../api/types';
 import { RedisChannels } from '../constants';
@@ -17,13 +19,13 @@ import { LoadOnce } from '../utils/loadonce';
 const RETRY_LOAD_AFTER = 30 * 1000;
 
 
-// Stores the Discord user IDs that gave each Discord guild (or group DM) a premium slot: DiscordGuildId -> Set<DiscordUserId>
+// Discord guild (or group DM) -> NotSoBot user IDs that assigned it a slot.
 class PremiumServersStore extends Store<string, Collections.BaseSet<string>> {
   loader = new LoadOnce<string>(RETRY_LOAD_AFTER);
 
-  insert(discordServerId: string, discordUserIds: Array<string>): void {
-    if (discordUserIds.length) {
-      this.set(discordServerId, new Collections.BaseSet<string>(discordUserIds));
+  insert(discordServerId: string, userIds: Array<string>): void {
+    if (userIds.length) {
+      this.set(discordServerId, new Collections.BaseSet<string>(userIds));
     } else {
       this.delete(discordServerId);
     }
@@ -33,7 +35,7 @@ class PremiumServersStore extends Store<string, Collections.BaseSet<string>> {
     const byGuild = new Map<string, Array<string>>();
     for (let item of data.communities) {
       if (item.discord_guild_id) {
-        byGuild.set(item.discord_guild_id, item.discord_user_ids || []);
+        byGuild.set(item.discord_guild_id, item.user_ids);
       }
     }
     for (let serverId of Array.from(this.keys())) {
@@ -41,9 +43,9 @@ class PremiumServersStore extends Store<string, Collections.BaseSet<string>> {
         this.delete(serverId);
       }
     }
-    for (let [serverId, discordUserIds] of byGuild) {
+    for (let [serverId, userIds] of byGuild) {
       if (!updatedWhileLoading.has(serverId)) {
-        this.insert(serverId, discordUserIds);
+        this.insert(serverId, userIds);
       }
     }
   }
@@ -63,17 +65,26 @@ class PremiumServersStore extends Store<string, Collections.BaseSet<string>> {
       return [];
     }
 
-    const discordUserIds = this.get(discordServerId);
-    if (!discordUserIds) {
+    const userIds = this.get(discordServerId);
+    if (!userIds) {
       return [];
     }
 
     const users: Array<UserFull> = [];
-    for (let discordUserId of discordUserIds) {
-      const user = await UserStore.getOrFetch(context, discordUserId);
-      if (user && user.isPremiumPlus) {
-        users.push(user);
+    let eligible: Set<string> | undefined;
+    for (let userId of userIds) {
+      const user = await UserStore.getOrFetchById(context, userId);
+      if (!user) {
+        continue;
       }
+      if (!user.isPremiumPlus) {
+        // Standalone slots can expire independently of the sponsor's personal subscription.
+        eligible ??= new Set((await fetchDiscordPremiumSponsors(context, discordServerId)).user_ids);
+        if (!eligible.has(user.id)) {
+          continue;
+        }
+      }
+      users.push(user);
     }
     return users;
   }
@@ -89,7 +100,7 @@ class PremiumServersStore extends Store<string, Collections.BaseSet<string>> {
           return;
         }
         this.loader.markUpdated(payload.discord_guild_id);
-        this.insert(payload.discord_guild_id, payload.discord_user_ids || []);
+        this.insert(payload.discord_guild_id, payload.user_ids);
       });
       subscriptions.push(subscription);
     }
@@ -109,13 +120,7 @@ export default store;
 
 // the guild, or the group dm (they have an owner, plain dms don't) a command was used in, slots only go to those
 export function getPremiumServerId(context: Command.Context | Interaction.InteractionContext): null | string {
-  if (context.guildId) {
-    return context.guildId;
-  }
-  if (context.inDm && context.channel && context.channel.ownerId) {
-    return context.channelId || null;
-  }
-  return null;
+  return getDiscordCommunityTarget(context)?.serverId ?? null;
 }
 
 

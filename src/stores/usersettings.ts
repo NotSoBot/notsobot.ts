@@ -156,8 +156,10 @@ class UserSettingsStore extends Store<string, RestResponsesRaw.UserSettings> {
         const settings = await fetchUserSettings(context, userId);
         if (this.fetches.end(userId, version)) {
           this.insert(userId, settings);
+          resolve(settings);
+        } else {
+          resolve(this.getByUserId(userId) || null);
         }
-        resolve(settings);
       } catch {
         this.fetches.end(userId, version);
         resolve(onFailed());

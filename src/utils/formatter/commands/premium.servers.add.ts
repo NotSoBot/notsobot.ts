@@ -37,7 +37,7 @@ export async function createMessage(
     UserStore.getOrFetch(context, context.userId),
     CommunitySettingsStore.getOrFetch(context, serverId, {kind: (!context.guildId) ? 'context' : undefined}),
   ]);
-  if (!user || !user.isPremiumPlus) {
+  if (!user) {
     return warn(translate('premium_servers.premium_plus_required'));
   }
   if (!community) {
@@ -65,7 +65,7 @@ export async function createMessage(
   // the api event updates every cluster, this one shouldn't wait on it
   if (response.created) {
     const userIds = PremiumServersStore.get(serverId);
-    PremiumServersStore.insert(serverId, [...(userIds || []), context.userId]);
+    PremiumServersStore.insert(serverId, [...(userIds || []), user.id]);
   }
 
   const item = response.items.find((x) => x.community_id === community.id);

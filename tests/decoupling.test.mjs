@@ -15,6 +15,7 @@ const TagCustomCommandsModule = require('../lib/stores/tagcustomcommands.js');
 const TagCustomCommandsStore = TagCustomCommandsModule.default;
 const { TagCustomCommandCollection } = TagCustomCommandsModule;
 const { CommunitySettings } = require('../lib/api/structures/communitysettings.js');
+const { editGuildSettings } = require('../lib/api/index.js');
 const { request: rawRequest } = require('../lib/api/raw.js');
 const { parse: parseTag } = require('../lib/utils/tags/index.js');
 
@@ -79,23 +80,29 @@ function makeCommunityPayload(id, discordGuildId, name) {
     blocked_until: null,
     custom_name: name,
     discord: {
-      ban_clean: 0,
-      features: [],
+      community_id: id,
+      disabled_logger_events: 0,
       guild_id: discordGuildId,
       icon: null,
+      icon_url: null,
+      kind: 'guild',
       loggers: [],
-      moderation_dm_disabled: 0,
-      music_dj_role_id: null,
+      music: null,
       name,
-      prefix_command_permissions: 0,
       prefixes: [],
       rules: [],
-      rules_admin_bypass: 0,
-      warnings_actions: [],
-      warnings_auto: [],
-      warnings_auto_exempt: null,
-      warnings_expire: 0,
-      warnings_window: 0,
+      settings: {
+        ban_clean: 0,
+        moderation_dm_disabled: 0,
+        music_dj_role_id: null,
+        prefix_command_permissions: 0,
+        rules_admin_bypass: true,
+        warnings_actions: [],
+        warnings_auto: [],
+        warnings_auto_exempt: null,
+        warnings_expire: 0,
+        warnings_window: 0,
+      },
     },
     discord_guild_id: discordGuildId,
     features: [],
@@ -136,6 +143,123 @@ function makeMockRestClient(handler) {
   };
 }
 
+test('prefix and slash tag edit and rename recognize the linked owner', () => {
+  const commands = [
+    require('../lib/commands/prefixed/fun/tag.edit.js').default,
+    require('../lib/commands/prefixed/fun/tag.rename.js').default,
+    require('../lib/commands/interactions/slash/tag/edit.js').TagEditCommand,
+    require('../lib/commands/interactions/slash/tag/rename.js').TagRenameCommand,
+  ];
+  const args = {name: 'renamed', content: 'edited', tag: {user: makeUserPayload('101', '202', 'owner')}};
+  for (const command of commands) {
+    assert.equal(command.prototype.onBeforeRun({userId: '202'}, args), true);
+    assert.equal(command.prototype.onBeforeRun({userId: '101'}, args), false);
+  }
+});
+
+test('music requester vote exemption requires a linked Discord identity', () => {
+  const {canControlMusicItem, MusicVoteKinds} = require('../lib/utils/formatter/commands/music.shared.js');
+  const member = {id: '202', guildId: '77', client: {userId: '999'}, roles: new Map(), can: () => false};
+  const channel = {voiceStates: new Map(['202', '303', '404'].map(id => [id, {userId: id}]))};
+  const control = (item) => canControlMusicItem(member, channel, item, MusicVoteKinds.SKIP, {vote_skip: true});
+  assert.equal(control({user_id: '101', discord_id: '202'}), true);
+  assert.equal(control({user_id: '202', discord_id: null}), false);
+});
+
+test('missing command identities do not become bot-only or personal requests', async () => {
+  resetStores();
+  const requests = [];
+  const client = makeMockRestClient(({route}) => {
+    requests.push(route.path);
+    if (route.path === '/communities/:communityId') return makeCommunityPayload('222', '333', 'other');
+    throw Object.assign(new Error('missing identity'), {response: {statusCode: 404}});
+  });
+  try {
+    const query = {route: {method: 'GET', path: '/tags'}};
+    await assert.rejects(rawRequest({client, userId: '111'}, query), /resolve the Discord command user/);
+    await assert.rejects(rawRequest({client, guildId: '222'}, query), /resolve community/);
+    await assert.rejects(CommunitySettingsStore.resolveContextCommunity({client, guildId: '222'}), /resolve community/);
+    assert.equal(await CommunitySettingsStore.resolveContextCommunity({client, channelId: '99'}), null);
+    assert.deepEqual(getDiscordCommunityTarget({channel: {id: '88', isDmGroup: true}}),
+      {kind: 'context', serverId: '88', ownerDiscordId: null});
+    assert.ok(!requests.includes('/tags'));
+    assert.equal((await CommunitySettingsStore.getOrFetchById({client}, '222')).discordGuildId, '333');
+  } finally {
+    resetStores();
+  }
+});
+
+test('server history and font uploads stop at the first missing scope', async (t) => {
+  const i18n = require('../lib/utils/i18n/index.js');
+  const history = require('../lib/utils/formatter/commands/moderation.commands.usage.js');
+  const fonts = require('../lib/utils/formatter/commands/fonts.add.js');
+  t.mock.method(i18n, 'getTranslator', async () => ({language: 'en', translate: key => key}));
+  const context = {guildId: '333', user: {isClientOwner: true}, client: makeMockRestClient(() => {
+    assert.fail('must not issue a request when the community lookup failed');
+  })};
+  const lookup = t.mock.method(CommunitySettingsStore, 'getOrFetch', async () => null);
+  for (const [command, args] of [[history, {}], [fonts, {server: true, name: 'poster', url: 'font.ttf'}]]) {
+    lookup.mock.resetCalls();
+    await assert.rejects(command.createMessage(context, args), /resolve community/);
+    assert.equal(lookup.mock.callCount(), 1);
+  }
+});
+
+test('cold community reads discard snapshots superseded by a rule event', async () => {
+  resetStores();
+  const { EventSpewer } = require('detritus-utils');
+  const events = new EventSpewer();
+  const subscriptions = CommunitySettingsStore.create(new EventSpewer(), events);
+  try {
+    for (const byId of [false, true]) {
+      const started = Promise.withResolvers();
+      const response = Promise.withResolvers();
+      const client = makeMockRestClient(() => {
+        started.resolve();
+        return response.promise;
+      });
+      const pending = byId
+        ? CommunitySettingsStore.getOrFetchById({client}, '111')
+        : CommunitySettingsStore.getOrFetch({client}, '222', {readOnly: true});
+      await started.promise;
+      events.emit('GUILD_RULES_UPDATE', {id: '222', community_id: '111', rules: []});
+      response.resolve(makeCommunityPayload('111', '222', 'Stale'));
+      assert.equal(await pending, null);
+      assert.equal(CommunitySettingsStore.getById('111'), null);
+    }
+  } finally {
+    for (const subscription of subscriptions) subscription.remove();
+    resetStores();
+  }
+});
+
+test('unlink invalidates the Discord identity, settings and in-flight profile', async () => {
+  resetStores();
+  const { EventSpewer } = require('detritus-utils');
+  const events = new EventSpewer();
+  const subscriptions = UserStore.create(new EventSpewer(), events);
+  try {
+    const user = {...makeUserPayload('111', '222', 'former'), settings: makeUserSettings('en-US')};
+    UserStore.insert(user);
+    const started = Promise.withResolvers();
+    const response = Promise.withResolvers();
+    const client = makeMockRestClient(() => {
+      started.resolve();
+      return response.promise;
+    });
+    const pending = UserStore.getOrFetch({client, user: {id: '222', username: 'former'}}, '222', {forceSync: true});
+    await started.promise;
+    events.emit('USER_UPDATE', {...user, discord_id: null, previous_discord_id: '222'});
+    response.resolve(user);
+    assert.equal(await pending, null);
+    assert.equal(UserStore.getByDiscordId('222'), null);
+    assert.equal(UserSettingsStore.getByDiscordId('222'), undefined);
+  } finally {
+    for (const subscription of subscriptions) subscription.remove();
+    resetStores();
+  }
+});
+
 
 test('ids & epoch: NotSoBot epoch 1564790400000 and snowflake timestamp extraction', () => {
   assert.equal(NOTSOBOT_EPOCH_MS, 1564790400000);
@@ -146,6 +270,93 @@ test('ids & epoch: NotSoBot epoch 1564790400000 and snowflake timestamp extracti
   const validSnowflake = String(offsetMs << 22n);
   assert.equal(notsoSnowflakeTimestamp(validSnowflake), NOTSOBOT_EPOCH_MS + Number(offsetMs));
   assert.equal(discordSnowflakeTimestamp(validSnowflake), DISCORD_EPOCH_MS + Number(offsetMs));
+});
+
+test('Discord reminders ignore other platforms in scans, scheduling and delivery', async () => {
+  const worker = require('../lib/listeners/reminders.js').default;
+  const telegram = {id: '701', platform: 'telegram'};
+  const discord = {id: '702', platform: 'discord'};
+  const client = makeMockRestClient(options => {
+    assert.equal(options.route.method, 'GET');
+    assert.equal(options.query.platform, 'discord');
+    return {reminders: [telegram, discord]};
+  });
+  assert.deepEqual(Array.from((await worker.fetchReminders(client, 0, 100)).keys()), ['702']);
+  worker.insertReminder({clusterId: 0}, telegram);
+  await worker.executeReminder(client, telegram, '');
+  assert.equal(worker.isKnown('701'), false);
+});
+
+test('logging updates select the guild webhook when Discord and community keys collide', async () => {
+  resetStores();
+  const {EventSpewer} = require('detritus-utils');
+  const events = new EventSpewer();
+  const subscriptions = CommunitySettingsStore.create(new EventSpewer(), events);
+  const logs = require('../lib/listeners/guildlogging.js').default;
+  try {
+    const target = new CommunitySettings(makeCommunityPayload('101', '202', 'target'));
+    const other = new CommunitySettings(makeCommunityPayload('202', '101', 'other'));
+    CommunitySettingsStore.insert(target);
+    CommunitySettingsStore.insert(other);
+    const logger = {guild_id: '202', channel_id: '303', user_id: '404', webhook_id: '505', webhook_token: 'test-token',
+      added: '2026-12-10T00:00:00Z', type: 0, disabled_events: 0, ignored_ids: []};
+    events.emit('GUILD_LOGGER_UPDATE', {id: '202', community_id: '101', loggers: [logger]});
+    const deliveries = [];
+    const shard = {rest: {executeWebhook: (...args) => deliveries.push(args)}};
+    assert.equal(await logs.hasLogger(shard, '202', 0), true);
+    assert.equal(other.loggers.size, 0);
+    const configured = target.loggers.get('0.303');
+    assert.equal(configured.channelId, '303');
+    await logs.execute(shard, configured, {content: 'test'});
+    assert.deepEqual(deliveries.map(([id, token, , guild]) => [id, token, guild]), [['505', 'test-token', '202']]);
+    events.emit('GUILD_LOGGER_UPDATE', {id: '202', community_id: '999', loggers: []});
+    assert.equal(await logs.hasLogger(shard, '202', 0), true);
+    const prefix = {added: logger.added, guild_id: '202', prefix: '!', user_id: '404'};
+    const rule = {action: 1, id: '707', target_id: '808', target_type: 2, value: {allow: false}};
+    for (const community_id of ['999', '101']) {
+      events.emit('GUILD_PREFIX_UPDATE', {id: '202', community_id, prefixes: [prefix]});
+      events.emit('GUILD_RULES_UPDATE', {id: '202', community_id, rules: [rule]});
+      assert.equal(target.prefixes.size, community_id === '101' ? 1 : 0);
+      assert.equal(target.rules.size, community_id === '101' ? 1 : 0);
+    }
+    events.emit('GUILD_LOGGER_UPDATE', {id: '202', community_id: '101', loggers: []});
+    assert.equal(await logs.hasLogger(shard, '202', 0), false);
+    events.emit('COMMUNITY_SETTINGS_UPDATE', makeCommunityPayload('101', '909', 'relinked'));
+    assert.equal(CommunitySettingsStore.getByDiscordId('202'), null);
+    assert.equal(CommunitySettingsStore.getByDiscordId('909'), target);
+  } finally {
+    for (const subscription of subscriptions) subscription.remove();
+    resetStores();
+  }
+});
+
+test('Discord premium uses NotSoBot sponsor IDs on load, then drops detached guild slots', async () => {
+  resetStores();
+  const store = require('../lib/stores/premiumservers.js').default;
+  const { EventSpewer } = require('detritus-utils');
+  const events = new EventSpewer();
+  const subscriptions = store.create(new EventSpewer(), events);
+  store.loader.reset();
+  try {
+    const slot = {community_id: '333', discord_guild_id: '222', user_ids: ['111'], discord_user_ids: []};
+    let activeSponsors = ['111'];
+    const client = makeMockRestClient(({route}) => route.path.endsWith('/sponsors')
+      ? {user_ids: activeSponsors} : {communities: [slot], discord_user_ids: []});
+    const { UserPremiumTypes } = require('../lib/constants.js');
+    UserStore.insert({...makeUserPayload('111', null, 'sponsor'), premium_type: UserPremiumTypes.PREMIUM_PLUS});
+    assert.deepEqual((await store.getUsers({client}, '222')).map(user => user.id), ['111']);
+    UserStore.insert(makeUserPayload('111', null, 'standalone slot'));
+    assert.deepEqual((await store.getUsers({client}, '222')).map(user => user.id), ['111']);
+    activeSponsors = [];
+    assert.deepEqual(await store.getUsers({client}, '222'), []);
+    events.emit('PREMIUM_COMMUNITIES_UPDATE', {...slot, community_id: '444', user_ids: []});
+    assert.deepEqual(await store.getUsers({client}, '222'), []);
+  } finally {
+    for (const subscription of subscriptions) subscription.remove();
+    store.clear();
+    store.loader.reset();
+    resetStores();
+  }
 });
 
 
@@ -393,4 +604,83 @@ test('TagScript: {platform}, {isdm}, and {tagownerid} evaluate properly across D
   };
   const guildRes = await parseTag(guildCtx, '{platform}|{isdm}|{tagownerid}');
   assert.equal(guildRes.text, 'discord|false|111111111111111111');
+});
+
+
+test('CommunitySettings: warningsAuto nested under discord.settings, editGuildSettings preserves rules/warningsAuto, and lastKnown fallback stays accessible', async () => {
+  resetStores();
+  try {
+    const communityId = '600000000000000001';
+    const guildId = '700000000000000001';
+    const basePayload = makeCommunityPayload(communityId, guildId, 'Rule Server');
+    const rule = {
+      action: 1,
+      added: '2026-12-10T00:00:00Z',
+      admin_bypass: null,
+      category: null,
+      command: null,
+      id: '910000000000000001',
+      target_id: '800000000000000001',
+      target_type: 2,
+      user_id: '111111111111111111',
+      value: { allow: false, message: null },
+    };
+    const autoWarnRule = {
+      automod_rule_id: null,
+      channel_id: null,
+      delete_message: true,
+      exempt: null,
+      limit: null,
+      trigger: 'blocked_command',
+      warnings: 1,
+    };
+    basePayload.discord.rules = [rule];
+    basePayload.discord.prefixes = [{ added: '2026-12-10T00:00:00Z', guild_id: guildId, prefix: '!', user_id: '1' }];
+    basePayload.discord.loggers = [{ added: '2026-12-10T00:00:00Z', channel_id: '800000000000000002', guild_id: guildId, ignored_ids: [], type: 1, user_id: '1' }];
+    basePayload.discord.settings.warnings_auto = [autoWarnRule];
+
+    const settings = new CommunitySettings(basePayload);
+    assert.equal(settings.warningsAuto.length, 1);
+    assert.equal(settings.warningsAuto[0].trigger, 'blocked_command');
+    assert.equal(settings.rules.size, 1);
+
+    CommunitySettingsStore.insert(settings);
+
+    const updatedAutoWarn = { ...autoWarnRule, warnings: 2 };
+    const calls = [];
+    const client = makeMockRestClient(async (opts) => {
+      calls.push({ method: opts.route?.method, path: opts.route?.path, body: opts.body });
+      return {
+        ...basePayload.discord,
+        settings: {
+          ...basePayload.discord.settings,
+          warnings_auto: [updatedAutoWarn],
+        },
+      };
+    });
+
+    const updated = await editGuildSettings({ client }, guildId, { warningsAuto: [updatedAutoWarn] });
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].method, 'PATCH');
+    assert.equal(calls[0].path, '/communities/:communityId/discord');
+    assert.equal(updated.warningsAuto.length, 1);
+    assert.equal(updated.warningsAuto[0].warnings, 2);
+    assert.equal(updated.rules.size, 1);
+    assert.equal(updated.prefixes.size, 1);
+    assert.equal(updated.loggers.size, 1);
+
+    // Simulate primary 2-hour cache expiry leaving only `lastKnown`
+    CommunitySettingsStore.lastUsed.set(communityId, 0);
+    assert.equal(CommunitySettingsStore.getByDiscordId(guildId), null);
+    CommunitySettingsStore.failedFetches.set(guildId, Date.now());
+    assert.equal(await CommunitySettingsStore.getOrFetch({client}, guildId), updated);
+    const fallback = CommunitySettingsStore.getForUpdateByDiscordId(guildId);
+    assert.ok(fallback);
+    assert.equal(fallback.warningsAuto.length, 1);
+    assert.equal(fallback.warningsAuto[0].warnings, 2);
+    assert.equal(fallback.rules.size, 1);
+    assert.equal(CommunitySettingsStore.discordServerIds.get(guildId), communityId);
+  } finally {
+    resetStores();
+  }
 });
