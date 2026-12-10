@@ -466,6 +466,8 @@ export const SLASH_COMMAND_CATEGORY_FALLBACKS: ReadonlyArray<[string, CommandCat
   ['help', CommandCategories.UTILITY],
   // `/editor`, beside Edit Media/Edit Avatar (`media.aiv.edit`)
   ['editor', CommandCategories.CONVERSION],
+  // `/mess-around`, the Mess Around activity (editor-or-games choice)
+  ['mess-around', CommandCategories.FUN],
   // `/games play`, the activity's game rooms (the in-chat games under `/games` kept their `game.` ids)
   ['games', CommandCategories.GAMES],
 ] as Array<[string, CommandCategories]>);
