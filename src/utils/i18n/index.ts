@@ -1,5 +1,5 @@
 import { Command, Interaction, ShardClient } from 'detritus-client';
-import { ComponentContext } from 'detritus-client/lib/utils';
+import { ComponentContext, InteractionModalContext } from 'detritus-client/lib/utils';
 
 import { DiscordEmojis } from '../../constants';
 import CommunitySettingsStore from '../../stores/communitysettings';
@@ -158,7 +158,7 @@ export type LanguageContext = Command.Context | Interaction.InteractionContext |
 // User's notsobot setting -> User's discord client locale (interactions only) -> Guild's notsobot setting -> Guild's preferred locale -> English
 // `guildSettings` defaults to whatever is cached for the context's guild
 export function resolveLanguage(
-  context: LanguageContext,
+  context: LanguageContext | InteractionModalContext,
   settings?: {locale: string | null} | null,
   guildSettings?: {locale: string | null} | null,
 ): Languages {
@@ -332,7 +332,7 @@ export function getCachedGuildTranslator(context: LanguageContext): Translator {
 
 // for sync code (like argument parsers), uses the user's settings only if they're already cached
 // both command clients load them before running a command, so this is usually the same as `getTranslator`
-export function getCachedTranslator(context?: LanguageContext | null): Translator {
+export function getCachedTranslator(context?: LanguageContext | InteractionModalContext | null): Translator {
   if (!context) {
     return getTranslatorForLanguage(Languages.ENGLISH);
   }

@@ -1058,11 +1058,16 @@ export async function putPlatformDiscordUser(
 }
 
 
+// Commands release their wait after five seconds. A late settings response can
+// still populate the cache, but a stalled connection must release the shared lookup.
+const COMMUNITY_REQUEST_TIMEOUT = 30_000;
+
 export async function fetchPlatformDiscordCommunity(
   context: RequestContext,
   platformServerId: string,
 ): Promise<RestResponsesRaw.CommunitySettings> {
   return request(context, {
+    timeout: COMMUNITY_REQUEST_TIMEOUT,
     route: {
       method: HTTPMethods.GET,
       path: Api.COMMUNITIES_PLATFORM,
@@ -1098,6 +1103,7 @@ export async function putPlatformDiscordCommunity(
   }
   return request(context, {
     body,
+    timeout: COMMUNITY_REQUEST_TIMEOUT,
     route: {
       method: HTTPMethods.PUT,
       path: Api.COMMUNITIES_PLATFORM,
@@ -1112,6 +1118,7 @@ export async function fetchCommunity(
   communityId: string,
 ): Promise<RestResponsesRaw.CommunitySettings> {
   return request(context, {
+    timeout: COMMUNITY_REQUEST_TIMEOUT,
     route: {
       method: HTTPMethods.GET,
       path: Api.COMMUNITY,
@@ -1565,9 +1572,11 @@ export async function deleteJob(
 export async function fetchJob(
   context: RequestContext,
   jobId: string,
+  signal?: AbortSignal,
 ): Promise<RestResponsesRaw.JobResponse> {
   const params = {jobId};
   return request(context, {
+    signal,
     route: {
       method: HTTPMethods.GET,
       path: Api.JOB,
@@ -2911,6 +2920,19 @@ export async function fetchTag(
       path: Api.TAGS_SEARCH,
     },
   });
+}
+
+
+export interface TagSpaceContext {
+  user_name: string,
+  user_handle: string,
+  user_url: string,
+  community_name: string,
+  community_url: string,
+}
+
+export async function fetchTagSpaceContext(context: RequestContext): Promise<TagSpaceContext> {
+  return request(context, {route: {method: HTTPMethods.GET, path: Api.TAGS_SPACE_CONTEXT}});
 }
 
 
@@ -17144,6 +17166,7 @@ export async function utilitiesFetchMedia(
   };
   return request(context, {
     query,
+    signal: options.signal,
     route: {
       method: HTTPMethods.GET,
       path: Api.UTILITIES_FETCH_MEDIA,

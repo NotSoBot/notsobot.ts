@@ -522,4 +522,7 @@ export class ApiEventsSpewer extends EventSpewer {
   }
 }
 
-export default new ApiEventsSpewer(process.env.NOTSOBOT_GATEWAY_URL || API_EVENTS_URL_DEFAULT);
+// Older installations pinned the previous public endpoint in their environment.
+const configuredGateway = process.env.NOTSOBOT_GATEWAY_URL;
+const legacyGateway = configuredGateway === 'wss://gateway.nsb.gg/events' || configuredGateway === 'wss://gateway.nsb.gg/events/';
+export default new ApiEventsSpewer((legacyGateway ? API_EVENTS_URL_DEFAULT : configuredGateway) || API_EVENTS_URL_DEFAULT);

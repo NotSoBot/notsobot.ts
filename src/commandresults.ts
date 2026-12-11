@@ -168,15 +168,17 @@ export class JobRun {
   state: JobRunStates;
 
   private resolve!: (end: JobRunEnd) => void;
-  private timeout: ReturnType<typeof setTimeout>;
+  private timeout?: ReturnType<typeof setTimeout>;
 
-  // `maxWait` is the polling deadline, `done` settles by then (plus the grace) whatever happens to the polling
-  constructor(context: ContextWithMetadata, jobId: string, state: JobRunStates.QUEUED | JobRunStates.STARTED, maxWait: number) {
+  // A command with its own deadline finishes this run on abort. Detached polling uses the watchdog.
+  constructor(context: ContextWithMetadata, jobId: string, state: JobRunStates.QUEUED | JobRunStates.STARTED, maxWait: number | null) {
     this.context = context;
     this.jobId = jobId;
     this.state = state;
     this.done = new Promise((resolve) => this.resolve = resolve);
-    this.timeout = setTimeout(() => this.finish(JobRunStates.TIMED_OUT, CommandResults.RUN_ERROR), maxWait + JOB_RUN_GRACE_TIME);
+    if (maxWait !== null) {
+      this.timeout = setTimeout(() => this.finish(JobRunStates.TIMED_OUT, CommandResults.RUN_ERROR), maxWait + JOB_RUN_GRACE_TIME);
+    }
     const metadata = context.metadata = context.metadata || {};
     const runs: Set<JobRun> = metadata.jobRuns = metadata.jobRuns || new Set();
     runs.add(this);

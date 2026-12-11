@@ -3002,6 +3002,7 @@ export namespace RestOptions {
   }
 
   export interface UtilitiesFetchMedia extends MediaUploadBaseOptions {
+    signal?: AbortSignal,
     downloadQuality?: string,
     locale?: string,
     maxFileSize?: number,

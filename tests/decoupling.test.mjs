@@ -205,6 +205,66 @@ test('server history and font uploads stop at the first missing scope', async (t
   }
 });
 
+test('a slow community sync stays shared and member-count changes do not trigger new writes', async (t) => {
+  resetStores();
+  t.after(resetStores);
+  t.mock.timers.enable({apis: ['setTimeout', 'Date']});
+  const started = Promise.withResolvers();
+  const response = Promise.withResolvers();
+  const requests = t.mock.fn(() => {
+    started.resolve();
+    return response.promise;
+  });
+  const client = makeMockRestClient(requests);
+  const guild = {id: '222', name: 'Guild', memberCount: 10, channels: new Map(), roles: new Map()};
+  client.guilds = new Map([[guild.id, guild]]);
+  const lookup = () => CommunitySettingsStore.getOrFetch({client}, guild.id);
+  const first = lookup();
+  await started.promise;
+  t.mock.timers.tick(CommunitySettingsStoreModule.FETCH_TIMEOUT);
+  assert.equal(await first, null);
+  t.mock.timers.tick(CommunitySettingsStoreModule.FAILED_FETCH_RETRY_AFTER + 1);
+  assert.equal(await lookup(), null);
+  assert.equal(requests.mock.callCount(), 1);
+
+  response.resolve(makeCommunityPayload('111', guild.id, guild.name));
+  await new Promise(resolve => setImmediate(resolve));
+  guild.memberCount++;
+  assert.equal((await lookup()).id, '111');
+  assert.equal(requests.mock.callCount(), 1);
+  guild.name = 'New name';
+  await lookup();
+  assert.equal(requests.mock.callCount(), 2);
+});
+
+test('a gateway timeout on community sync uses cached settings and backs off before the next PUT', async (t) => {
+  resetStores();
+  t.after(resetStores);
+  t.mock.timers.enable({apis: ['Date'], now: Date.now()});
+  const settings = new CommunitySettings(makeCommunityPayload('111', '222', 'Old name'));
+  CommunitySettingsStore.insert(settings);
+  let healthy = false;
+  const request = t.mock.fn(async (options) => {
+    assert.equal(options.route.method, 'PUT');
+    if (!healthy) throw Object.assign(new Error('Gateway timeout'), {response: {statusCode: 504}});
+    return makeCommunityPayload('111', '222', 'New name');
+  });
+  const client = makeMockRestClient(request);
+  const guild = {id: '222', name: 'New name', channels: new Map(), roles: new Map()};
+  client.guilds = new Map([[guild.id, guild]]);
+  const lookup = () => CommunitySettingsStore.getOrFetch({client}, guild.id);
+  assert.equal(await lookup(), settings);
+  assert.equal(request.mock.callCount(), 1);
+  healthy = true;
+  assert.equal(await lookup(), settings);
+  assert.equal(request.mock.callCount(), 1);
+  t.mock.timers.tick(CommunitySettingsStoreModule.FAILED_FETCH_RETRY_AFTER + 1);
+  assert.equal((await lookup()).discord.name, 'New name');
+  assert.equal(request.mock.callCount(), 2);
+  await lookup();
+  assert.equal(request.mock.callCount(), 2);
+});
+
 test('cold community reads discard snapshots superseded by a rule event', async () => {
   resetStores();
   const { EventSpewer } = require('detritus-utils');
@@ -562,7 +622,36 @@ test('raw.js headers: sets x-user-id/x-community-id, x-community-owner-id only f
 });
 
 
-test('TagScript: {platform}, {isdm}, and {tagownerid} evaluate properly across DM, Group DM, and Guild', async () => {
+test('TagScript resolves NotSoSpace IDs for personal DMs, group DMs and guilds', async t => {
+  const userId = '900000000000000017';
+  const group = '800000000000000011';
+  const guild = '800000000000000022';
+  const variables = [
+    '{platform}', '{isdm}', '{tagownerid}', '{notsospace.user.id}', '{notsospace.community.id}', '{guildid}',
+    '{notsospace.user.name}', '{notsospace.user.handle}', '{notsospace.user.url}',
+    '{notsospace.community.name}', '{notsospace.community.url}',
+  ].join('|');
+  let calls = 0;
+  const client = makeMockRestClient(async ({route, headers}) => {
+    assert.equal(route.path, '/tags/context/space');
+    assert.equal(headers.get('x-user-id'), userId);
+    const community = headers.get('x-community-id');
+    calls++;
+    return {
+      user_name: 'Alice', user_handle: 'alice', user_url: 'https://notso.space/@alice',
+      community_name: community ? 'Tag Club' : '', community_url: community ? `https://notso.space/s/${community}` : '',
+    };
+  });
+  t.mock.method(UserStore, 'getOrFetch', async (_, discordId) => {
+    if (discordId === '222') return {id: '800000000000000099'};
+    assert.equal(discordId, '111111111111111111');
+    return {id: userId};
+  });
+  t.mock.method(CommunitySettingsStore, 'getOrFetch', async (_, id) => {
+    if (id === '30') return {id: guild};
+    if (id === '20') return {id: group};
+    throw new Error('Community lookup failed');
+  });
   const tagMeta = {
     tag: {
       id: '1',
@@ -573,37 +662,39 @@ test('TagScript: {platform}, {isdm}, and {tagownerid} evaluate properly across D
   const dmCtx = {
     channel: { id: '10', isDmGroup: false, ownerId: null },
     channelId: '10',
-    client: {},
+    client,
     metadata: tagMeta,
     user: { id: '111111111111111111', isClientOwner: false },
     userId: '111111111111111111',
   };
-  const dmRes = await parseTag(dmCtx, '{platform}|{isdm}|{tagownerid}');
-  assert.equal(dmRes.text, 'discord|true|111111111111111111');
+  const dmRes = await parseTag(dmCtx, variables);
+  assert.equal(dmRes.text, `discord|true|111111111111111111|${userId}||0|Alice|alice|https://notso.space/@alice||`);
 
   const groupDmCtx = {
     channel: { id: '20', isDmGroup: true, ownerId: '222' },
     channelId: '20',
-    client: {},
+    client,
     metadata: tagMeta,
     user: { id: '111111111111111111', isClientOwner: false },
     userId: '111111111111111111',
   };
-  const groupDmRes = await parseTag(groupDmCtx, '{platform}|{isdm}|{tagownerid}');
-  assert.equal(groupDmRes.text, 'discord|false|111111111111111111');
+  const groupDmRes = await parseTag(groupDmCtx, variables);
+  assert.equal(groupDmRes.text, `discord|false|111111111111111111|${userId}|${group}|0|Alice|alice|https://notso.space/@alice|Tag Club|https://notso.space/s/${group}`);
 
   const guildCtx = {
     channel: { id: '40', isDmGroup: false, ownerId: null },
     channelId: '40',
-    client: {},
+    client,
     guild: { id: '30', ownerId: '222' },
     guildId: '30',
     metadata: tagMeta,
     user: { id: '111111111111111111', isClientOwner: false },
     userId: '111111111111111111',
   };
-  const guildRes = await parseTag(guildCtx, '{platform}|{isdm}|{tagownerid}');
-  assert.equal(guildRes.text, 'discord|false|111111111111111111');
+  const guildRes = await parseTag(guildCtx, variables);
+  assert.equal(guildRes.text, `discord|false|111111111111111111|${userId}|${guild}|30|Alice|alice|https://notso.space/@alice|Tag Club|https://notso.space/s/${guild}`);
+  assert.equal(calls, 3);
+  await assert.rejects(parseTag({...guildCtx, guildId: '99'}, '{notsospace.community.id}'), /Community lookup failed/);
 });
 
 

@@ -3,13 +3,10 @@ import { Tools } from 'detritus-utils';
 
 export enum Domains {
   CDN = 'https://cdn.nsb.gg',
-  BETA = 'https://beta.notsobot.com',
   GAMES = 'https://notsogames.com',
-  GAMES_BETA = 'https://beta.notsogames.com',
   LOCALHOST = 'http://localhost',
   STABLE = 'https://notsobot.com',
   STUDIO = 'https://notsostudio.com',
-  STUDIO_BETA = 'https://beta.notsostudio.com',
 }
 
 
@@ -23,7 +20,7 @@ export enum ApiSurfaces {
 }
 
 // `URL` is where requests go (`Domains.LOCALHOST` in development, sent with `URL_PUBLIC`'s host), `URL_PUBLIC` is the
-// address for links people see. The beta hosts are `Domains.*_BETA`
+// address for links people see.
 export const ApiHosts: Readonly<Record<ApiSurfaces, Readonly<{URL: string, URL_PUBLIC: string}>>> = Object.freeze({
   [ApiSurfaces.BOT]: Object.freeze({URL: Domains.STABLE, URL_PUBLIC: Domains.STABLE}),
   [ApiSurfaces.GAMES]: Object.freeze({URL: Domains.GAMES, URL_PUBLIC: Domains.GAMES}),
@@ -1527,6 +1524,8 @@ export const Api = Object.freeze({
     '/tags',
   TAGS_DELETE:
     '/tags/delete',
+  TAGS_SPACE_CONTEXT:
+    '/tags/context/space',
   TAGS_DIRECTORY:
     '/tags/directory',
   TAGS_DIRECTORY_TAG:

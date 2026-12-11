@@ -1,5 +1,8 @@
 import { Interaction, Structures } from 'detritus-client';
+import { INTERACTION_TIMEOUT, InteractionCallbackTypes, MessageFlags } from 'detritus-client/lib/constants';
+import { isStream } from 'detritus-rest/lib/is';
 
+import { componentEdit } from './componentedit';
 import { recordRestRequest } from '../metrics';
 import { InteractionExpiredError } from './errors';
 
@@ -46,6 +49,7 @@ export function recordExpiredResponse(): void {
 
 // the unwrapped `createResponse`, kept on the prototype so a `.refresh` wraps the original again instead of its wrapper
 const ORIGINAL_CREATE_RESPONSE = Symbol.for('notsobot.interaction.createResponse');
+const ORIGINAL_EDIT_MESSAGE = Symbol.for('notsobot.interaction.editMessage');
 
 // every first response goes through `Interaction.createResponse` (slash commands, autocompletes, buttons, modals, the
 // deferrals), one that's already too late throws `InteractionExpiredError` instead of making the request. an error
@@ -66,7 +70,58 @@ export function guardInteractionResponses(): void {
         throw new InteractionExpiredError(age);
       }
     }
+    const type = typeof options === 'number' ? options : options.type;
+    if (type === InteractionCallbackTypes.UPDATE_MESSAGE) {
+      const payload = typeof data === 'string' ? {content: data} : data;
+      const input = {...options.data, ...payload};
+      const edit = componentEdit(input, !!this.message?.hasFlagComponentsV2);
+      if (edit !== input) {
+        return original.call(this, typeof options === 'number' ? {type, data: edit} : {...options, data: edit});
+      }
+    }
     return original.call(this, options, data);
+  };
+
+  const editMessage = prototype[ORIGINAL_EDIT_MESSAGE] || prototype.editMessage;
+  prototype[ORIGINAL_EDIT_MESSAGE] = editMessage;
+  prototype.editMessage = async function(this: Structures.Interaction, messageId: string, options: Parameters<Structures.Interaction['editMessage']>[1] = {}) {
+    while (this._responding) {
+      await this._responding;
+    }
+    const responseId = this.responseMessageId;
+    const isOriginal = messageId === '@original' || messageId === responseId;
+    const id = isOriginal ? responseId : messageId;
+    const cached = id ? this.client.messages.get(id) : undefined;
+    const wasV2 = !!(cached?.hasFlagComponentsV2 || (isOriginal && this.responseComponentsV2));
+    // Detritus types exclude null, although Discord requires it for a legacy -> V2 edit.
+    const normalized = componentEdit(options, wasV2) as typeof options;
+    const age = getInteractionAge(this.id);
+    if (age < INTERACTION_TIMEOUT) {
+      try {
+        return await editMessage.call(this, messageId, normalized);
+      } catch (error) {
+        // A concurrent edit can turn the message into V2 after we checked. Discord's validation
+        // error confirms the first PATCH had no effect. Retry once if its files can be replayed.
+        const errors = error?.errors;
+        const legacyFields = [errors?.content, errors?.embeds, errors];
+        const rejected = error?.code === 50035 && legacyFields.some(field =>
+          field?._errors?.some((item: {code: string}) => item.code === 'MESSAGE_CANNOT_USE_LEGACY_FIELDS_WITH_COMPONENTS_V2'));
+        if (normalized !== options || !rejected || isStream(options.file?.value) || options.files?.some(file => isStream(file.value))) {
+          throw error;
+        }
+        return editMessage.call(this, messageId, componentEdit(options, true));
+      }
+    }
+    if (!this.responseDeleted && this.isBotPresent && responseId && (messageId === '@original' || messageId === responseId)) {
+      const message = this.client.messages.get(responseId);
+      if (message && message.channelId === this.channelId && message.fromMe && message.canEdit &&
+          !message.hasFlagEphemeral && !((options.flags || 0) & MessageFlags.EPHEMERAL)) {
+        const edited = await message.edit(normalized);
+        this.trackResponseMessage(edited);
+        return edited;
+      }
+    }
+    throw new InteractionExpiredError(age);
   };
 }
 

@@ -940,8 +940,9 @@ export async function deleteJob(
 export async function fetchJob(
   context: RequestContext,
   jobId: string,
+  signal?: AbortSignal,
 ) {
-  return raw.fetchJob(context, jobId);
+  return raw.fetchJob(context, jobId, signal);
 }
 
 
@@ -1487,6 +1488,9 @@ export async function fetchTag(
 ) {
   return raw.fetchTag(context, options);
 }
+
+
+export { fetchTagSpaceContext } from './raw';
 
 
 export async function fetchTagId(

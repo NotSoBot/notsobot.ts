@@ -73,6 +73,10 @@ export default class DownloadCommand extends BaseContextMenuMessageCommand {
     return displayReply(context, {description, ephemeral: true});
   }
 
+  async onRunError(context: Interaction.InteractionContext, args: Interaction.ParsedArgs, error: any) {
+    await Formatter.Commands.ToolsDownload.withInteractionDeadline(context, () => super.onRunError(context, args, error));
+  }
+
   async run(context: Interaction.InteractionContext, args: DownloadCommandArgs) {
     // job/media replies have no ephemeral option, defer as ephemeral first so every edit after it (the thinking text,
     // then the media) stays ephemeral like the other message context menus

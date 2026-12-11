@@ -40,6 +40,8 @@ import {
   regex as discordRegex,
 } from 'detritus-client/lib/utils';
 import { DiscordHTTPError, Endpoints as DiscordEndpoints, RequestTypes } from 'detritus-client-rest';
+import { CamelCaseToSnakeCase, spoilerfy } from 'detritus-client-rest/lib/utils';
+import { isArrayBuffer, isBlob, isStream } from 'detritus-rest/lib/is';
 import { replacePathParameters } from 'detritus-rest';
 import { Snowflake, Timers } from 'detritus-utils';
 
@@ -50,8 +52,9 @@ import CommunitySettingsStore from '../stores/communitysettings';
 import SelectedMediaStore from '../stores/selectedmedia';
 import UserSettingsStore from '../stores/usersettings';
 
-import { CommandRunCancelledError, DiscordLinkError } from './errors';
-import { getTranslator, randomThinkingText, TranslationKey, Translator } from './i18n';
+import { checkDownloadDeadline } from './downloaddeadline';
+import { CommandRunCancelledError, DiscordLinkError, UserError } from './errors';
+import { getCachedTranslator, getTranslator, randomThinkingText, TranslationKey, Translator } from './i18n';
 import { getSelectedMediaUsedLine } from './selectedmedia';
 
 import { Endpoints, deleteJob, fetchJob, moderationSafetyScan, moderationTextScan, utilitiesFetchMedia } from '../api';
@@ -273,9 +276,6 @@ export async function editOrReply(
   await prepareFiles(context, options);
 
   if (context instanceof ComponentContext || context instanceof InteractionModalContext) {
-    if (editsComponentsV2Message(context)) {
-      options = plainContentAsTextDisplay(options);
-    }
     await context.editOrRespond({
       ...options,
       allowedMentions: {parse: [], ...options.allowedMentions},
@@ -283,13 +283,12 @@ export async function editOrReply(
     return;
   } else if (context instanceof Interaction.InteractionContext) {
     options = await addSelectedMediaUsedLine(context, options);
-    if (editsComponentsV2Message(context)) {
-      options = plainContentAsTextDisplay(options);
-    }
+    checkDownloadDeadline();
     await context.editOrRespond({
       ...options,
       allowedMentions: {parse: [], ...options.allowedMentions},
     });
+    checkDownloadDeadline();
     return;
   }
 
@@ -316,21 +315,6 @@ export async function editOrReply(
   } finally {
     runReply.replying--;
   }
-}
-
-// an interaction's edit goes to a components v2 message: its response once it's one, or for an unanswered press the
-// message it was on (detritus answers it by updating that message). discord refuses content/embeds on those
-// (MESSAGE_CANNOT_USE_LEGACY_FIELDS_WITH_COMPONENTS_V2), and detritus can't send a new message instead like it does
-// for a prefix reply, so an error or a NotSoAI continuation editing the press' message used to fail
-function editsComponentsV2Message(context: Interaction.InteractionContext | ComponentContext | InteractionModalContext): boolean {
-  if (context.responded) {
-    return !!context.responseComponentsV2;
-  }
-  if (context instanceof ComponentContext) {
-    const message = context.interaction.message;
-    return !!message && message.hasFlagComponentsV2;
-  }
-  return false;
 }
 
 // plain text (and nothing else to show) as a top-level text display, so an edit of a components v2 message stays one.
@@ -481,6 +465,7 @@ export async function replaceInteractionResponse(
     ...options,
     allowedMentions: {parse: [], ...options.allowedMentions},
   });
+  checkDownloadDeadline();
   // the response that's recorded once the run's job ends (`onFinally`), the original's deleted below: `/undo` and a
   // trigger's delete couldn't find the result otherwise
   if (message) {
@@ -491,62 +476,83 @@ export async function replaceInteractionResponse(
   await context.deleteResponse().catch(() => {});
 }
 
-// moves `file` into `files`, and uploads them separately when they're 50mb or more together
-async function prepareFiles(
+// Discord caps a message request at 25 MiB. Reserve 4% of the applicable limit for JSON and multipart headers.
+const MAX_MESSAGE_REQUEST_BYTES = 25 * 1024 * 1024;
+
+export async function prepareFiles(
   context: Command.Context | Interaction.InteractionContext | ComponentContext | InteractionModalContext,
   options: Command.EditOrReply | Structures.InteractionEditOrRespond,
 ): Promise<void> {
-  if (options.file) {
-    if (options.files) {
-      options.files.push(options.file);
-    } else {
-      options.files = [options.file];
+  const files = [...(options.files || []), ...(options.file ? [options.file] : [])];
+  if (!files.length) {
+    return;
+  }
+  const limit = (context instanceof InteractionModalContext && context.interaction.attachmentSizeLimit) || context.maxAttachmentSize;
+  const tooLarge = () => new UserError(getCachedTranslator(context).translate('api_errors.file_too_large_max_size', {
+    max_size: formatMemory(limit),
+  }));
+  const sizes: number[] = [];
+  for (const file of files) {
+    if (isStream(file.value)) {
+      // Detritus buffers multipart streams too. Stop reading as soon as this destination's limit is exceeded.
+      const chunks: Buffer[] = [];
+      let length = 0;
+      for await (const chunk of file.value) {
+        const buffer = ArrayBuffer.isView(chunk)
+          ? Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength) : Buffer.from(chunk);
+        length += buffer.length;
+        if (length > limit) throw tooLarge();
+        chunks.push(buffer);
+      }
+      file.value = Buffer.concat(chunks, length);
     }
+    const value = file.value;
+    const size = isBlob(value) ? value.size :
+      (isArrayBuffer(value) || ArrayBuffer.isView(value)) ? value.byteLength : Buffer.byteLength(String(value));
+    if (size > limit) throw tooLarge();
+    sizes.push(size);
+  }
+  if (sizes.reduce((sum, size) => sum + size, 0) < Math.min(limit, MAX_MESSAGE_REQUEST_BYTES) * 0.96) {
     options.file = undefined;
+    options.files = files;
+    return;
   }
 
-  // if the files equal more than 50mb, defer the attachment upload
-  if (options.files && options.files.length && ((50 * 1024 * 1024) <= options.files.reduce((x, y) => x + y.value.length, 0))) {
-    let channelId = '560594334408245248'; // the bot cannot use channels it cannot see, use a known channel id for now
-    if (context instanceof Command.Context) {
-      channelId = context.channelId;
-    } else if (!(context instanceof InteractionModalContext)) {
-      // find a random channel from cache?
-      if (context.isBotPresent) {
-        if (context.inDm) {
-          channelId = context.channelId!;
-        } else {
-          const { channel } = context;
-          if (channel && channel.canView) {
-            channelId = channel.id;
-          }
-        }
-      }
-    }
-
-    const attachmentIdsToFile: Record<string, RequestTypes.File> = {};
-    const { attachments } = await context.rest.createChannelAttachments(channelId, {
-      files: options.files.map((x, id) => {
-        attachmentIdsToFile[id] = x;
-        return {id, fileSize: 1 /*x.value.length*/, filename: 'attachmentid.' + (x.filename || `${Date.now()}`)};
-      }),
-    });
-    if (!options.attachments) {
-      options.attachments = [];
-    }
-    for (let [uploadFilename, attachment] of attachments) {
-      if (attachment.id !== null && attachment.id in attachmentIdsToFile) {
-        const file = attachmentIdsToFile[attachment.id];
-        await attachment.upload(file.value);
-        options.attachments.push({
-          ...file,
-          id: options.attachments.length + 1,
-          uploadedFilename: uploadFilename,
-        });
-      }
-    }
-    options.files = [];
+  // User-installed interactions can originate in a channel the bot cannot access.
+  let channelId = '560594334408245248';
+  if (context instanceof Command.Context) {
+    channelId = context.channelId;
+  } else if (context.interaction.isBotPresent && (context.inDm || context.channel?.canView) && context.channelId) {
+    channelId = context.channelId;
   }
+  const uploads = files.map((file, index) => {
+    const named = {...file, filename: file.filename || file.value?.name || `blob-${index}`};
+    const {filename} = (file.hasSpoiler || options.hasSpoiler) ? spoilerfy(named) : named;
+    return {id: CamelCaseToSnakeCase._FileId(file, index), filename: filename!, fileSize: sizes[index]};
+  });
+  const {attachments} = await context.rest.createChannelAttachments(channelId, {files: uploads});
+  const slots = new Map(Array.from(attachments.values(), (slot) => [String(slot.id), slot]));
+  if (slots.size !== uploads.length || uploads.some(({id}) => !slots.has(String(id)))) {
+    throw new Error('Discord returned incomplete attachment upload slots');
+  }
+  const prepared = [...(options.attachments || [])];
+  for (const [index, {id, filename}] of uploads.entries()) {
+    const file = files[index];
+    const slot = slots.get(String(id))!;
+    await slot.upload(file.value);
+    const attachment = {
+      id, filename, description: file.description, durationSecs: file.durationSecs, isSpoiler: file.isSpoiler,
+      title: file.title, waveform: file.waveform, originalContentType: file.contentType,
+    };
+    const previous = prepared.findIndex((item) => String(item.id) === String(id));
+    const uploaded = {...attachment, ...(previous < 0 ? {} : prepared[previous]), uploadedFilename: slot.uploadFilename};
+    if (previous < 0) prepared.push(uploaded);
+    else prepared[previous] = uploaded;
+  }
+  // Only replace the multipart files once every upload has succeeded.
+  options.attachments = prepared;
+  options.file = undefined;
+  options.files = [];
 }
 
 
@@ -2690,6 +2696,31 @@ function cancelJob(context: Command.Context | Interaction.InteractionContext | C
   deleteJob(context, jobId).catch(() => {});
 }
 
+// A status request can wait for auth, a REST bucket or the network. The polling deadline covers that wait too.
+async function fetchJobBeforeDeadline(
+  context: Command.Context | Interaction.InteractionContext | ComponentContext, jobId: string, deadline: number, signal?: AbortSignal,
+): Promise<RestResponsesRaw.JobResponse | null> {
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) {
+    return null;
+  }
+  const controller = new AbortController();
+  const requestSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
+  let timer: ReturnType<typeof setTimeout>;
+  const expired = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      resolve(null);
+      controller.abort();
+    }, remaining);
+  });
+  try {
+    const job = await Promise.race([fetchJob(context, jobId, requestSignal), expired]);
+    return Date.now() < deadline ? job : null;
+  } finally {
+    clearTimeout(timer!);
+  }
+}
+
 
 // the latest run of each trigger message, edits past the edit duration don't re-run anything so they're dropped by then.
 // on the process (a global symbol) so a `.refresh` doesn't forget them: a run from before it can still be cancelled by
@@ -2784,6 +2815,8 @@ export async function jobReply(
   options: {
     // or made from the response (like a gallery's page buttons, only when it has pages)
     actions?: MediaReplyActions | ((response: RestResponsesRaw.FileResponse) => MediaReplyActions | undefined),
+    // An owning command awaits delivery and cancels the API job when its deadline fires.
+    signal?: AbortSignal,
     describe?: (response: RestResponsesRaw.FileResponse) => string | undefined,
     // the small text under the result (components v2, the others show it after `describe`'s)
     describeBelow?: (response: RestResponsesRaw.FileResponse) => string | undefined,
@@ -2831,6 +2864,8 @@ export async function jobReply(
     }
     return reply;
   };
+  const { signal } = options;
+  signal?.throwIfAborted();
   if (job.result.error) {
     throw new JobError(job);
   }
@@ -2856,7 +2891,7 @@ export async function jobReply(
     message = await replyThinking(context, thinkingText, statusText);
   } catch(error) {
     untrackJob(context, job.id);
-    cancelJob(context, job.id);
+    if (!signal?.aborted) cancelJob(context, job.id);
     throw error;
   }
   // the free queue's upsell counts once a job, however many of its status edits still show it
@@ -2869,7 +2904,8 @@ export async function jobReply(
 
   // the job outlives `run` from here, the command's result and its recording (`onFinally`, the metrics) wait on
   // `jobRun.done`, which every way the polling stops below ends
-  const jobRun = new JobRun(context, job.id, (startedAt === null) ? JobRunStates.QUEUED : JobRunStates.STARTED, MAX_JOB_WAIT_TIME);
+  signal?.throwIfAborted();
+  const jobRun = new JobRun(context, job.id, (startedAt === null) ? JobRunStates.QUEUED : JobRunStates.STARTED, signal ? null : MAX_JOB_WAIT_TIME);
   const timer = new Timers.Timeout();
   const deadline = Date.now() + MAX_JOB_WAIT_TIME;
   const pollingFunction = async () => {
@@ -2896,7 +2932,14 @@ export async function jobReply(
         end = [JobRunStates.TAKEN_OVER, CommandResults.CANCELLED];
         return cancelJob(context, job.id);
       }
-      const refreshedJob = await fetchJob(context, job.id);
+      const refreshedJob = signal ? await fetchJob(context, job.id, signal) : await fetchJobBeforeDeadline(context, job.id, deadline);
+      if (signal?.aborted) return;
+      if (!refreshedJob) {
+        end = [JobRunStates.TIMED_OUT, CommandResults.RUN_ERROR];
+        cancelJob(context, job.id);
+        return await replyJobTimedOut(context, translate, job);
+      }
+      job = refreshedJob;
       if (refreshedJob.result.error) {
         end = [JobRunStates.FAILED, await getRunErrorResult(new JobError(refreshedJob))];
         return await replyJobError(context, refreshedJob);
@@ -2904,18 +2947,13 @@ export async function jobReply(
       if (refreshedJob.result.response) {
         // only once it's posted, discord refusing the result is our failure (shown as one below)
         await replyResult(refreshedJob.result.response);
+        checkDownloadDeadline();
         end = [JobRunStates.SUCCEEDED, CommandResults.RAN];
         return;
       }
       if (refreshedJob.status !== 'started' && refreshedJob.status !== 'queued') {
         end = [JobRunStates.UNKNOWN, CommandResults.RUN_ERROR];
         return await replyJobWarning(context, translate('media.job_unknown_status', {status: refreshedJob.status}));
-      }
-      // interactions have no message to check, so this is the only thing that stops a stuck job from polling forever
-      if (deadline <= Date.now()) {
-        end = [JobRunStates.TIMED_OUT, CommandResults.RUN_ERROR];
-        cancelJob(context, job.id);
-        return await replyJobTimedOut(context, translate, refreshedJob);
       }
       if (refreshedJob.status === 'started' && startedAt === null) {
         startedAt = Date.now();
@@ -2936,6 +2974,7 @@ export async function jobReply(
       }
       keepPolling = true;
     } catch(error) {
+      if (signal?.aborted) return;
       cancelJob(context, job.id);
       if (!end) {
         // the trigger was edited or deleted while posting (`editOrReply` refusing to), not a failure
@@ -2962,10 +3001,23 @@ export async function jobReply(
         jobRun.finish(state, result);
       }
     }
-    timer.start(pollingTime, pollingFunction);
+    if (!signal?.aborted) timer.start(pollingTime, pollingFunction);
   };
   timer.start(pollingTime, pollingFunction);
-
+  if (signal) {
+    const onAbort = () => {
+      timer.stop();
+      untrackJob(context, job.id);
+      jobRun.finish(JobRunStates.TIMED_OUT, CommandResults.RUN_ERROR);
+    };
+    signal.addEventListener('abort', onAbort, {once: true});
+    try {
+      await jobRun.done;
+      signal.throwIfAborted();
+    } finally {
+      signal.removeEventListener('abort', onAbort);
+    }
+  }
   return message;
 }
 
@@ -3008,7 +3060,16 @@ export async function jobWaitForResult(
         return reject(new CommandRunCancelledError());
       }
       try {
-        const refreshedJob = await fetchJob(context, job.id);
+        const refreshedJob = await fetchJobBeforeDeadline(context, job.id, deadline, signal);
+        if (signal?.aborted) {
+          return;
+        }
+        if (!refreshedJob) {
+          cancelJob(context, job.id);
+          const { translate } = await getTranslator(context);
+          return reject(new Error(jobTimedOutText(translate, job)));
+        }
+        job = refreshedJob;
         if (refreshedJob.result.error || refreshedJob.result.response) {
           return resolve(refreshedJob);
         }
@@ -3016,14 +3077,10 @@ export async function jobWaitForResult(
         if (refreshedJob.status !== 'started' && refreshedJob.status !== 'queued') {
           return resolve(refreshedJob);
         }
-        if (deadline <= Date.now()) {
-          cancelJob(context, job.id);
-          // through the command's error handler like the job's own errors, with where it was if it never started
-          const { translate } = await getTranslator(context);
-          return reject(new Error(jobTimedOutText(translate, refreshedJob)));
-        }
       } catch(error) {
-        cancelJob(context, job.id);
+        if (!signal?.aborted) {
+          cancelJob(context, job.id);
+        }
         return reject(error);
       }
       // aborted while fetching, `onAbort` already cancelled it

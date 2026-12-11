@@ -40,6 +40,7 @@ import {
   fetchTag,
   fetchTagBlobs,
   fetchTagId,
+  fetchTagSpaceContext,
   fetchTagVariable,
   fetchReminderPositional,
   fetchTagVariables,
@@ -664,6 +665,13 @@ export enum TagFunctions {
   MESSAGE_LAST_ID = 'MESSAGE_LAST_ID',
   MESSAGE_RANDOM_ID = 'MESSAGE_RANDOM_ID',
   MESSAGE_USER_ID = 'MESSAGE_USER_ID',
+  NOTSOSPACE_COMMUNITY_ID = 'NOTSOSPACE_COMMUNITY_ID',
+  NOTSOSPACE_USER_ID = 'NOTSOSPACE_USER_ID',
+  NOTSOSPACE_COMMUNITY_NAME = 'NOTSOSPACE_COMMUNITY_NAME',
+  NOTSOSPACE_COMMUNITY_URL = 'NOTSOSPACE_COMMUNITY_URL',
+  NOTSOSPACE_USER_NAME = 'NOTSOSPACE_USER_NAME',
+  NOTSOSPACE_USER_HANDLE = 'NOTSOSPACE_USER_HANDLE',
+  NOTSOSPACE_USER_URL = 'NOTSOSPACE_USER_URL',
   NSFW = 'NSFW',
   MUSIC_CONTROL = 'MUSIC_CONTROL',
   MUSIC_IDENTIFY = 'MUSIC_IDENTIFY',
@@ -893,6 +901,13 @@ export const TagFunctionsToString = Object.freeze({
   [TagFunctions.MESSAGE_LAST_ID]: ['messagelastid'],
   [TagFunctions.MESSAGE_RANDOM_ID]: ['randmessageid'],
   [TagFunctions.MESSAGE_USER_ID]: ['messageuserid'],
+  [TagFunctions.NOTSOSPACE_COMMUNITY_ID]: ['notsospace.community.id'],
+  [TagFunctions.NOTSOSPACE_USER_ID]: ['notsospace.user.id'],
+  [TagFunctions.NOTSOSPACE_COMMUNITY_NAME]: ['notsospace.community.name'],
+  [TagFunctions.NOTSOSPACE_COMMUNITY_URL]: ['notsospace.community.url'],
+  [TagFunctions.NOTSOSPACE_USER_NAME]: ['notsospace.user.name'],
+  [TagFunctions.NOTSOSPACE_USER_HANDLE]: ['notsospace.user.handle'],
+  [TagFunctions.NOTSOSPACE_USER_URL]: ['notsospace.user.url'],
   [TagFunctions.NSFW]: ['nsfw'],
   [TagFunctions.MUSIC_CONTROL]: ['music.control'],
   [TagFunctions.MUSIC_IDENTIFY]: ['music.identify'],
@@ -1672,6 +1687,24 @@ export interface ParseOptions {
   unescapeText?: boolean,
 }
 
+type SpaceFields = Awaited<ReturnType<typeof fetchTagSpaceContext>>;
+const tagSpaceFields = new WeakMap<TagVariables, Promise<SpaceFields>>();
+
+function spaceContextField(field: keyof SpaceFields) {
+  return async (context: Command.Context | Interaction.InteractionContext, arg: string, tag: TagResult): Promise<boolean> => {
+    let fields = tagSpaceFields.get(tag.variables);
+    if (!fields) {
+      fields = withDeadline(context, tag, () => fetchTagSpaceContext(context)).catch(error => {
+        tagSpaceFields.delete(tag.variables);
+        throw error;
+      });
+      tagSpaceFields.set(tag.variables, fields);
+    }
+    tag.text += (await fields)[field];
+    return true;
+  };
+}
+
 const tagContextIdsCache = new WeakMap<TagVariables, Promise<{communityId?: string, userId: string}>>();
 
 async function resolveTagContextIds(
@@ -1736,6 +1769,8 @@ export async function parse(
   }
   const hasSharedVariables = PrivateVariables.ITERATIONS_REMAINING in variables;
   const isFirstParse = !hasSharedVariables || !!parseOptions.isRoot;
+  // Component and timeout scripts can reuse variables after a profile was hidden or renamed.
+  if (isFirstParse) tagSpaceFields.delete(variables);
   if (!hasSharedVariables) {
     (variables as any)[PrivateVariables.ITERATIONS_REMAINING] = tagLimits.MAX_ITERATIONS;
     (variables as any)[PrivateVariables.ARGS_STRING] = args;
@@ -8612,6 +8647,28 @@ const ScriptTags = Object.freeze({
 
     return true;
   },
+
+  [TagFunctions.NOTSOSPACE_COMMUNITY_ID]: async (context: Command.Context | Interaction.InteractionContext, arg: string, tag: TagResult): Promise<boolean> => {
+    const { communityId } = await resolveTagContextIds(context, tag);
+    tag.text += communityId ?? '';
+    return true;
+  },
+
+  [TagFunctions.NOTSOSPACE_USER_ID]: async (context: Command.Context | Interaction.InteractionContext, arg: string, tag: TagResult): Promise<boolean> => {
+    const { userId } = await resolveTagContextIds(context, tag);
+    tag.text += userId;
+    return true;
+  },
+
+  [TagFunctions.NOTSOSPACE_COMMUNITY_NAME]: spaceContextField('community_name'),
+
+  [TagFunctions.NOTSOSPACE_COMMUNITY_URL]: spaceContextField('community_url'),
+
+  [TagFunctions.NOTSOSPACE_USER_NAME]: spaceContextField('user_name'),
+
+  [TagFunctions.NOTSOSPACE_USER_HANDLE]: spaceContextField('user_handle'),
+
+  [TagFunctions.NOTSOSPACE_USER_URL]: spaceContextField('user_url'),
 
   [TagFunctions.NSFW]: async (context: Command.Context | Interaction.InteractionContext, arg: string, tag: TagResult): Promise<boolean> => {
     // errors the command if the channel/user isnt suppose to use nsfw

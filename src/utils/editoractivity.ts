@@ -24,6 +24,7 @@ import {
 } from './commandpermissions';
 import { answerWarningsPending, checkComponentAccess, isComponentRuleBlocked } from './componentchecks';
 import { InteractionExpiredError } from './errors';
+import { getInteractionAge, INTERACTION_EARLY_DEFER_AGE } from './interactiondeadline';
 import { TranslationKey, getCachedTranslator, getTranslator } from './i18n';
 import {
   LaunchMessage,
@@ -330,7 +331,17 @@ export async function launchEditor(context: LaunchContext, options: LaunchOption
   const surface = LAUNCH_SURFACES[options.surface];
   let instanceId: string | null = null;
   try {
-    instanceId = await context.launchActivity();
+    try {
+      instanceId = await context.launchActivity();
+    } catch(error) {
+      // Discord explicitly rejected this launch. One more callback on the same interaction
+      // can still open it while there's time for Discord to acknowledge it.
+      if (error?.response?.statusCode !== 500 || !String(error.message).includes('Activity failed to launch due to internal error') ||
+          context.responded || getInteractionAge(context.interaction.id) >= INTERACTION_EARLY_DEFER_AGE) {
+        throw error;
+      }
+      instanceId = await context.launchActivity();
+    }
   } catch(error) {
     if (isExpiredLaunch(error)) {
       // expected on a stalled host or a slow callback (the rest metrics count it), and a reply would be just as late

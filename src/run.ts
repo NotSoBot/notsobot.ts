@@ -31,8 +31,8 @@ if (!SENTRY_DSN) {
 }
 
 
-// each cluster process' heap limit in megabytes (node's --max-old-space-size), the manager keeps node's own
-const CLUSTER_MEMORY_DEFAULT = 2048;
+// V8 old-space limit per cluster process, in MiB
+const CLUSTER_MEMORY_DEFAULT = 2560;
 const clusterMemory = parseInt(process.env.NOTSOBOT_CLUSTER_MEMORY || '');
 
 // since we're on the thicc bot system, we need to have the shard count divisible by 16

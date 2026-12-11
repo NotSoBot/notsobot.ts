@@ -94,6 +94,10 @@ export default class DownloadCommand extends BaseSlashCommand {
     return super.onCancelRun(context, args);
   }
 
+  async onRunError(context: Interaction.InteractionContext, args: Interaction.ParsedArgs, error: any) {
+    await Formatter.Commands.ToolsDownload.withInteractionDeadline(context, () => super.onRunError(context, args, error));
+  }
+
   async run(context: Interaction.InteractionContext, args: Formatter.Commands.ToolsDownload.CommandArgs) {
     return Formatter.Commands.ToolsDownload.createMessage(context, args);
   }

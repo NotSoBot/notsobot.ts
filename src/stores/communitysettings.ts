@@ -24,7 +24,7 @@ import { RedisPayloads } from '../types';
 export const FETCH_TIMEOUT = 5 * 1000;
 // a failed fetch isn't retried for this long
 export const FAILED_FETCH_RETRY_AFTER = 30 * 1000;
-// 5xx or dropped connection retries
+// Retry transient failures on lookups. A sync PUT already does a full settings read on the server.
 export const FETCH_ATTEMPTS = 2;
 export const FETCH_RETRY_DELAY = 1000;
 // how long the last copy is kept around after it expires
@@ -91,14 +91,9 @@ function buildDiscordCommunityPayload(
       name,
       ownerId,
     };
-    const fingerprint = [
-      'guild',
-      name,
-      icon || '',
-      ownerId || '',
-      String(memberCount ?? ''),
-      (features || []).join(','),
-    ].join('|');
+    // The platform resolver stores the name, icon and kind. A member joining used
+    // to trigger another PUT and a reload of every rule, logger and prefix.
+    const fingerprint = JSON.stringify(['guild', name, icon]);
     return {body, fingerprint, hasEntity: true, kind: 'guild'};
   }
 
@@ -240,8 +235,9 @@ class CommunitySettingsStore extends Store<string, CommunitySettings> {
     options: {forceSync?: boolean, kind?: 'context' | 'guild', readOnly?: boolean} = {},
   ): Promise<CommunitySettings | null> {
     const promiseKey = `${discordServerId}:${options.readOnly ? 'ro' : 'rw'}`;
-    if (this.promisesByDiscordId.has(promiseKey)) {
-      return this.promisesByDiscordId.get(promiseKey)!.promise;
+    const pending = this.promisesByDiscordId.get(promiseKey);
+    if (pending) {
+      return pending.timeout.hasStarted ? pending.promise : (this.getForUpdateByDiscordId(discordServerId) || null);
     }
 
     const { body, fingerprint, hasEntity, kind } = buildDiscordCommunityPayload(context, discordServerId, options.kind);
@@ -268,8 +264,9 @@ class CommunitySettingsStore extends Store<string, CommunitySettings> {
     if (cached) {
       return cached;
     }
-    if (this.promisesById.has(communityId)) {
-      return this.promisesById.get(communityId)!.promise;
+    const pending = this.promisesById.get(communityId);
+    if (pending) {
+      return pending.timeout.hasStarted ? pending.promise : (this.lastKnown.get(communityId) || null);
     }
     if (this.failedFetches.has(`community:${communityId}`)) {
       return this.lastKnown.get(communityId) || null;
@@ -279,9 +276,6 @@ class CommunitySettingsStore extends Store<string, CommunitySettings> {
     let item: CommunitySettingsPromiseItem;
     const promise = new Promise<CommunitySettings | null>(async (resolve) => {
       timeout.start(FETCH_TIMEOUT, () => {
-        if (this.promisesById.get(communityId) === item) {
-          this.promisesById.delete(communityId);
-        }
         resolve(this.lastKnown.get(communityId) || null);
       });
 
@@ -335,16 +329,9 @@ class CommunitySettingsStore extends Store<string, CommunitySettings> {
     options: {readOnly?: boolean},
   ): Promise<CommunitySettings | null> {
     const promiseKey = `${discordServerId}:${options.readOnly ? 'ro' : 'rw'}`;
-    const existing = this.promisesByDiscordId.get(promiseKey);
-    if (existing) {
-      return existing.promise;
-    }
-
     const timeout = new Timers.Timeout();
     const onFailed = () => {
-      if (!this.hasByDiscordId(discordServerId)) {
-        this.failedFetches.set(discordServerId, Date.now());
-      }
+      this.failedFetches.set(discordServerId, Date.now());
       const communityId = this.discordServerIds.get(discordServerId);
       return (communityId) ? (this.lastKnown.get(communityId) || null) : null;
     };
@@ -352,9 +339,7 @@ class CommunitySettingsStore extends Store<string, CommunitySettings> {
     let item: CommunitySettingsPromiseItem;
     const promise = new Promise<CommunitySettings | null>(async (resolve) => {
       timeout.start(FETCH_TIMEOUT, () => {
-        if (this.promisesByDiscordId.get(promiseKey) === item) {
-          this.promisesByDiscordId.delete(promiseKey);
-        }
+        // Release waiting commands. Keep sharing the pending request until it settles.
         resolve(onFailed());
       });
 
@@ -404,9 +389,11 @@ class CommunitySettingsStore extends Store<string, CommunitySettings> {
     hasEntity: boolean,
     readOnly?: boolean,
   ): Promise<CommunitySettings | null> {
+    const lookup = readOnly || !hasEntity;
+    const deadline = Date.now() + FETCH_TIMEOUT;
     for (let attempt = 1; ; attempt++) {
       try {
-        if (readOnly || !hasEntity) {
+        if (lookup) {
           return new CommunitySettings(await fetchPlatformDiscordCommunity(context, discordServerId));
         }
         return new CommunitySettings(await putPlatformDiscordCommunity(context, discordServerId, body));
@@ -416,10 +403,11 @@ class CommunitySettingsStore extends Store<string, CommunitySettings> {
           return null;
         }
         const retryable = statusCode === null || 500 <= statusCode;
-        if (!retryable || FETCH_ATTEMPTS <= attempt) {
+        if (!lookup || !retryable || FETCH_ATTEMPTS <= attempt || deadline <= Date.now() + FETCH_RETRY_DELAY) {
           throw error;
         }
         await Timers.sleep(FETCH_RETRY_DELAY);
+        if (deadline <= Date.now()) throw error;
       }
     }
   }

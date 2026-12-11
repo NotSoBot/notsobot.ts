@@ -33,6 +33,7 @@ import {
 import { connectAllStores } from './stores';
 import { clearClusterTempDirectory } from './tempfiles';
 import { ClusterStartupStage, setClusterStartup } from './utils/clusterstartup';
+import { bindDownloadDelivery } from './utils/downloaddeadline';
 import { installDnsCache } from './utils/dnscache';
 import { guardInteractionResponses } from './utils/interactiondeadline';
 
@@ -301,7 +302,8 @@ const cluster = new ClusterClient('', {
   // the request is made from the command's run, the response can come back from a ratelimit bucket's queue that another
   // request started, so the command is remembered per request
   const restRequestCommandContexts = new WeakMap<object, SentryCommandContext>();
-  cluster.on(ClientEvents.REST_REQUEST, ({restRequest}) => {
+  cluster.on(ClientEvents.REST_REQUEST, ({request, restRequest}) => {
+    bindDownloadDelivery(request, restRequest);
     const context = getCommandContext();
     if (context) {
       restRequestCommandContexts.set(restRequest, context);

@@ -1,12 +1,12 @@
 import { Command, Interaction } from 'detritus-client';
 import { InteractionCallbackTypes, MarkupTimestampStyles, MessageComponentButtonStyles, MessageFlags, Permissions } from 'detritus-client/lib/constants';
-import { ComponentButton, ComponentContext, InteractionModalContext, Markup } from 'detritus-client/lib/utils';
+import { Components, ComponentButton, ComponentContext, InteractionModalContext, Markup } from 'detritus-client/lib/utils';
 import { Endpoints as DiscordEndpoints } from 'detritus-client-rest';
 
 import CommunitySettingsStore from '../../../stores/communitysettings';
 import UserSettingsStore from '../../../stores/usersettings';
 
-import { mediaICreatePostUrl, utilitiesFetchMedia } from '../../../api';
+import { deleteJob, mediaICreatePostUrl, utilitiesFetchMedia } from '../../../api';
 import { RestResponsesRaw } from '../../../api/types';
 import { CONTENT_BLOCKED_API_ERRORS, JobError, getApiError } from '../../../api/errors';
 import {
@@ -25,6 +25,7 @@ import { DefaultParameters, jobReply, jobWaitForResponse, linkPremiumSkuName, me
 import {
   DisplayPayload,
   MEDIA_REPLY_FILES_MAX,
+  MAX_JOB_WAIT_TIME,
   MediaReplyEmbedFooter,
   createMediaReplyFilesPage,
   createMediaReplyPage,
@@ -37,6 +38,8 @@ import {
 } from '../../../utils/tools';
 import { AutoEmbedSources, findAutoEmbedLink, getAutoEmbedLink } from '../../autoembed';
 import { claimContextualUpsell, recordUserDownloadCount } from '../../premium';
+import { CommandResults, setCommandReason, setCommandResult } from '../../../commandresults';
+import { DownloadTimeoutError, withDownloadDeadline } from '../../downloaddeadline';
 import { UserError } from '../../errors';
 import { queueMessageDelete } from '../../messagedeletes';
 import { Page, Paginator } from '../../paginator';
@@ -70,6 +73,9 @@ export async function createMessage(
   args: CommandArgs,
   options: CreateMessageOptions = {},
 ) {
+  if (context instanceof Interaction.InteractionContext && !options.post) {
+    return withInteractionDeadline(context, (download) => createMediaMessage(context, args, options, null, download));
+  }
   const autoEmbed = (context instanceof Command.Context) ? getAutoEmbedLink(context) : null;
   try {
     return await createMediaMessage(context, args, options, autoEmbed);
@@ -104,11 +110,52 @@ export async function createMessage(
 }
 
 
+interface DownloadRun {
+  signal: AbortSignal,
+  onJob: (id: string) => void,
+}
+
+// Detritus invokes onRunError outside run. Both use the original start time, including an error
+// reply that waits on translation, attachment preparation or a rate-limit bucket.
+export async function withInteractionDeadline<T>(context: Interaction.InteractionContext, work: (run: DownloadRun) => Promise<T>) {
+  const started = context.metadata?.started ?? Date.now();
+  const deadline = started + MAX_JOB_WAIT_TIME;
+  let jobId: string | undefined;
+  try {
+    return await withDownloadDeadline(deadline, (signal) => {
+      const onJob = (id: string) => {
+        // Job creation can finish after the abort. Cancel it as soon as its id becomes known.
+        if (signal.aborted) {
+          deleteJob(context, id).catch(() => {});
+          signal.throwIfAborted();
+        }
+        jobId = id;
+      };
+      return work({signal, onJob});
+    });
+  } catch (error) {
+    if (!(error instanceof DownloadTimeoutError)) throw error;
+  }
+  setCommandResult(context, CommandResults.RUN_ERROR);
+  setCommandReason(context, 'job_timed_out');
+  if (jobId) deleteJob(context, jobId).catch(() => {});
+  if (context.responded && !context.responseDeleted) {
+    // Edit the original only. A delayed Discord request gets a fresh, short budget of its own.
+    const content = getCachedTranslator(context).translate('api_errors.job_timeout');
+    const notice = context.responseComponentsV2
+      ? {components: new Components().addTextDisplay({content})}
+      : {content, components: [], embeds: [], attachments: []};
+    await withDownloadDeadline(deadline + 3000, () => context.editResponse(notice), {retry: false}).catch(() => {});
+  }
+}
+
+
 async function createMediaMessage(
   context: Command.Context | Interaction.InteractionContext,
   args: CommandArgs,
   options: CreateMessageOptions,
   autoEmbed: ReturnType<typeof getAutoEmbedLink>,
+  download?: DownloadRun,
 ) {
   const fetchOptions = {
     downloadQuality: args.quality,
@@ -124,11 +171,14 @@ async function createMediaMessage(
   const gallery = (!autoEmbed && view === undefined && typeof(args.mediaPosition) === 'number') ?
     false :
     await getPostGallery(context, (autoEmbed) ? {autoEmbed: autoEmbed.source === AutoEmbedSources.SERVER} : {view});
+  download?.signal.throwIfAborted();
   const job = await utilitiesFetchMedia(context, {
     ...fetchOptions,
+    signal: download?.signal,
     mediaGallerySize: (gallery) ? getGallerySize() : undefined,
     mediaPosition: args.mediaPosition,
   });
+  download?.onJob(job.id);
   // another page of the post (`response.pages`) is the same download at its position, another ten is one request too
   const fetchers: PageFetchers = {
     gallery: async (start: number) => {
@@ -205,6 +255,7 @@ async function createMediaMessage(
     };
   };
   return jobReply(context, job, {
+    signal: download?.signal,
     send: async (response) => {
       if (!autoEmbedUpsellChecked && !response.items[0].download_quality && canAutoEmbedSite && 3 <= downloadCount) {
         autoEmbedUpsellChecked = true;

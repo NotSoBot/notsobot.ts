@@ -30,7 +30,7 @@ export async function createMessage(
 ) {
   const { translate } = await getTranslator(context);
   const songs = await mediaAVToolsIdentify(context, {
-    start: (args.start) ? args.start * 1000 : args.start,
+    start: (args.start === undefined) ? undefined : Math.round(args.start * 1000),
     url: args.url,
   });
 
@@ -58,7 +58,8 @@ export async function replySongs(
 
       const payload: DisplayPayload = {};
       payload.color = EmbedColors.DEFAULT;
-      payload.title = translate('media.identify.title', {artist: song.artists[0]!.name, title: song.title});
+      const artist = song.artists[0]?.name;
+      payload.title = (artist) ? translate('media.identify.title', {artist, title: song.title}) : song.title;
 
       {
         let footer: string;
