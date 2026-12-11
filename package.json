@@ -33,7 +33,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/cakedan/notsobot.ts.git"
+    "url": "git+https://github.com/NotSoBot/nsb.discord.git"
   },
   "keywords": [
     "typescript",
@@ -42,7 +42,7 @@
   "author": "cakedan",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/cakedan/notsobot.ts/issues"
+    "url": "https://github.com/NotSoBot/nsb.discord/issues"
   },
-  "homepage": "https://github.com/cakedan/notsobot.ts#readme"
+  "homepage": "https://github.com/NotSoBot/nsb.discord#readme"
 }
